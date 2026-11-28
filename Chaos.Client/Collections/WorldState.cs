@@ -1174,6 +1174,7 @@ public static class WorldState
 
         connection.OnEntityLantern += args => ApplyEntityLantern(args.EntityId, args.LanternSize);
         connection.OnEntityLook += args => ApplyEntityLook(args);
+        connection.OnHeldPlushLook += args => ApplyHeldPlushLook(args.Id, args.Look);
 
         connection.OnAddSpellToPane += args =>
         {

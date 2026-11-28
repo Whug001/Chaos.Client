@@ -1,5 +1,8 @@
 using Chaos.Client.Collections;
 using Chaos.DarkAges.Definitions;
+using Chaos.Client.Networking;
+using Chaos.Networking.Abstractions.Definitions;
+using Chaos.Packets;
 using Chaos.Networking.Entities.Server;
 using FluentAssertions;
 
@@ -13,6 +16,8 @@ namespace Chaos.Client.Tests;
 [NotInParallel]
 public class WorldStateHeldPlushTests
 {
+    static WorldStateHeldPlushTests() => System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+
     [Before(Test)]
     public void Setup() => WorldState.Clear();
 
@@ -117,5 +122,25 @@ public class WorldStateHeldPlushTests
 
         look.WeaponSprite.Should().Be(0);
         look.HeldPlush.Should().BeNull();
+    }
+
+    [Test]
+    public async Task HeldPlushLook_packets_land_before_any_world_screen_exists()
+    {
+        //the packet can arrive in the frame the world screen is created, so SubscribeTo wires it at startup
+        using var manager = new ConnectionManager();
+        WorldState.SubscribeTo(manager);
+        WorldState.ApplyHeldPlushLook(7, Look);
+
+        //big-endian id 7, then a false has-look flag: clears the held plush
+        var rented = System.Buffers.ArrayPool<byte>.Shared.Rent(5);
+        byte[] body = [0, 0, 0, 7, 0];
+        body.CopyTo(rented, 0);
+
+        manager.ProcessPackets([new ServerPacket((byte)ServerOpCode.HeldPlushLook, 0, rented, 5)]);
+
+        WorldState.HeldPlushLooks.Should().NotContainKey(7u);
+
+        await Task.CompletedTask;
     }
 }
