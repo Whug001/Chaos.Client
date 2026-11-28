@@ -28,17 +28,19 @@ public class PlushLayoutTests
         PlushLayout.OpaqueBounds(bitmap).Should().BeNull();
     }
 
+    //the doll's box is 18x20 at (60,58); a 10x40 mini scales by 0.5 to 5x20. The hand is 2 px in from the box's
+    //holder-side edge and 3 px below its top; the mini's near edge overlaps it by 2 px and its hand height (45% down) meets it.
     [Test]
-    public void Fit_scales_to_the_box_height_centres_horizontally_and_aligns_the_bottom()
-        => PlushLayout.Fit(new SKRectI(0, 0, 20, 40), new SKRectI(10, 10, 20, 30))
+    public void HoldByHand_hangs_the_mini_from_the_hand_on_a_holder_to_the_left()
+        => PlushLayout.HoldByHand(new SKRectI(0, 0, 10, 40), new SKRectI(60, 58, 78, 78), holderCenterX: 55)
                       .Should()
-                      .Be(new SKRect(10, 10, 20, 30));
+                      .Be(new SKRect(60, 52, 65, 72));
 
     [Test]
-    public void Fit_centres_a_narrower_mini_on_the_box()
-        => PlushLayout.Fit(new SKRectI(0, 0, 10, 40), new SKRectI(10, 10, 30, 30))
+    public void HoldByHand_mirrors_for_a_holder_to_the_right()
+        => PlushLayout.HoldByHand(new SKRectI(0, 0, 10, 40), new SKRectI(60, 58, 78, 78), holderCenterX: 90)
                       .Should()
-                      .Be(new SKRect(17.5f, 10, 22.5f, 30));
+                      .Be(new SKRect(73, 52, 78, 72));
 
     private static readonly HeldPlush Plush = new(new AislingAppearance { Gender = Gender.Female });
 

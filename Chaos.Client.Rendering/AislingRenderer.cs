@@ -849,9 +849,10 @@ public sealed class AislingRenderer : IDisposable
     }
 
     /// <summary>
-    ///     The plush layer: a transparent image the size of the doll's 'w' layer with the mini copy, cropped to its
-    ///     visible pixels, fitted into the box the doll's 'w' and 'p' layers fill (they share the same X offset). Null when
-    ///     the mini or the doll has no visible pixels, so the doll is drawn as is.
+    ///     The plush layer: a transparent image with the mini copy, cropped to its visible pixels, carried by the hand
+    ///     beside the box the doll's 'w' and 'p' layers fill (they share the same X offset). The image is at least the
+    ///     composite's width (and the doll's height, so the holder's hitbox is unchanged) so a mini hung beside the doll is
+    ///     not clipped sideways. Null when the mini or the doll has no visible pixels, so the doll is drawn as is.
     /// </summary>
     private static SKImage? BuildPlushLayer(SKImage mini, SKImage doll, SKImage? dollP)
     {
@@ -876,7 +877,7 @@ public sealed class AislingRenderer : IDisposable
         if (dollBounds is not { } box)
             return null;
 
-        using var bitmap = new SKBitmap(doll.Width, doll.Height);
+        using var bitmap = new SKBitmap(Math.Max(doll.Width, COMPOSITE_WIDTH), doll.Height);
 
         using (var canvas = new SKCanvas(bitmap))
         {
@@ -885,7 +886,9 @@ public sealed class AislingRenderer : IDisposable
             canvas.DrawImage(
                 mini,
                 miniBounds,
-                PlushLayout.Fit(miniBounds, box),
+                //a 'w' layer is drawn at -LAYER_OFFSET_PADDING + LAYER_OFFSET_PADDING = 0 in the composite, so its
+                //coordinates are the composite's and the body centre is the flip pivot
+                PlushLayout.HoldByHand(miniBounds, box, BODY_CENTER_X + LAYER_OFFSET_PADDING),
                 new SKSamplingOptions(SKCubicResampler.Mitchell));
         }
 
