@@ -38,15 +38,22 @@ public static class PlushLayout
     }
 
     /// <summary>
-    ///     Scales <paramref name="content" /> uniformly so its height equals the box's, centres it horizontally on the box
-    ///     and aligns its bottom with the box's bottom.
+    ///     How tall the mini copy is drawn, in composite pixels: the Toy Doll's height when facing away. The doll's own box
+    ///     changes height from frame to frame (14 px facing forward, 20 facing away, and in between while walking), so
+    ///     the mini keeps this one height instead of following it.
+    /// </summary>
+    public const float MINI_HEIGHT = 20;
+
+    /// <summary>
+    ///     Scales <paramref name="content" /> uniformly to <see cref="MINI_HEIGHT" />, centres it horizontally on the box and
+    ///     hangs it from the box's top, where the holder's hand grips the doll.
     /// </summary>
     public static SKRect Fit(SKRectI content, SKRectI box)
     {
-        var scale = (float)box.Height / content.Height;
+        var scale = MINI_HEIGHT / content.Height;
         var width = content.Width * scale;
         var left = ((box.Left + box.Right) / 2f) - (width / 2f);
 
-        return new SKRect(left, box.Top, left + width, box.Bottom);
+        return new SKRect(left, box.Top, left + width, box.Top + MINI_HEIGHT);
     }
 }

@@ -849,9 +849,10 @@ public sealed class AislingRenderer : IDisposable
     }
 
     /// <summary>
-    ///     The plush layer: a transparent image the size of the doll's 'w' layer with the mini copy, cropped to its
-    ///     visible pixels, fitted into the box the doll's 'w' and 'p' layers fill (they share the same X offset). Null when
-    ///     the mini or the doll has no visible pixels, so the doll is drawn as is.
+    ///     The plush layer: a transparent image the size of the doll's 'w' layer (taller if the mini reaches lower) with the
+    ///     mini copy, cropped to its visible pixels, at a fixed height and hung from the top of the box the doll's 'w' and
+    ///     'p' layers fill (they share the same X offset). Null when the mini or the doll has no visible pixels, so the
+    ///     doll is drawn as is.
     /// </summary>
     private static SKImage? BuildPlushLayer(SKImage mini, SKImage doll, SKImage? dollP)
     {
@@ -876,17 +877,16 @@ public sealed class AislingRenderer : IDisposable
         if (dollBounds is not { } box)
             return null;
 
-        using var bitmap = new SKBitmap(doll.Width, doll.Height);
+        var rect = PlushLayout.Fit(miniBounds, box);
+
+        //the mini has a fixed height, so it can reach below the doll's own image; grow the layer only then, so the
+        //holder's hitbox stays the doll's otherwise
+        using var bitmap = new SKBitmap(doll.Width, Math.Max(doll.Height, (int)Math.Ceiling(rect.Bottom)));
 
         using (var canvas = new SKCanvas(bitmap))
         {
             canvas.Clear(SKColors.Transparent);
-
-            canvas.DrawImage(
-                mini,
-                miniBounds,
-                PlushLayout.Fit(miniBounds, box),
-                new SKSamplingOptions(SKCubicResampler.Mitchell));
+            canvas.DrawImage(mini, miniBounds, rect, new SKSamplingOptions(SKCubicResampler.Mitchell));
         }
 
         return SKImage.FromBitmap(bitmap);

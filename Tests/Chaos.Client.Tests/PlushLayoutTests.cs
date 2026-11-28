@@ -29,7 +29,7 @@ public class PlushLayoutTests
     }
 
     [Test]
-    public void Fit_scales_to_the_box_height_centres_horizontally_and_aligns_the_bottom()
+    public void Fit_gives_the_mini_a_fixed_height_centred_on_the_box_and_hung_from_its_top()
         => PlushLayout.Fit(new SKRectI(0, 0, 20, 40), new SKRectI(10, 10, 20, 30))
                       .Should()
                       .Be(new SKRect(10, 10, 20, 30));
@@ -39,6 +39,14 @@ public class PlushLayoutTests
         => PlushLayout.Fit(new SKRectI(0, 0, 10, 40), new SKRectI(10, 10, 30, 30))
                       .Should()
                       .Be(new SKRect(17.5f, 10, 22.5f, 30));
+
+    //the front-facing doll's box is only 14 tall; the mini stays 20 tall (no shrinking or growing between frames), still
+    //hung from the top of the box where the hand grips it
+    [Test]
+    public void Fit_keeps_the_same_size_when_the_dolls_box_is_shorter()
+        => PlushLayout.Fit(new SKRectI(0, 0, 10, 40), new SKRectI(10, 53, 20, 67))
+                      .Should()
+                      .Be(new SKRect(12.5f, 53, 17.5f, 73));
 
     private static readonly HeldPlush Plush = new(new AislingAppearance { Gender = Gender.Female });
 
