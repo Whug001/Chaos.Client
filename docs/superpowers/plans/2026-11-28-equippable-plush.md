@@ -146,7 +146,7 @@
     - an empty bitmap gives null;
     - `Fit(new SKRectI(0,0,20,40), new SKRectI(10,10,20,30))` is `SKRect(10,10,20,30)` (scale 0.5, width 10, centred at x 15, bottom 30).
 
-- [ ] **Step 2: Run them and confirm they fail:** `dotnet run --project Tests/Chaos.Client.Tests -- --treenode-filter "/*/*/*Plush*/**"`.
+- [ ] **Step 2: Run them and confirm they fail:** `dotnet build Chaos.Client.slnx && dotnet run --project Tests/Chaos.Client.Tests/Chaos.Client.Tests.csproj --no-build -- --treenode-filter "/*/*/*Plush*/**"` (`dotnet test` does not work with this SDK).
 
 - [ ] **Step 3: Implement the networking event, the handler, the WorldState plumbing and `PlushLayout`.**
 
@@ -157,7 +157,7 @@
   4. If any step yields nothing (no mini, empty bounds), leave the doll layers untouched.
   5. Cache the finished plush layer `SKImage` in a new `MemoryCache` keyed by `(HeldPlush, WeaponSprite, frameIndex, animSuffix, isFront)`. Use a 30 s sliding expiry and dispose on eviction, following `LayerImageCache` (:215, reset at :346). These images are owned by that cache, like the layer images: do not dispose them in `Render`'s `finally`.
 
-- [ ] **Step 5: Run the client tests** (the filter above, then the full client suite) and build the client: `dotnet build Chaos.Client.sln` (or the solution file at the repo root). Expected: tests pass and the build succeeds.
+- [ ] **Step 5: Run the client tests** (the filter above, then the full client suite) and build the client: `dotnet build Chaos.Client.slnx`. Expected: tests pass and the build succeeds.
 
 - [ ] **Step 6: Commit** in Chaos.Client: `feat(crane): draw a held Plush as a mini copy of the won player`. Also stage the submodule pointer bump if Tasks 1-2 are committed in the submodule.
 
