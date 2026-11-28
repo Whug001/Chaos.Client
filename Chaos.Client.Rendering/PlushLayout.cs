@@ -62,20 +62,59 @@ public static class PlushLayout
     /// <param name="content">The mini's visible pixels.</param>
     /// <param name="box">The Toy Doll's visible pixels in the same frame.</param>
     /// <param name="holderCenterX">The holder's body centre, in the same coordinates as <paramref name="box" />.</param>
-    public static PlushHold HoldWithArm(SKRectI content, SKRectI box, float holderCenterX)
+    /// <param name="holderEdgeX">
+    ///     The holder's outermost visible pixel on the hand's row, on the mini's side, when known. The doll's box can start
+    ///     inside the holder (facing away it overlaps the legs), so the hand is taken from the body's edge instead.
+    /// </param>
+    public static PlushHold HoldWithArm(SKRectI content, SKRectI box, float holderCenterX, float? holderEdgeX = null)
     {
         var scale = (float)box.Height / content.Height;
         var width = content.Width * scale;
         float height = box.Height;
         var nearLeft = holderCenterX < (box.Left + box.Right) / 2f;
 
-        var hand = new SKPoint(nearLeft ? box.Left + HAND_INSET : box.Right - HAND_INSET, box.Top + HAND_DROP);
+        var hand = new SKPoint(
+            holderEdgeX ?? (nearLeft ? box.Left + HAND_INSET : box.Right - HAND_INSET),
+            box.Top + HAND_DROP);
         var left = nearLeft ? hand.X + MINI_GAP : hand.X - MINI_GAP - width;
         var top = hand.Y - (MINI_HEAD_ABOVE_HAND * height);
         var rect = new SKRect(left, top, left + width, top + height);
         var shoulder = new SKPoint(nearLeft ? rect.Left + 1 : rect.Right - 1, top + (MINI_SHOULDER * height));
 
         return new PlushHold(rect, shoulder, hand, nearLeft);
+    }
+
+    /// <summary>The hand's row: where the drawn arm meets the holder, <c>HAND_DROP</c> below the doll box's top.</summary>
+    public static int HandRow(SKRectI box) => box.Top + (int)HAND_DROP;
+
+    /// <summary>
+    ///     The holder's outermost visible pixel on row <paramref name="y" /> (rightmost or leftmost) across its layers, each
+    ///     drawn <c>OffsetX</c> px to the right. Null when no layer has a pixel there.
+    /// </summary>
+    public static int? OuterEdge(IEnumerable<(SKBitmap Bitmap, int OffsetX)> layers, int y, bool rightmost)
+    {
+        int? edge = null;
+
+        foreach (var (bitmap, offsetX) in layers)
+        {
+            if ((y < 0) || (y >= bitmap.Height))
+                continue;
+
+            for (var i = 0; i < bitmap.Width; i++)
+            {
+                var x = rightmost ? bitmap.Width - 1 - i : i;
+
+                if (bitmap.GetPixel(x, y).Alpha == 0)
+                    continue;
+
+                var at = x + offsetX;
+                edge = edge is not { } e ? at : rightmost ? Math.Max(e, at) : Math.Min(e, at);
+
+                break;
+            }
+        }
+
+        return edge;
     }
 
     /// <summary>

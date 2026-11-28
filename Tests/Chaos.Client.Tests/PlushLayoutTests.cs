@@ -54,6 +54,38 @@ public class PlushLayoutTests
     }
 
     [Test]
+    public void HoldWithArm_takes_the_hand_from_the_holders_outer_edge_when_known()
+    {
+        //facing away, the doll's box starts inside the legs; the body's outer edge at the hand row is x 66, so the hand is
+        //there and the mini stands 2 px further out
+        var hold = PlushLayout.HoldWithArm(
+            new SKRectI(0, 0, 10, 40), new SKRectI(55, 58, 73, 78), holderCenterX: 50, holderEdgeX: 66);
+
+        hold.Hand.Should().Be(new SKPoint(66, 61));
+        hold.Rect.Left.Should().Be(68);
+    }
+
+    [Test]
+    public void OuterEdge_is_the_holders_outermost_visible_pixel_on_a_row_across_offset_layers()
+    {
+        using var body = new SKBitmap(20, 20);
+        body.Erase(SKColors.Transparent);
+        body.SetPixel(3, 5, SKColors.Red);
+        body.SetPixel(9, 5, SKColors.Red);
+
+        using var arms = new SKBitmap(20, 20);
+        arms.Erase(SKColors.Transparent);
+        arms.SetPixel(4, 5, SKColors.Red);
+
+        //arms is drawn 10 px further right, so its pixel lands at x 14 (rightmost) and the body's x 3 is leftmost
+        (SKBitmap, int)[] layers = [(body, 0), (arms, 10)];
+
+        PlushLayout.OuterEdge(layers, 5, rightmost: true).Should().Be(14);
+        PlushLayout.OuterEdge(layers, 5, rightmost: false).Should().Be(3);
+        PlushLayout.OuterEdge(layers, 6, rightmost: true).Should().BeNull();
+    }
+
+    [Test]
     public void ArmColor_is_the_first_visible_pixel_in_from_the_near_side_on_the_shoulder_row()
     {
         //content 4..12 x 0..10; the shoulder row is 3 (30% down). From the left the first pixel is blue at x 5; from the
