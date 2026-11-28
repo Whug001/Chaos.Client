@@ -42,29 +42,59 @@ public static class PlushLayout
     private const float HAND_INSET = 2;
     private const float HAND_DROP = 3;
 
-    //how far down the mini its own hand is (its shoulder line), and how far its near edge overlaps the holder's hand
-    private const float MINI_HAND_HEIGHT = 0.45f;
-    private const float MINI_HAND_OVERLAP = 2;
+    //the mini stands MINI_GAP px out from the hand, its head MINI_HEAD_ABOVE_HAND of its height above the hand, and its
+    //near shoulder (MINI_SHOULDER of its height down, 1 px in from its edge) reaches up to the hand with a drawn arm
+    private const float MINI_GAP = 2;
+    private const float MINI_HEAD_ABOVE_HAND = 0.1f;
+    private const float MINI_SHOULDER = 0.3f;
+
+    /// <summary>Where the mini copy is drawn and the arm it holds the holder's hand with.</summary>
+    /// <param name="Rect">Where the mini is drawn (never mirrored: it faces the way its holder does).</param>
+    /// <param name="Shoulder">The mini's near shoulder, where the drawn arm starts.</param>
+    /// <param name="Hand">The holder's hand, where the drawn arm ends.</param>
+    /// <param name="NearLeft">Whether the mini's side nearest the holder is its left (the holder stands to its left).</param>
+    public readonly record struct PlushHold(SKRect Rect, SKPoint Shoulder, SKPoint Hand, bool NearLeft);
 
     /// <summary>
-    ///     Where the mini copy goes so the holder carries it by the hand: scaled uniformly to the doll box's height, hung
-    ///     at the holder's side with its near edge at the holder's hand and the hand at its shoulder height.
+    ///     Stands the mini copy beside the holder's hand, scaled uniformly to the doll box's height, with its near shoulder
+    ///     joined to the hand by a raised arm.
     /// </summary>
     /// <param name="content">The mini's visible pixels.</param>
     /// <param name="box">The Toy Doll's visible pixels in the same frame.</param>
     /// <param name="holderCenterX">The holder's body centre, in the same coordinates as <paramref name="box" />.</param>
-    public static SKRect HoldByHand(SKRectI content, SKRectI box, float holderCenterX)
+    public static PlushHold HoldWithArm(SKRectI content, SKRectI box, float holderCenterX)
     {
         var scale = (float)box.Height / content.Height;
         var width = content.Width * scale;
-        var height = box.Height;
-        var holderOnLeft = holderCenterX < (box.Left + box.Right) / 2f;
+        float height = box.Height;
+        var nearLeft = holderCenterX < (box.Left + box.Right) / 2f;
 
-        var handX = holderOnLeft ? box.Left + HAND_INSET : box.Right - HAND_INSET;
-        var handY = box.Top + HAND_DROP;
-        var left = holderOnLeft ? handX - MINI_HAND_OVERLAP : handX + MINI_HAND_OVERLAP - width;
-        var top = handY - (MINI_HAND_HEIGHT * height);
+        var hand = new SKPoint(nearLeft ? box.Left + HAND_INSET : box.Right - HAND_INSET, box.Top + HAND_DROP);
+        var left = nearLeft ? hand.X + MINI_GAP : hand.X - MINI_GAP - width;
+        var top = hand.Y - (MINI_HEAD_ABOVE_HAND * height);
+        var rect = new SKRect(left, top, left + width, top + height);
+        var shoulder = new SKPoint(nearLeft ? rect.Left + 1 : rect.Right - 1, top + (MINI_SHOULDER * height));
 
-        return new SKRect(left, top, left + width, top + height);
+        return new PlushHold(rect, shoulder, hand, nearLeft);
+    }
+
+    /// <summary>
+    ///     The colour to draw the mini's raised arm in: its first visible pixel on the shoulder row, in from the side nearest
+    ///     the holder (its sleeve or skin there). Null when that row is empty.
+    /// </summary>
+    public static SKColor? ArmColor(SKBitmap mini, SKRectI content, bool nearLeft)
+    {
+        var y = content.Top + (int)(MINI_SHOULDER * content.Height);
+
+        for (var i = 0; i < content.Width; i++)
+        {
+            var x = nearLeft ? content.Left + i : content.Right - 1 - i;
+            var pixel = mini.GetPixel(x, y);
+
+            if (pixel.Alpha != 0)
+                return pixel;
+        }
+
+        return null;
     }
 }

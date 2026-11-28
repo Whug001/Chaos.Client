@@ -134,6 +134,9 @@ public sealed class AislingRenderer : IDisposable
     private const int UP_IDLE_FRAME = 0;
     private const int RIGHT_IDLE_FRAME = 5;
 
+    //the width of the held Plush's drawn arm, in composite pixels
+    private const float PLUSH_ARM_WIDTH = 2;
+
     private static readonly HashSet<int> WALK_FRONT_FRAMES =
     [
         5,
@@ -849,10 +852,9 @@ public sealed class AislingRenderer : IDisposable
     }
 
     /// <summary>
-    ///     The plush layer: a transparent image with the mini copy, cropped to its visible pixels, carried by the hand
-    ///     beside the box the doll's 'w' and 'p' layers fill (they share the same X offset). The image is at least the
-    ///     composite's width (and the doll's height, so the holder's hitbox is unchanged) so a mini hung beside the doll is
-    ///     not clipped sideways. Null when the mini or the doll has no visible pixels, so the doll is drawn as is.
+    ///     The plush layer: a transparent image with the mini copy, cropped to its visible pixels, standing beside the top
+    ///     of the box the doll's 'w' and 'p' layers fill (they share the same X offset) with a drawn arm raised to the
+    ///     holder's hand. Null when the mini or the doll has no visible pixels, so the doll is drawn as is.
     /// </summary>
     private static SKImage? BuildPlushLayer(SKImage mini, SKImage doll, SKImage? dollP)
     {
@@ -877,19 +879,32 @@ public sealed class AislingRenderer : IDisposable
         if (dollBounds is not { } box)
             return null;
 
-        using var bitmap = new SKBitmap(Math.Max(doll.Width, COMPOSITE_WIDTH), doll.Height);
+        //a 'w' layer is drawn at -LAYER_OFFSET_PADDING + LAYER_OFFSET_PADDING = 0 in the composite, so its coordinates are
+        //the composite's and the body centre is the flip pivot
+        var hold = PlushLayout.HoldWithArm(miniBounds, box, BODY_CENTER_X + LAYER_OFFSET_PADDING);
+        var armColor = PlushLayout.ArmColor(miniBitmap, miniBounds, hold.NearLeft);
+
+        //at least the composite's width so the mini is not clipped sideways; the doll's height unless the mini stands
+        //lower, so the holder's hitbox only grows when it must
+        using var bitmap = new SKBitmap(
+            Math.Max(doll.Width, COMPOSITE_WIDTH),
+            Math.Max(doll.Height, (int)Math.Ceiling(hold.Rect.Bottom)));
 
         using (var canvas = new SKCanvas(bitmap))
         {
             canvas.Clear(SKColors.Transparent);
+            canvas.DrawImage(mini, miniBounds, hold.Rect, new SKSamplingOptions(SKCubicResampler.Mitchell));
 
-            canvas.DrawImage(
-                mini,
-                miniBounds,
-                //a 'w' layer is drawn at -LAYER_OFFSET_PADDING + LAYER_OFFSET_PADDING = 0 in the composite, so its
-                //coordinates are the composite's and the body centre is the flip pivot
-                PlushLayout.HoldByHand(miniBounds, box, BODY_CENTER_X + LAYER_OFFSET_PADDING),
-                new SKSamplingOptions(SKCubicResampler.Mitchell));
+            //the raised arm, drawn over the mini's shoulder so it reads as reaching up to the holder's hand
+            if (armColor is { } color)
+            {
+                using var paint = new SKPaint();
+                paint.Color = color;
+                paint.StrokeWidth = PLUSH_ARM_WIDTH;
+                paint.StrokeCap = SKStrokeCap.Square;
+                paint.IsAntialias = false;
+                canvas.DrawLine(hold.Shoulder, hold.Hand, paint);
+            }
         }
 
         return SKImage.FromBitmap(bitmap);

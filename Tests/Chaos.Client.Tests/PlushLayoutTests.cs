@@ -28,19 +28,55 @@ public class PlushLayoutTests
         PlushLayout.OpaqueBounds(bitmap).Should().BeNull();
     }
 
-    //the doll's box is 18x20 at (60,58); a 10x40 mini scales by 0.5 to 5x20. The hand is 2 px in from the box's
-    //holder-side edge and 3 px below its top; the mini's near edge overlaps it by 2 px and its hand height (45% down) meets it.
+    //the doll's box is 18x20 at (60,58); a 10x40 mini scales by 0.5 to 5x20. The holder's hand is 2 px in from the box's
+    //holder-side edge and 3 px below its top: (62,61), or (76,61) for a holder on the right. The mini stands 2 px out from
+    //the hand with its head 10% of its height above it, and its near shoulder (30% down, 1 px in) reaches up to the hand.
     [Test]
-    public void HoldByHand_hangs_the_mini_from_the_hand_on_a_holder_to_the_left()
-        => PlushLayout.HoldByHand(new SKRectI(0, 0, 10, 40), new SKRectI(60, 58, 78, 78), holderCenterX: 55)
-                      .Should()
-                      .Be(new SKRect(60, 52, 65, 72));
+    public void HoldWithArm_stands_the_mini_beside_a_holder_on_the_left_with_its_arm_up_to_the_hand()
+    {
+        var hold = PlushLayout.HoldWithArm(new SKRectI(0, 0, 10, 40), new SKRectI(60, 58, 78, 78), holderCenterX: 55);
+
+        hold.Rect.Should().Be(new SKRect(64, 59, 69, 79));
+        hold.Shoulder.Should().Be(new SKPoint(65, 65));
+        hold.Hand.Should().Be(new SKPoint(62, 61));
+        hold.NearLeft.Should().BeTrue();
+    }
 
     [Test]
-    public void HoldByHand_mirrors_for_a_holder_to_the_right()
-        => PlushLayout.HoldByHand(new SKRectI(0, 0, 10, 40), new SKRectI(60, 58, 78, 78), holderCenterX: 90)
-                      .Should()
-                      .Be(new SKRect(73, 52, 78, 72));
+    public void HoldWithArm_mirrors_the_placement_for_a_holder_on_the_right()
+    {
+        var hold = PlushLayout.HoldWithArm(new SKRectI(0, 0, 10, 40), new SKRectI(60, 58, 78, 78), holderCenterX: 90);
+
+        hold.Rect.Should().Be(new SKRect(69, 59, 74, 79));
+        hold.Shoulder.Should().Be(new SKPoint(73, 65));
+        hold.Hand.Should().Be(new SKPoint(76, 61));
+        hold.NearLeft.Should().BeFalse();
+    }
+
+    [Test]
+    public void ArmColor_is_the_first_visible_pixel_in_from_the_near_side_on_the_shoulder_row()
+    {
+        //content 4..12 x 0..10; the shoulder row is 3 (30% down). From the left the first pixel is blue at x 5; from the
+        //right it is green at x 10.
+        using var bitmap = new SKBitmap(20, 20);
+        bitmap.Erase(SKColors.Transparent);
+        bitmap.SetPixel(5, 3, SKColors.Blue);
+        bitmap.SetPixel(8, 3, SKColors.Red);
+        bitmap.SetPixel(10, 3, SKColors.Green);
+        var content = new SKRectI(4, 0, 12, 10);
+
+        PlushLayout.ArmColor(bitmap, content, nearLeft: true).Should().Be(SKColors.Blue);
+        PlushLayout.ArmColor(bitmap, content, nearLeft: false).Should().Be(SKColors.Green);
+    }
+
+    [Test]
+    public void ArmColor_is_null_on_an_empty_shoulder_row()
+    {
+        using var bitmap = new SKBitmap(20, 20);
+        bitmap.Erase(SKColors.Transparent);
+
+        PlushLayout.ArmColor(bitmap, new SKRectI(4, 0, 12, 10), nearLeft: true).Should().BeNull();
+    }
 
     private static readonly HeldPlush Plush = new(new AislingAppearance { Gender = Gender.Female });
 
