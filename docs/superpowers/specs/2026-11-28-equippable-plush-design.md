@@ -68,10 +68,10 @@ Taking the snapshot:
 
 ## 3. Getting it to clients (server + shared networking)
 
-New custom server packet **`HeldPlushLook`**, opcode **188**, following the `CranePrizeReveal` (187)
+New custom server packet **`HeldPlushLook`**, opcode **190** (188 and 189 were already taken), following the `CranePrizeReveal` (187)
 pattern:
 
-- `ServerOpCode.HeldPlushLook = 188` in `Chaos.Networking.Abstractions/Definitions/Enums.cs`.
+- `ServerOpCode.HeldPlushLook = 190` in `Chaos.Networking.Abstractions/Definitions/Enums.cs`.
 - `HeldPlushLookArgs`: `uint Id` (the holder) and a nullable look (the `PlushLook` fields). Null means "no
   plush showing".
 - `HeldPlushLookConverter` in `Chaos.Networking/Converters/Server/` (shared with the client).
@@ -86,7 +86,7 @@ When it is sent:
   send it again, with the look or with null. On first display send it only when a plush shows.
 - The holder sees their own plush too: the self display path is included.
 
-Old clients have no handler for 188 and ignore it (no disconnect, as with 187); they see the Toy Doll.
+Old clients have no handler for 190 and ignore it (no disconnect, as with 187); they see the Toy Doll.
 
 ## 4. Drawing it (client)
 

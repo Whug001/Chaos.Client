@@ -4,7 +4,7 @@
 
 **Goal:** The crane's "Plush <Name>" becomes an Any-category weapon skin that is drawn in hand as a shrunken copy of the player who was won.
 
-**Architecture:** The crane stores a snapshot of the won player's look (`PlushLook`) on the item. A new server packet, `HeldPlushLook` (opcode 188), sends that look to viewers right after every `DisplayAisling`. The client stores it per entity, the same way it stores guild cloak looks. The renderer swaps the Toy Doll weapon layers for the mini copy, scaled into the doll's per-frame bounding box. Flip, offsets and compositing then work as they do for any weapon.
+**Architecture:** The crane stores a snapshot of the won player's look (`PlushLook`) on the item. A new server packet, `HeldPlushLook` (opcode 190), sends that look to viewers right after every `DisplayAisling`. The client stores it per entity, the same way it stores guild cloak looks. The renderer swaps the Toy Doll weapon layers for the mini copy, scaled into the doll's per-frame bounding box. Flip, offsets and compositing then work as they do for any weapon.
 
 **Tech Stack:** C# / .NET 10, TUnit + FluentAssertions, SkiaSharp (client compositing), JSON item templates (Unora).
 
@@ -15,7 +15,7 @@
 - Base sprite: Toy Doll, weapon sprite **167**. Panel icon stays **5044**.
 - `craneplush` stays tradeable (`noTrade` false, `accountBound` false), `sellValue` 3.
 - The snapshot is taken **at the drop**, from what other players see of the victim (`AislingMapperProfile.MapDisplay(victim, false)`). The weapon is never part of a look.
-- New server opcode **188** `HeldPlushLook`. Old clients ignore it and see the Toy Doll.
+- New server opcode **190** (ruled during execution; 188/189 were taken) `HeldPlushLook`. Old clients ignore it and see the Toy Doll.
 - Server edits happen in the `Chaos.Client/Chaos-Server` submodule on `master` (not detached). Unora edits: run `git branch --show-current` right before each commit, because other sessions share the checkout.
 - Chaos.Client ignores `docs/` in git: add plan, spec and ledger files with `git add -f`.
 - Nothing is pushed or deployed. Rollout order is client, then server plus Unora data.
@@ -69,7 +69,7 @@
 ### Task 2: `HeldPlushLook` packet and send rule (server + shared networking)
 
 **Files:**
-- Modify: `Chaos-Server/Chaos.Networking.Abstractions/Definitions/Enums.cs` (beside `CranePrizeReveal = 187`, ~:1775): `HeldPlushLook = 188`
+- Modify: `Chaos-Server/Chaos.Networking.Abstractions/Definitions/Enums.cs` (beside `CranePrizeReveal = 187`, ~:1775): `HeldPlushLook = 190`
 - Create: `Chaos-Server/Chaos.Networking/Entities/Server/HeldPlushLookArgs.cs`
 - Create: `Chaos-Server/Chaos.Networking/Converters/Server/HeldPlushLookConverter.cs` (copy the `CranePrizeRevealConverter` shape)
 - Modify: `Chaos-Server/Chaos/Networking/Abstractions/IChaosWorldClient.cs` (~:555) and `Chaos-Server/Chaos/Networking/ChaosWorldClient.cs` (~:1405 and `SendDisplayAisling` ~:327)
@@ -174,7 +174,7 @@
 
 - [ ] **Step 2: Check that it loads.** Run the server's template-loading tests: `--treenode-filter "/*/*/*Crane*/**"` with `UNORA_DIR` pointing at this checkout. Expected: pass. Also check that no test pins `craneplush`'s category as `Crane`; if one does, update it in the submodule in the same task.
 
-- [ ] **Step 3: Update `docs/crane-arcade.md`.** Say that the Plush is now an Any weapon skin on Toy Doll 167, stores the won player's look at the drop, and shows as a mini copy through opcode 188 (old clients see a Toy Doll). Then write the playtest from spec §Testing as numbered steps with expected results.
+- [ ] **Step 3: Update `docs/crane-arcade.md`.** Say that the Plush is now an Any weapon skin on Toy Doll 167, stores the won player's look at the drop, and shows as a mini copy through opcode 190 (old clients see a Toy Doll). Then write the playtest from spec §Testing as numbered steps with expected results.
 
 - [ ] **Step 4: Commit** in Unora, after `git branch --show-current` shows `main`, staging only these three paths: `Crane Plush: equippable weapon skin showing the won player`.
 
