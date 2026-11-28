@@ -31,14 +31,18 @@ public sealed partial class WorldScreen
     {
         Game.Connection.OnCranePrizeReveal += HandleCranePrizeReveal;
         Game.Connection.OnCraneControls += HandleCraneControls;
+        Game.Connection.OnHeldPlushLook += HandleHeldPlushLook;
     }
 
     private void UnwireCrane()
     {
         Game.Connection.OnCranePrizeReveal -= HandleCranePrizeReveal;
         Game.Connection.OnCraneControls -= HandleCraneControls;
+        Game.Connection.OnHeldPlushLook -= HandleHeldPlushLook;
         ResetCraneControls();
     }
+
+    private static void HandleHeldPlushLook(HeldPlushLookArgs args) => WorldState.ApplyHeldPlushLook(args.Id, args.Look);
 
     /// <summary>What <paramref name="input" /> does right now, steering or not.</summary>
     private CraneInputOutcome CraneInputFor(CraneInput input) => CraneSteeringRules.Decide(CraneSteering, input);

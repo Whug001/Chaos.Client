@@ -610,6 +610,12 @@ public sealed class ConnectionManager : IDisposable
     public event Action<CranePrizeRevealArgs>? OnCranePrizeReveal;
 
     /// <summary>
+    ///     Fired when a held Plush look packet is received from the server: the look of the crane Plush a player holds,
+    ///     or null when none is showing.
+    /// </summary>
+    public event Action<HeldPlushLookArgs>? OnHeldPlushLook;
+
+    /// <summary>
     ///     Fired when a crane controls packet is received from the server: the operator's steering started (with the
     ///     seconds left), its countdown ticked, or it ended.
     /// </summary>
@@ -2121,6 +2127,7 @@ public sealed class ConnectionManager : IDisposable
         PacketHandlers[(byte)ServerOpCode.MountWindowDisplay] = HandleMountWindowDisplay;
         PacketHandlers[(byte)ServerOpCode.EffectWindowDisplay] = HandleEffectWindowDisplay;
         PacketHandlers[(byte)ServerOpCode.CranePrizeReveal] = HandleCranePrizeReveal;
+        PacketHandlers[(byte)ServerOpCode.HeldPlushLook] = HandleHeldPlushLook;
         PacketHandlers[(byte)ServerOpCode.CraneControls] = HandleCraneControls;
         PacketHandlers[(byte)ServerOpCode.GuildHallEditorDisplay] = HandleGuildHallEditorDisplay;
         PacketHandlers[(byte)ServerOpCode.HallBattleDisplay] = HandleHallBattleDisplay;
@@ -2659,6 +2666,12 @@ public sealed class ConnectionManager : IDisposable
     {
         var args = Client.Deserialize<CranePrizeRevealArgs>(in pkt);
         OnCranePrizeReveal?.Invoke(args);
+    }
+
+    private void HandleHeldPlushLook(ServerPacket pkt)
+    {
+        var args = Client.Deserialize<HeldPlushLookArgs>(in pkt);
+        OnHeldPlushLook?.Invoke(args);
     }
 
     private void HandleCraneControls(ServerPacket pkt)

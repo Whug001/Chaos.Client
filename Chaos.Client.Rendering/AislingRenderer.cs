@@ -43,6 +43,9 @@ public record struct AislingAppearance
 
     /// <summary>The guild cloak design id this player's cloak shows (0 = plain). Negative ids are designs painted on this client.</summary>
     public int GuildCloakDesignId { get; init; }
+
+    /// <summary>The crane Plush this aisling holds, drawn as a mini copy in place of the Toy Doll (null = none).</summary>
+    public HeldPlush? HeldPlush { get; init; }
     public required Gender Gender { get; init; }
     public DisplayColor HeadColor { get; init; }
     public int HeadSprite { get; init; }
@@ -214,6 +217,9 @@ public sealed class AislingRenderer : IDisposable
     private static readonly TimeSpan LAYER_IMAGE_CACHE_SLIDING = TimeSpan.FromSeconds(30);
     private MemoryCache LayerImageCache = new(new MemoryCacheOptions());
 
+    //finished held-Plush layers (the mini copy fitted into the doll's box), owned and disposed like the layer images
+    private MemoryCache PlushLayerCache = new(new MemoryCacheOptions());
+
     private GuildCloakReferences? CloakReferences;
     private bool CloakReferencesLoaded;
 
@@ -350,6 +356,11 @@ public sealed class AislingRenderer : IDisposable
         //referenced inside a synchronous Render call on the game thread and the new cache no longer hands them out.
         old.Clear();
         old.Dispose();
+
+        var oldPlush = PlushLayerCache;
+        PlushLayerCache = new MemoryCache(new MemoryCacheOptions());
+        oldPlush.Clear();
+        oldPlush.Dispose();
     }
 
     private SKImage? TryGetCachedLayerImage(in LayerCacheKey key)
@@ -579,6 +590,16 @@ public sealed class AislingRenderer : IDisposable
         }
     }
 
+    //the holder's gender picks the doll's sprite sheet, so it is part of the key
+    [SuppressMessage("ReSharper", "NotAccessedPositionalProperty.Local")]
+    private readonly record struct PlushLayerKey(
+        HeldPlush Plush,
+        int WeaponSprite,
+        bool IsMale,
+        int FrameIndex,
+        string AnimSuffix,
+        bool IsFrontFacing);
+
     [SuppressMessage("ReSharper", "NotAccessedPositionalProperty.Local")]
     private readonly record struct LayerCacheKey(
         char TypeLetter,
@@ -684,15 +705,69 @@ public sealed class AislingRenderer : IDisposable
         bool? isFrontFacing = null,
         int emotionFrame = -1)
     {
+        using var composite = RenderComposite(
+            in appearance,
+            frameIndex,
+            out contentBottomY,
+            out topPadding,
+            animSuffix,
+            flipHorizontal,
+            isFrontFacing,
+            emotionFrame);
+
+        return composite is not null ? TextureConverter.ToTexture2D(composite) : null;
+    }
+
+    private SKImage? RenderComposite(
+        in AislingAppearance appearance,
+        int frameIndex,
+        out int contentBottomY,
+        out int topPadding,
+        string animSuffix,
+        bool flipHorizontal,
+        bool? isFrontFacing,
+        int emotionFrame)
+    {
         contentBottomY = 0;
         topPadding = 0;
+        var isFront = isFrontFacing ?? IsFrontFacing(frameIndex, animSuffix);
+
+        //a held Plush is drawn as a mini copy of its look. the mini renders through the shared RenderLayers array,
+        //so it is rendered here, before the holder's own layers are filled. a cached plush layer needs no mini.
+        PlushLayerKey? plushKey = null;
+        SKImage? plushLayer = null;
+        SKImage? mini = null;
+
+        if (appearance.HeldPlush is { } plush && (appearance.WeaponSprite > 0) && (appearance.BodySpriteId != HEAD_BODY_ID))
+        {
+            var key = new PlushLayerKey(
+                plush,
+                appearance.WeaponSprite,
+                appearance.IsMale,
+                frameIndex,
+                animSuffix,
+                isFront);
+
+            plushKey = key;
+            plushLayer = PlushLayerCache.TryGetValue(key, out SKImage? cachedPlush) ? cachedPlush : null;
+
+            if (plushLayer is null)
+                mini = RenderComposite(
+                    plush.Look,
+                    frameIndex,
+                    out _,
+                    out _,
+                    animSuffix,
+                    false,
+                    isFront,
+                    -1);
+        }
+
         var layers = RenderLayers;
         Array.Clear(layers, 0, layers.Length);
 
         try
         {
-            var isFront = isFrontFacing ?? IsFrontFacing(frameIndex, animSuffix);
-
             var idleFallbackFrame = animSuffix == IDLE_ANIM ? isFront ? RIGHT_IDLE_FRAME : UP_IDLE_FRAME : -1;
 
             RenderAllLayers(
@@ -702,6 +777,24 @@ public sealed class AislingRenderer : IDisposable
                 animSuffix,
                 idleFallbackFrame,
                 flipHorizontal);
+
+            //the Plush replaces the doll only where the holder draws a doll (not mounted or morphed)
+            if (plushKey is { } plushCacheKey && layers[(int)LayerSlot.WeaponW] is { } doll)
+            {
+                if ((plushLayer is null) && mini is not null)
+                {
+                    plushLayer = BuildPlushLayer(mini, doll.Image, layers[(int)LayerSlot.WeaponP]?.Image);
+
+                    if (plushLayer is not null)
+                        CachePlushLayer(plushCacheKey, plushLayer);
+                }
+
+                if (plushLayer is not null)
+                {
+                    layers[(int)LayerSlot.WeaponW] = new LayerInfo(plushLayer, 'w');
+                    layers[(int)LayerSlot.WeaponP] = null;
+                }
+            }
 
             var emotionsEpf = DrawData.EmotionsEpf;
 
@@ -745,14 +838,67 @@ public sealed class AislingRenderer : IDisposable
 
             var order = isFront ? FRONT_ORDER : BACK_ORDER;
 
-            using var composite = Composite(layers, order, flipHorizontal, out contentBottomY, out topPadding);
-
-            return composite is not null ? TextureConverter.ToTexture2D(composite) : null;
+            return Composite(layers, order, flipHorizontal, out contentBottomY, out topPadding);
         } finally
         {
-            //layer SKImages are owned by LayerImageCache — do not dispose them here, just release references.
+            //layer SKImages are owned by LayerImageCache (plush layers by PlushLayerCache) — do not dispose them here,
+            //just release references.
             Array.Clear(layers, 0, layers.Length);
+            mini?.Dispose();
         }
+    }
+
+    /// <summary>
+    ///     The plush layer: a transparent image the size of the doll's 'w' layer with the mini copy, cropped to its
+    ///     visible pixels, fitted into the box the doll's 'w' and 'p' layers fill (they share the same X offset). Null when
+    ///     the mini or the doll has no visible pixels, so the doll is drawn as is.
+    /// </summary>
+    private static SKImage? BuildPlushLayer(SKImage mini, SKImage doll, SKImage? dollP)
+    {
+        using var miniBitmap = SKBitmap.FromImage(mini);
+
+        if (PlushLayout.OpaqueBounds(miniBitmap) is not { } miniBounds)
+            return null;
+
+        SKRectI? dollBounds;
+
+        using (var dollBitmap = SKBitmap.FromImage(doll))
+            dollBounds = PlushLayout.OpaqueBounds(dollBitmap);
+
+        if (dollP is not null)
+        {
+            using var dollPBitmap = SKBitmap.FromImage(dollP);
+
+            if (PlushLayout.OpaqueBounds(dollPBitmap) is { } pBounds)
+                dollBounds = dollBounds is { } wBounds ? SKRectI.Union(wBounds, pBounds) : pBounds;
+        }
+
+        if (dollBounds is not { } box)
+            return null;
+
+        using var bitmap = new SKBitmap(doll.Width, doll.Height);
+
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Clear(SKColors.Transparent);
+
+            canvas.DrawImage(
+                mini,
+                miniBounds,
+                PlushLayout.Fit(miniBounds, box),
+                new SKSamplingOptions(SKCubicResampler.Mitchell));
+        }
+
+        return SKImage.FromBitmap(bitmap);
+    }
+
+    private void CachePlushLayer(PlushLayerKey key, SKImage image)
+    {
+        var options = new MemoryCacheEntryOptions()
+            .SetSlidingExpiration(LAYER_IMAGE_CACHE_SLIDING)
+            .RegisterPostEvictionCallback(static (_, value, _, _) => (value as IDisposable)?.Dispose());
+
+        PlushLayerCache.Set(key, image, options);
     }
 
     /// <summary>

@@ -279,6 +279,12 @@ public static class WorldState
     /// </summary>
     public static Dictionary<uint, int> GuildCloakLooks { get; } = [];
 
+    /// <summary>
+    ///     The crane Plush each player holds, from the server's HeldPlushLook. Kept across DisplayAisling updates; cleared
+    ///     with the entities.
+    /// </summary>
+    public static Dictionary<uint, HeldPlush> HeldPlushLooks { get; } = [];
+
     /// <summary>Pumpkin Carving looks by entity id; see <see cref="PumpkinLookStore" />.</summary>
     public static PumpkinLookStore PumpkinLooks { get; } = new();
 
@@ -407,39 +413,73 @@ public static class WorldState
         {
             entity.SpriteId = 0;
 
-            entity.Appearance = new AislingAppearance
-            {
-                Gender = DataUtilities.DetermineGender(args.BodySprite),
-                BodySpriteId = GetBodySpriteId(args.BodySprite),
-                BodyColor = args.BodySprite is BodySprite.MaleGhost or BodySprite.FemaleGhost
-                    ? GHOST_BODY_COLOR
-                    : (int)args.BodyColor,
-                HeadSprite = args.HeadSprite,
-                HeadColor = args.HeadColor,
-                FaceSprite = args.FaceSprite,
-                ArmorSprite = args.ArmorSprite1,
-                ArmorColor = DisplayColor.Default,
-                OvercoatSprite = args.OvercoatSprite,
-                OvercoatColor = args.OvercoatColor,
-                BootsSprite = args.BootsSprite,
-                BootsColor = args.BootsColor,
-                WeaponSprite = args.WeaponSprite,
-                ShieldSprite = args.ShieldSprite,
-                Accessory1Sprite = args.AccessorySprite1,
-                Accessory1Color = args.AccessoryColor1,
-                Accessory2Sprite = args.AccessorySprite2,
-                Accessory2Color = args.AccessoryColor2,
-                Accessory3Sprite = args.AccessorySprite3,
-                Accessory3Color = args.AccessoryColor3,
-                OverHairSprite = args.OverHairSprite,
-                OverHairColor = args.OverHairColor,
-                PantsColor = args.PantsColor,
-                GuildCloakDesignId = GuildCloakLooks.GetValueOrDefault(args.Id)
-            };
+            entity.Appearance = ToAppearance(
+                                    new PlushLook
+                                    {
+                                        BodySprite = args.BodySprite,
+                                        BodyColor = args.BodyColor,
+                                        HeadSprite = args.HeadSprite,
+                                        HeadColor = args.HeadColor,
+                                        FaceSprite = args.FaceSprite,
+                                        ArmorSprite = args.ArmorSprite1,
+                                        OvercoatSprite = args.OvercoatSprite,
+                                        OvercoatColor = args.OvercoatColor,
+                                        BootsSprite = args.BootsSprite,
+                                        BootsColor = args.BootsColor,
+                                        ShieldSprite = args.ShieldSprite,
+                                        AccessorySprite1 = args.AccessorySprite1,
+                                        AccessoryColor1 = args.AccessoryColor1,
+                                        AccessorySprite2 = args.AccessorySprite2,
+                                        AccessoryColor2 = args.AccessoryColor2,
+                                        AccessorySprite3 = args.AccessorySprite3,
+                                        AccessoryColor3 = args.AccessoryColor3,
+                                        OverHairSprite = args.OverHairSprite,
+                                        OverHairColor = args.OverHairColor,
+                                        PantsColor = args.PantsColor
+                                    })
+                                with
+                                {
+                                    WeaponSprite = args.WeaponSprite,
+                                    GuildCloakDesignId = GuildCloakLooks.GetValueOrDefault(args.Id),
+                                    HeldPlush = HeldPlushLooks.GetValueOrDefault(args.Id)
+                                };
         }
 
         AnimationSystem.CancelAllAnimations(entity);
     }
+
+    /// <summary>
+    ///     An aisling appearance from a look's fields: the one mapping both DisplayAisling and a held Plush's look use.
+    ///     Holds no weapon, guild cloak design or Plush.
+    /// </summary>
+    internal static AislingAppearance ToAppearance(PlushLook look)
+        => new()
+        {
+            Gender = DataUtilities.DetermineGender(look.BodySprite),
+            BodySpriteId = GetBodySpriteId(look.BodySprite),
+            BodyColor = look.BodySprite is BodySprite.MaleGhost or BodySprite.FemaleGhost
+                ? GHOST_BODY_COLOR
+                : (int)look.BodyColor,
+            HeadSprite = look.HeadSprite,
+            HeadColor = look.HeadColor,
+            FaceSprite = look.FaceSprite,
+            ArmorSprite = look.ArmorSprite,
+            ArmorColor = DisplayColor.Default,
+            OvercoatSprite = look.OvercoatSprite,
+            OvercoatColor = look.OvercoatColor,
+            BootsSprite = look.BootsSprite,
+            BootsColor = look.BootsColor,
+            ShieldSprite = look.ShieldSprite,
+            Accessory1Sprite = look.AccessorySprite1,
+            Accessory1Color = look.AccessoryColor1,
+            Accessory2Sprite = look.AccessorySprite2,
+            Accessory2Color = look.AccessoryColor2,
+            Accessory3Sprite = look.AccessorySprite3,
+            Accessory3Color = look.AccessoryColor3,
+            OverHairSprite = look.OverHairSprite,
+            OverHairColor = look.OverHairColor,
+            PantsColor = look.PantsColor
+        };
 
     /// <summary>
     ///     Adds or updates visible entities (creatures + ground items) from a batch packet.
@@ -536,6 +576,7 @@ public static class WorldState
     {
         Entities.Clear();
         GuildCloakLooks.Clear();
+        HeldPlushLooks.Clear();
         PumpkinLooks.Clear();
         EntityLanterns.Clear();
         EntityLooks.Clear();
@@ -1025,6 +1066,7 @@ public static class WorldState
     {
         Entities.Remove(id);
         GuildCloakLooks.Remove(id);
+        HeldPlushLooks.Remove(id);
         PumpkinLooks.Remove(id);
         EntityLanterns.Remove(id);
         EntityLooks.Remove(id);
@@ -1042,6 +1084,23 @@ public static class WorldState
             && entity.Appearance is { } appearance
             && (appearance.GuildCloakDesignId != designId))
             entity.Appearance = appearance with { GuildCloakDesignId = designId };
+    }
+
+    /// <summary>
+    ///     Records the Plush a player holds (null = none), and updates their appearance so they are redrawn. The look is
+    ///     drawn weaponless, so a Plush never holds another Plush.
+    /// </summary>
+    public static void ApplyHeldPlushLook(uint entityId, PlushLook? look)
+    {
+        HeldPlush? plush = null;
+
+        if (look is null)
+            HeldPlushLooks.Remove(entityId);
+        else
+            HeldPlushLooks[entityId] = plush = new HeldPlush(ToAppearance(look));
+
+        if (Entities.TryGetValue(entityId, out var entity) && entity.Appearance is { } appearance)
+            entity.Appearance = appearance with { HeldPlush = plush };
     }
 
     /// <summary>Records a pumpkin's look and gives a lit pumpkin its light.</summary>
