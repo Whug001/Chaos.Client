@@ -46,13 +46,15 @@ public static class PlushLayout
 
     /// <summary>
     ///     Scales <paramref name="content" /> uniformly to <see cref="MINI_HEIGHT" />, centres it horizontally on the box and
-    ///     hangs it from the box's top, where the holder's hand grips the doll.
+    ///     hangs it from the box's top, where the holder's hand grips the doll; then moves it <paramref name="inward" /> px
+    ///     toward <paramref name="holderCenterX" />.
     /// </summary>
-    public static SKRect Fit(SKRectI content, SKRectI box)
+    public static SKRect Fit(SKRectI content, SKRectI box, float holderCenterX = 0, float inward = 0)
     {
         var scale = MINI_HEIGHT / content.Height;
         var width = content.Width * scale;
-        var left = ((box.Left + box.Right) / 2f) - (width / 2f);
+        var boxCenter = (box.Left + box.Right) / 2f;
+        var left = boxCenter - (width / 2f) + (holderCenterX < boxCenter ? -inward : inward);
 
         return new SKRect(left, box.Top, left + width, box.Top + MINI_HEIGHT);
     }

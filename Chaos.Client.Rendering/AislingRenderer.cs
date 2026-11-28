@@ -134,6 +134,9 @@ public sealed class AislingRenderer : IDisposable
     private const int UP_IDLE_FRAME = 0;
     private const int RIGHT_IDLE_FRAME = 5;
 
+    //facing forward, how far a held Plush's mini is moved back toward its holder from the doll's box, in composite px
+    private const float PLUSH_FRONT_INWARD = 3;
+
     private static readonly HashSet<int> WALK_FRONT_FRAMES =
     [
         5,
@@ -783,7 +786,7 @@ public sealed class AislingRenderer : IDisposable
             {
                 if ((plushLayer is null) && mini is not null)
                 {
-                    plushLayer = BuildPlushLayer(mini, doll.Image, layers[(int)LayerSlot.WeaponP]?.Image);
+                    plushLayer = BuildPlushLayer(mini, doll.Image, layers[(int)LayerSlot.WeaponP]?.Image, isFront);
 
                     if (plushLayer is not null)
                         CachePlushLayer(plushCacheKey, plushLayer);
@@ -854,7 +857,7 @@ public sealed class AislingRenderer : IDisposable
     ///     'p' layers fill (they share the same X offset). Null when the mini or the doll has no visible pixels, so the
     ///     doll is drawn as is.
     /// </summary>
-    private static SKImage? BuildPlushLayer(SKImage mini, SKImage doll, SKImage? dollP)
+    private static SKImage? BuildPlushLayer(SKImage mini, SKImage doll, SKImage? dollP, bool isFront)
     {
         using var miniBitmap = SKBitmap.FromImage(mini);
 
@@ -877,7 +880,14 @@ public sealed class AislingRenderer : IDisposable
         if (dollBounds is not { } box)
             return null;
 
-        var rect = PlushLayout.Fit(miniBounds, box);
+        //a 'w' layer is drawn at -LAYER_OFFSET_PADDING + LAYER_OFFSET_PADDING = 0 in the composite, so its coordinates are
+        //the composite's and the body centre is the flip pivot. facing forward the doll sits further out from the body,
+        //so the mini is nudged back toward the holder
+        var rect = PlushLayout.Fit(
+            miniBounds,
+            box,
+            BODY_CENTER_X + LAYER_OFFSET_PADDING,
+            isFront ? PLUSH_FRONT_INWARD : 0);
 
         //the mini has a fixed height, so it can reach below the doll's own image; grow the layer only then, so the
         //holder's hitbox stays the doll's otherwise

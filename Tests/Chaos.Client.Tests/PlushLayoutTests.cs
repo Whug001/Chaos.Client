@@ -48,6 +48,19 @@ public class PlushLayoutTests
                       .Should()
                       .Be(new SKRect(12.5f, 53, 17.5f, 73));
 
+    //an inward nudge moves the mini toward the holder's centre: right when the holder is to the right, left when not
+    [Test]
+    public void Fit_nudges_the_mini_toward_the_holder()
+    {
+        PlushLayout.Fit(new SKRectI(0, 0, 10, 40), new SKRectI(10, 53, 20, 67), holderCenterX: 0, inward: 3)
+                   .Should()
+                   .Be(new SKRect(9.5f, 53, 14.5f, 73));
+
+        PlushLayout.Fit(new SKRectI(0, 0, 10, 40), new SKRectI(10, 53, 20, 67), holderCenterX: 50, inward: 3)
+                   .Should()
+                   .Be(new SKRect(15.5f, 53, 20.5f, 73));
+    }
+
     private static readonly HeldPlush Plush = new(new AislingAppearance { Gender = Gender.Female });
 
     [Test]
