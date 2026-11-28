@@ -1,4 +1,5 @@
 using Chaos.Client.Rendering;
+using Chaos.DarkAges.Definitions;
 using FluentAssertions;
 using SkiaSharp;
 
@@ -32,4 +33,30 @@ public class PlushLayoutTests
         => PlushLayout.Fit(new SKRectI(0, 0, 20, 40), new SKRectI(10, 10, 20, 30))
                       .Should()
                       .Be(new SKRect(10, 10, 20, 30));
+
+    [Test]
+    public void Fit_centres_a_narrower_mini_on_the_box()
+        => PlushLayout.Fit(new SKRectI(0, 0, 10, 40), new SKRectI(10, 10, 30, 30))
+                      .Should()
+                      .Be(new SKRect(17.5f, 10, 22.5f, 30));
+
+    private static readonly HeldPlush Plush = new(new AislingAppearance { Gender = Gender.Female });
+
+    [Test]
+    public void The_plush_is_drawn_over_the_Toy_Doll()
+        => PlushLayout.ShouldDrawPlush(new AislingAppearance { Gender = Gender.Male, WeaponSprite = 167, HeldPlush = Plush })
+                      .Should()
+                      .BeTrue();
+
+    [Test]
+    public void The_plush_is_not_drawn_over_another_weapon()
+        => PlushLayout.ShouldDrawPlush(new AislingAppearance { Gender = Gender.Male, WeaponSprite = 50, HeldPlush = Plush })
+                      .Should()
+                      .BeFalse();
+
+    [Test]
+    public void Nothing_is_drawn_without_a_held_plush()
+        => PlushLayout.ShouldDrawPlush(new AislingAppearance { Gender = Gender.Male, WeaponSprite = 167 })
+                      .Should()
+                      .BeFalse();
 }

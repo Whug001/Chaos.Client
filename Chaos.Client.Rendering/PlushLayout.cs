@@ -7,6 +7,16 @@ namespace Chaos.Client.Rendering;
 /// <summary>Where the mini copy of a held Plush goes inside the Toy Doll's box.</summary>
 public static class PlushLayout
 {
+    /// <summary>The Toy Doll's weapon sprite, the only weapon a held Plush is drawn over.</summary>
+    public const int TOY_DOLL_WEAPON_SPRITE = 167;
+
+    /// <summary>
+    ///     Whether <paramref name="appearance" /> holds a Plush that is drawn now: only over the Toy Doll, because a
+    ///     DisplayAisling update can switch the weapon before the server's null HeldPlushLook clears the stored look.
+    /// </summary>
+    public static bool ShouldDrawPlush(in AislingAppearance appearance)
+        => appearance.HeldPlush is not null && (appearance.WeaponSprite == TOY_DOLL_WEAPON_SPRITE);
+
     /// <summary>The tight box of pixels with alpha above 0, or null when there are none.</summary>
     public static SKRectI? OpaqueBounds(SKBitmap bitmap)
     {

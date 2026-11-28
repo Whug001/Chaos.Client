@@ -738,7 +738,7 @@ public sealed class AislingRenderer : IDisposable
         SKImage? plushLayer = null;
         SKImage? mini = null;
 
-        if (appearance.HeldPlush is { } plush && (appearance.WeaponSprite > 0) && (appearance.BodySpriteId != HEAD_BODY_ID))
+        if (PlushLayout.ShouldDrawPlush(in appearance) && appearance.HeldPlush is { } plush && (appearance.BodySpriteId != HEAD_BODY_ID))
         {
             var key = new PlushLayerKey(
                 plush,
