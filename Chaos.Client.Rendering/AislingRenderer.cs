@@ -134,6 +134,11 @@ public sealed class AislingRenderer : IDisposable
     private const int UP_IDLE_FRAME = 0;
     private const int RIGHT_IDLE_FRAME = 5;
 
+    //the held Plush's mini copy waves one hand up to hold the holder's: the emote sheet's wave frames
+    private const string PLUSH_WAVE_ANIM = "03";
+    private const int PLUSH_WAVE_FRONT_FRAME = 8;
+    private const int PLUSH_WAVE_BACK_FRAME = 6;
+
     private static readonly HashSet<int> WALK_FRONT_FRAMES =
     [
         5,
@@ -732,11 +737,14 @@ public sealed class AislingRenderer : IDisposable
         topPadding = 0;
         var isFront = isFrontFacing ?? IsFrontFacing(frameIndex, animSuffix);
 
-        //a held Plush is drawn as a mini copy of its look. the mini renders through the shared RenderLayers array,
-        //so it is rendered here, before the holder's own layers are filled. a cached plush layer needs no mini.
+        //a held Plush is drawn as a mini copy of its look, waving one hand up to hold the holder's. the mini renders
+        //through the shared RenderLayers array, so it is rendered here (waving, and standing still to find the raised
+        //hand), before the holder's own layers are filled. a cached plush layer needs neither. a plush does not walk,
+        //so the mini keeps the one pose whatever the holder's frame.
         PlushLayerKey? plushKey = null;
         SKImage? plushLayer = null;
         SKImage? mini = null;
+        SKImage? miniIdle = null;
 
         if (PlushLayout.ShouldDrawPlush(in appearance) && appearance.HeldPlush is { } plush && (appearance.BodySpriteId != HEAD_BODY_ID))
         {
@@ -752,15 +760,27 @@ public sealed class AislingRenderer : IDisposable
             plushLayer = PlushLayerCache.TryGetValue(key, out SKImage? cachedPlush) ? cachedPlush : null;
 
             if (plushLayer is null)
+            {
                 mini = RenderComposite(
                     plush.Look,
-                    frameIndex,
+                    isFront ? PLUSH_WAVE_FRONT_FRAME : PLUSH_WAVE_BACK_FRAME,
                     out _,
                     out _,
-                    animSuffix,
+                    PLUSH_WAVE_ANIM,
                     false,
                     isFront,
                     -1);
+
+                miniIdle = RenderComposite(
+                    plush.Look,
+                    isFront ? RIGHT_IDLE_FRAME : UP_IDLE_FRAME,
+                    out _,
+                    out _,
+                    WALK_ANIM,
+                    false,
+                    isFront,
+                    -1);
+            }
         }
 
         var layers = RenderLayers;
@@ -783,7 +803,7 @@ public sealed class AislingRenderer : IDisposable
             {
                 if ((plushLayer is null) && mini is not null)
                 {
-                    plushLayer = BuildPlushLayer(mini, doll.Image, layers[(int)LayerSlot.WeaponP]?.Image);
+                    plushLayer = BuildPlushLayer(mini, miniIdle, doll.Image, layers[(int)LayerSlot.WeaponP]?.Image);
 
                     if (plushLayer is not null)
                         CachePlushLayer(plushCacheKey, plushLayer);
@@ -845,16 +865,17 @@ public sealed class AislingRenderer : IDisposable
             //just release references.
             Array.Clear(layers, 0, layers.Length);
             mini?.Dispose();
+            miniIdle?.Dispose();
         }
     }
 
     /// <summary>
-    ///     The plush layer: a transparent image with the mini copy, cropped to its visible pixels, carried by the hand
-    ///     beside the box the doll's 'w' and 'p' layers fill (they share the same X offset). The image is at least the
-    ///     composite's width (and the doll's height, so the holder's hitbox is unchanged) so a mini hung beside the doll is
-    ///     not clipped sideways. Null when the mini or the doll has no visible pixels, so the doll is drawn as is.
+    ///     The plush layer: a transparent image with the waving mini copy, cropped to its visible pixels, its raised hand
+    ///     (found against <paramref name="miniIdle" />) holding the holder's hand at the top of the box the doll's 'w' and
+    ///     'p' layers fill (they share the same X offset). Without a raised hand the mini hangs by its side instead. Null
+    ///     when the mini or the doll has no visible pixels, so the doll is drawn as is.
     /// </summary>
-    private static SKImage? BuildPlushLayer(SKImage mini, SKImage doll, SKImage? dollP)
+    private static SKImage? BuildPlushLayer(SKImage mini, SKImage? miniIdle, SKImage doll, SKImage? dollP)
     {
         using var miniBitmap = SKBitmap.FromImage(mini);
 
@@ -877,19 +898,38 @@ public sealed class AislingRenderer : IDisposable
         if (dollBounds is not { } box)
             return null;
 
-        using var bitmap = new SKBitmap(Math.Max(doll.Width, COMPOSITE_WIDTH), doll.Height);
+        //a 'w' layer is drawn at -LAYER_OFFSET_PADDING + LAYER_OFFSET_PADDING = 0 in the composite, so its coordinates are
+        //the composite's and the body centre is the flip pivot
+        const float HOLDER_CENTER_X = BODY_CENTER_X + LAYER_OFFSET_PADDING;
+        SKRect rect;
+        var mirrored = false;
+        SKPoint? hand = null;
+
+        if (miniIdle is not null)
+        {
+            using var idleBitmap = SKBitmap.FromImage(miniIdle);
+            hand = PlushLayout.RaisedHand(miniBitmap, idleBitmap);
+        }
+
+        if (hand is { } raisedHand)
+            (rect, mirrored) = PlushLayout.HoldByRaisedHand(miniBounds, raisedHand, box, HOLDER_CENTER_X);
+        else
+            rect = PlushLayout.HoldByHand(miniBounds, box, HOLDER_CENTER_X);
+
+        //at least the composite's width so the mini is not clipped sideways; the doll's height unless the mini hangs
+        //lower, so the holder's hitbox only grows when it must
+        using var bitmap = new SKBitmap(
+            Math.Max(doll.Width, COMPOSITE_WIDTH),
+            Math.Max(doll.Height, (int)Math.Ceiling(rect.Bottom)));
 
         using (var canvas = new SKCanvas(bitmap))
         {
             canvas.Clear(SKColors.Transparent);
 
-            canvas.DrawImage(
-                mini,
-                miniBounds,
-                //a 'w' layer is drawn at -LAYER_OFFSET_PADDING + LAYER_OFFSET_PADDING = 0 in the composite, so its
-                //coordinates are the composite's and the body centre is the flip pivot
-                PlushLayout.HoldByHand(miniBounds, box, BODY_CENTER_X + LAYER_OFFSET_PADDING),
-                new SKSamplingOptions(SKCubicResampler.Mitchell));
+            if (mirrored)
+                canvas.Scale(-1, 1, rect.MidX, 0);
+
+            canvas.DrawImage(mini, miniBounds, rect, new SKSamplingOptions(SKCubicResampler.Mitchell));
         }
 
         return SKImage.FromBitmap(bitmap);

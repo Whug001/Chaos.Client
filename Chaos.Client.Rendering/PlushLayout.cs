@@ -67,4 +67,64 @@ public static class PlushLayout
 
         return new SKRect(left, top, left + width, top + height);
     }
+
+    /// <summary>
+    ///     The mini's raised hand: the topmost visible pixel of <paramref name="wave" /> that differs from
+    ///     <paramref name="idle" /> (the same look standing still, on the same canvas), averaged across that row. Null when
+    ///     the wave adds nothing.
+    /// </summary>
+    public static SKPoint? RaisedHand(SKBitmap wave, SKBitmap idle)
+    {
+        var height = Math.Min(wave.Height, idle.Height);
+        var width = Math.Min(wave.Width, idle.Width);
+
+        for (var y = 0; y < height; y++)
+        {
+            float sum = 0;
+            var count = 0;
+
+            for (var x = 0; x < width; x++)
+            {
+                var pixel = wave.GetPixel(x, y);
+
+                if ((pixel.Alpha == 0) || (pixel == idle.GetPixel(x, y)))
+                    continue;
+
+                sum += x;
+                count++;
+            }
+
+            if (count > 0)
+                return new SKPoint(sum / count, y);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Where the mini copy goes so it holds the holder's hand with its raised one: scaled uniformly to the doll box's
+    ///     height, mirrored when its raised hand is on the side away from the holder, and placed so that hand meets the
+    ///     holder's hand. The returned rectangle is where the (possibly mirrored) mini is drawn.
+    /// </summary>
+    /// <param name="content">The mini's visible pixels.</param>
+    /// <param name="hand">The mini's raised hand, in the same coordinates as <paramref name="content" />.</param>
+    /// <param name="box">The Toy Doll's visible pixels in the same frame.</param>
+    /// <param name="holderCenterX">The holder's body centre, in the same coordinates as <paramref name="box" />.</param>
+    public static (SKRect Rect, bool Mirrored) HoldByRaisedHand(SKRectI content, SKPoint hand, SKRectI box, float holderCenterX)
+    {
+        var scale = (float)box.Height / content.Height;
+        var width = content.Width * scale;
+        var holderOnLeft = holderCenterX < (box.Left + box.Right) / 2f;
+        var handOnLeft = hand.X < (content.Left + content.Right) / 2f;
+        var mirrored = handOnLeft != holderOnLeft;
+
+        var handX = (mirrored ? content.Right - hand.X : hand.X - content.Left) * scale;
+        var handY = (hand.Y - content.Top) * scale;
+        var holderHandX = holderOnLeft ? box.Left + HAND_INSET : box.Right - HAND_INSET;
+        var holderHandY = box.Top + HAND_DROP;
+        var left = holderHandX - handX;
+        var top = holderHandY - handY;
+
+        return (new SKRect(left, top, left + width, top + box.Height), mirrored);
+    }
 }
