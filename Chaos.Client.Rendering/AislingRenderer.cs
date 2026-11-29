@@ -97,7 +97,7 @@ public sealed class AislingRenderer : IDisposable
 
     /// <summary>
     ///     The head form ("005" in the khanmim/khanwim archives) — a floating head with no body beneath it.
-    ///     This fork's server also uses it as the mounted-rider sprite, so gear is hidden for this id; see
+    ///     This fork's server also uses it as the mounted-rider sprite, so most gear (not accessories) is hidden for this id; see
     ///     the <c>isMounted</c> checks in <see cref="RenderAllLayers" />.
     /// </summary>
     public const int HEAD_BODY_ID = 5;
@@ -1066,8 +1066,8 @@ public sealed class AislingRenderer : IDisposable
                 anim,
                 idleFallbackFrame);
 
-        //mounted riders have weapons/shield/accessories hidden along with the rest of their gear —
-        //the mount overcoat art replaces the whole equipped look until dismounted.
+        //mounted riders have weapons and shield hidden along with the rest of their gear —
+        //the mount overcoat art replaces the equipped look until dismounted. Accessories still show.
         if ((appearance.WeaponSprite > 0) && !isMounted)
         {
             layers[(int)LayerSlot.WeaponW] = RenderEquipLayer(
@@ -1099,7 +1099,7 @@ public sealed class AislingRenderer : IDisposable
                 anim,
                 idleFallbackFrame);
 
-        if ((appearance.Accessory1Sprite > 0) && !isMounted)
+        if (appearance.Accessory1Sprite > 0)
         {
             layers[(int)LayerSlot.Acc1C] = RenderAccessoryLayer(
                 'c',
@@ -1122,7 +1122,7 @@ public sealed class AislingRenderer : IDisposable
                 flip);
         }
 
-        if ((appearance.Accessory2Sprite > 0) && !isMounted)
+        if (appearance.Accessory2Sprite > 0)
         {
             layers[(int)LayerSlot.Acc2C] = RenderAccessoryLayer(
                 'c',
@@ -1145,7 +1145,7 @@ public sealed class AislingRenderer : IDisposable
                 flip);
         }
 
-        if ((appearance.Accessory3Sprite > 0) && !isMounted)
+        if (appearance.Accessory3Sprite > 0)
         {
             layers[(int)LayerSlot.Acc3C] = RenderAccessoryLayer(
                 'c',
@@ -1168,7 +1168,7 @@ public sealed class AislingRenderer : IDisposable
                 flip);
         }
 
-        if ((appearance.OverHairSprite > 0) && !isMounted)
+        if (appearance.OverHairSprite > 0)
         {
             layers[(int)LayerSlot.Acc4C] = RenderAccessoryLayer(
                 'c',

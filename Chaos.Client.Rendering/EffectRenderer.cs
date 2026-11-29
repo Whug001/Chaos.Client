@@ -17,7 +17,8 @@ namespace Chaos.Client.Rendering;
 /// </summary>
 /// <remarks>
 ///     The EffectTable (effect.tbl) determines the format: an entry of [0] indicates EFA; otherwise the entry lists EPF
-///     frame indices to play in order. Source files are cached by <see cref="Data.Repositories.EffectsRepository" />.
+///     frame indices to play in order. An [0] entry with no EFA behind it but an EPF plays every EPF frame.
+///     Source files are cached by <see cref="Data.Repositories.EffectsRepository" />.
 /// </remarks>
 public sealed class EffectRenderer : IDisposable
 {
@@ -121,12 +122,13 @@ public sealed class EffectRenderer : IDisposable
         if (tableEntry is null || (tableEntry.FrameSequence.Count == 0))
             return null;
 
-        //a single-element [0] entry means this is an efa effect
+        //a single-element [0] entry means this is an efa effect. An imported epf is sometimes written with [0] too, the
+        //efa marker, rather than its frame list: with no efa to load, it plays every frame of its epf in order
         if (tableEntry.FrameSequence is [0])
-            return LoadEfaAnimation(effectId);
+            return LoadEfaAnimation(effectId) ?? LoadEpfAnimation(effectId, null);
 
         //otherwise, it's an epf effect with a specific frame sequence from the table
-        return LoadEpfAnimation(effectId, tableEntry);
+        return LoadEpfAnimation(effectId, tableEntry.FrameSequence);
     }
 
     private SpriteAnimation? LoadEfaAnimation(int effectId)
@@ -168,7 +170,9 @@ public sealed class EffectRenderer : IDisposable
             true);
     }
 
-    private SpriteAnimation? LoadEpfAnimation(int effectId, EffectTableEntry tableEntry)
+    /// <param name="effectId">The effect to load.</param>
+    /// <param name="frameSequence">The epf frames to play, in order; null plays every frame of the epf.</param>
+    private SpriteAnimation? LoadEpfAnimation(int effectId, IReadOnlyList<int>? frameSequence)
     {
         var epfEffect = DataContext.Effects.GetEpfEffect(effectId);
 
@@ -177,7 +181,7 @@ public sealed class EffectRenderer : IDisposable
 
         var epfFile = epfEffect.Entity;
         var palette = epfEffect.Palette;
-        var frameSequence = tableEntry.FrameSequence;
+        frameSequence ??= Enumerable.Range(0, epfFile.Count).ToList();
         var alphaType = DataContext.Effects.UsesLuminanceBlending(effectId) ? SKAlphaType.Unpremul : SKAlphaType.Premul;
 
         //load per-frame center points from the .tbl file (e.g. eff246.tbl)
