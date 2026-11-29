@@ -1,9 +1,11 @@
 #region
+using Chaos.Client.Chat;
 using Chaos.Client.Collections;
 using Chaos.Client.Controls.Components;
 using Chaos.Client.Controls.Generic;
 using Chaos.Client.Controls.Scrolling;
 using Chaos.Client.Definitions;
+using Chaos.Client.Systems;
 using Chaos.Client.ViewModel;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -49,17 +51,8 @@ public sealed class ChatPanel : ExpandablePanel
             displayBounds.Width,
             displayBounds.Height,
             GLYPH_HEIGHT,
-            static () => new UILabel
-            {
-                PaddingLeft = 0,
-                PaddingTop = 0
-            },
-            static (row, line, _) =>
-            {
-                var label = (UILabel)row;
-                label.Text = line.Text;
-                label.ForegroundColor = line.Color;
-            },
+            static () => new ChatRowControl(),
+            static (row, line, _) => ((ChatRowControl)row).Bind(line),
             pinToBottom: true);
 
         RowList.SetItems(ChatLog);
@@ -95,27 +88,58 @@ public sealed class ChatPanel : ExpandablePanel
         WorldState.Chat.MessageAdded += OnMessageAdded;
         WorldState.Chat.MessageReplaced += OnMessageReplaced;
         WorldState.Chat.HistoryReRendered += RebuildAll;
+        WorldState.UserOptions.ValueChanged += OnSettingChanged;
     }
 
-    //word-wraps one message into rows that all carry its line id and hover text
-    private List<ChatLine> Wrap(string text, Color color, uint lineId, string? hoverText)
+    //F4 "Chat timestamps" re-lays-out the kept lines at once; each shows the time stored on its message
+    private void OnSettingChanged(SettingKey key, bool value)
+    {
+        if (key == SettingKey.ShowChatTimestamps)
+            RebuildAll();
+    }
+
+    private static string? PrefixFor(ViewModel.Chat.ChatMessage msg)
+        => ChatTimestamp.PrefixFor(msg.ReceivedAt, ClientSettings.ShowChatTimestamps);
+
+    //word-wraps one message into rows that all carry its line id and hover text (and its timestamp, when shown)
+    private List<ChatLine> Wrap(ViewModel.Chat.ChatMessage msg)
     {
         var maxWidth = DisplayBounds.Width - ScrollBarControl.DEFAULT_WIDTH;
 
-        return maxWidth <= 0 ? [] : WrapRows(text, color, lineId, hoverText, maxWidth);
+        return maxWidth <= 0 ? [] : WrapRows(msg.Text, msg.Color, msg.LineId, msg.HoverText, maxWidth, PrefixFor(msg));
     }
 
-    internal static List<ChatLine> WrapRows(string text, Color color, uint lineId, string? hoverText, int maxWidth)
+    /// <summary>
+    ///     Word-wraps <paramref name="text" /> into rows <paramref name="maxWidth" /> pixels wide. A non-null
+    ///     <paramref name="prefix" /> rides on the first row only and every row is indented by its width, so the body
+    ///     wraps in what is left (a prefix as wide as the box is dropped rather than leaving no room for the text).
+    /// </summary>
+    internal static List<ChatLine> WrapRows(
+        string text,
+        Color color,
+        uint lineId,
+        string? hoverText,
+        int maxWidth,
+        string? prefix = null)
     {
         var rows = new List<ChatLine>();
         var remaining = text;
         string? activeColorCode = null;
+        var indent = prefix is null ? 0 : TextRenderer.MeasureWidth(prefix);
+
+        if (indent >= maxWidth)
+        {
+            prefix = null;
+            indent = 0;
+        }
+
+        var bodyWidth = maxWidth - indent;
 
         while (remaining.Length > 0)
         {
             //ponytail: FindLineBreak already returns >= 1 for non-empty input; clamp anyway so a future measure change
             //(e.g. a glyph wider than the box yielding 0) can never leave `remaining` un-shrunk and spin this forever.
-            var lineEnd = Math.Max(1, TextRenderer.FindLineBreak(remaining, maxWidth));
+            var lineEnd = Math.Max(1, TextRenderer.FindLineBreak(remaining, bodyWidth));
 
             var line = remaining[..lineEnd]
                 .TrimEnd();
@@ -123,7 +147,7 @@ public sealed class ChatPanel : ExpandablePanel
             remaining = remaining[lineEnd..]
                 .TrimStart();
 
-            rows.Add(new ChatLine(line, color, lineId, hoverText));
+            rows.Add(new ChatLine(line, color, lineId, hoverText, rows.Count == 0 ? prefix : null, indent));
             activeColorCode = TextRenderer.FindLastColorCode(line) ?? activeColorCode;
 
             //only re-prepend when the code is shorter than what this row consumed, else the next row would shrink nothing
@@ -134,9 +158,9 @@ public sealed class ChatPanel : ExpandablePanel
         return rows;
     }
 
-    private void AddMessage(string text, Color color, uint lineId = 0, string? hoverText = null)
+    private void AddMessage(ViewModel.Chat.ChatMessage msg)
     {
-        ChatLog.AddRange(Wrap(text, color, lineId, hoverText));
+        ChatLog.AddRange(Wrap(msg));
 
         if (ChatLog.Count > MAX_CHAT_LINES)
         {
@@ -178,11 +202,12 @@ public sealed class ChatPanel : ExpandablePanel
         WorldState.Chat.MessageAdded -= OnMessageAdded;
         WorldState.Chat.MessageReplaced -= OnMessageReplaced;
         WorldState.Chat.HistoryReRendered -= RebuildAll;
+        WorldState.UserOptions.ValueChanged -= OnSettingChanged;
 
         base.Dispose();
     }
 
-    private void OnMessageAdded(ViewModel.Chat.ChatMessage msg) => AddMessage(msg.Text, msg.Color, msg.LineId, msg.HoverText);
+    private void OnMessageAdded(ViewModel.Chat.ChatMessage msg) => AddMessage(msg);
 
     //a filter mode change re-rendered every stored line: rebuild all rows from the stored messages so old
     //lines follow the new mode. A reader scrolled up into history is re-pinned to the bottom; the re-render
@@ -192,7 +217,7 @@ public sealed class ChatPanel : ExpandablePanel
         ChatLog.Clear();
 
         foreach (var msg in WorldState.Chat.GetMessages())
-            ChatLog.AddRange(Wrap(msg.Text, msg.Color, msg.LineId, msg.HoverText));
+            ChatLog.AddRange(Wrap(msg));
 
         if (ChatLog.Count > MAX_CHAT_LINES)
             ChatLog.RemoveRange(0, ChatLog.Count - MAX_CHAT_LINES);
@@ -204,7 +229,7 @@ public sealed class ChatPanel : ExpandablePanel
     //swaps the line's rows in place; a reader scrolled up keeps the same first visible line, a pinned one stays pinned
     private void OnMessageReplaced(ViewModel.Chat.ChatMessage previous, ViewModel.Chat.ChatMessage current)
     {
-        var newRows = Wrap(current.Text, current.Color, current.LineId, current.HoverText);
+        var newRows = Wrap(current);
         var (index, removed) = ChatRows.Replace(ChatLog, current.LineId, newRows);
 
         //the line already scrolled out of the panel's row cap
@@ -303,4 +328,46 @@ public sealed class ChatPanel : ExpandablePanel
     //positive delta scrolls toward older messages (matching the wheel + Shift+Up); top-anchored offset moves the
     //opposite way, hence the sign flip into the list.
     public bool Scroll(int delta) => RowList.ScrollByRows(-delta);
+
+    /// <summary>
+    ///     One recycled chat row: the grey timestamp (first row of a timestamped message only) and the message body in its
+    ///     own colour, offset by the row's indent. Two labels rather than an inline colour code because a message colour is
+    ///     any <see cref="Color" />, which a {=x palette code cannot switch back to after the grey prefix.
+    /// </summary>
+    private sealed class ChatRowControl : UIPanel
+    {
+        private readonly UILabel Body = new()
+        {
+            PaddingLeft = 0,
+            PaddingTop = 0
+        };
+
+        private readonly UILabel Prefix = new()
+        {
+            PaddingLeft = 0,
+            PaddingTop = 0,
+            Visible = false
+        };
+
+        public ChatRowControl()
+        {
+            AddChild(Prefix);
+            AddChild(Body);
+        }
+
+        public void Bind(ChatLine line)
+        {
+            Prefix.Visible = line.Prefix is not null;
+            Prefix.Text = line.Prefix ?? string.Empty;
+            Prefix.ForegroundColor = LegendColors.Gray;
+            Prefix.Width = line.Indent;
+            Prefix.Height = Height;
+
+            Body.X = line.Indent;
+            Body.Width = Math.Max(0, Width - line.Indent);
+            Body.Height = Height;
+            Body.Text = line.Text;
+            Body.ForegroundColor = line.Color;
+        }
+    }
 }

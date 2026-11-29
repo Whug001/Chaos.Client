@@ -101,9 +101,10 @@ public class ChatFilterDialogTests
     {
         var rows = SettingDefinitions.PanelRows(SettingSection.Chat).ToList();
 
-        rows.Select(d => d.Key).Should().Equal(SettingKey.ChatFilterMode, SettingKey.ChatLanguage);
+        rows.Select(d => d.Key).Should().Equal(SettingKey.ChatFilterMode, SettingKey.ChatLanguage, SettingKey.ShowChatTimestamps);
         rows[0].Choices.Should().NotBeNull();
         rows[1].Choices.Should().NotBeNull();
+        rows[2].Choices.Should().BeNull(); //a checkbox
     }
 
     [Test]

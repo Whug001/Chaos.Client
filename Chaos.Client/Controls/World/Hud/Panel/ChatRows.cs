@@ -7,8 +7,17 @@ namespace Chaos.Client.Controls.World.Hud.Panel;
 /// <summary>
 ///     One wrapped chat row. <paramref name="LineId" /> ties the row to its chat-log message (0 = none) and
 ///     <paramref name="HoverText" /> is the tooltip shown over it (the untranslated original), or null.
+///     <paramref name="Prefix" /> is the timestamp drawn (in grey) before a message's first row, or null; every row of a
+///     timestamped message is indented by <paramref name="Indent" /> pixels so the body lines up under the first row's.
+///     The prefix is never part of <paramref name="Text" />.
 /// </summary>
-public record struct ChatLine(string Text, Color Color, uint LineId = 0, string? HoverText = null);
+public record struct ChatLine(
+    string Text,
+    Color Color,
+    uint LineId = 0,
+    string? HoverText = null,
+    string? Prefix = null,
+    int Indent = 0);
 
 /// <summary>
 ///     Pure row-list logic for <see cref="ChatPanel" />, kept apart from the graphics-bound panel so it can be tested.

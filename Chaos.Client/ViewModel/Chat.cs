@@ -43,7 +43,8 @@ public sealed class Chat
 
     /// <summary>
     ///     Adds a chat message (public, whisper, group, guild) with the specified color. <paramref name="text" />
-    ///     is the display string; pass the pre-transform original plus tags beside it so debug can see both.
+    ///     is the display string; pass the pre-transform original plus tags beside it so debug can see both. The local
+    ///     arrival time is stamped on the message here (shown when F4's "Chat timestamps" is on).
     /// </summary>
     public void AddMessage(
         string text,
@@ -57,7 +58,8 @@ public sealed class Chat
             color,
             originalText ?? text,
             tags ?? [],
-            lineId);
+            lineId,
+            ReceivedAt: DateTime.Now);
         Messages.Add(msg);
         MessageAdded?.Invoke(msg);
     }
@@ -73,7 +75,7 @@ public sealed class Chat
     }
 
     /// <summary>
-    ///     Replaces the newest message with the given line id (keeping its color) and stores the hover text. Returns false
+    ///     Replaces the newest message with the given line id (keeping its color and arrival time) and stores the hover text. Returns false
     ///     for 0 or an unknown id (the line scrolled out of the log).
     /// </summary>
     public bool TryReplaceMessage(uint lineId, string text, IReadOnlyList<ChatTag> tags, string hoverText)
@@ -246,6 +248,7 @@ public sealed class Chat
     ///     A single chat message with display text and color, plus the pre-transform original and its filter
     ///     tags beside it for debug. Readers show Text; the original is never displayed. LineId (0 = none) lets a later
     ///     translation find the line; HoverText is the tooltip shown over a replaced line (the untranslated original).
+    ///     ReceivedAt is the local time the line arrived (default = unknown); replacing or re-filtering a line keeps it.
     /// </summary>
     public readonly record struct ChatMessage(
         string Text,
@@ -253,7 +256,8 @@ public sealed class Chat
         string? OriginalText = null,
         IReadOnlyList<ChatTag>? Tags = null,
         uint LineId = 0,
-        string? HoverText = null);
+        string? HoverText = null,
+        DateTime ReceivedAt = default);
 
     /// <summary>
     ///     A single orange bar entry with text and display color. System/server notifications default to orange; whisper,
