@@ -1405,7 +1405,12 @@ public sealed partial class WorldScreen
         };
 
         public static readonly Action<IWorldHud, EffectArgs> SetEffect =
-            static (h, args) => h.EffectBar.SetEffect(args.EffectIcon, args.EffectColor, args.StackCount);
+            static (h, args) => h.EffectBar.SetEffect(
+                args.EffectIcon,
+                args.EffectColor,
+                args.StackCount,
+                args.Name,
+                args.RemainingSeconds);
     }
     #endregion
 

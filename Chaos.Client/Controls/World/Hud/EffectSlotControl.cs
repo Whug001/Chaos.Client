@@ -25,6 +25,22 @@ public sealed class EffectSlotControl : UIPanel
 
     public byte EffectIcon { get; private set; }
 
+    /// <summary>The effect's display name from the server; empty when the server sent none.</summary>
+    public string EffectName { get; private set; } = string.Empty;
+
+    //Environment.TickCount64 at which the effect runs out; null when the server sent no countdown
+    private long? ExpiresAtMs;
+
+    /// <summary>Raised when the cursor moves onto this slot.</summary>
+    public event Action<EffectSlotControl>? HoverEntered;
+
+    /// <summary>Raised when the cursor leaves this slot, or the slot is cleared while hovered.</summary>
+    public event Action<EffectSlotControl>? HoverExited;
+
+    /// <summary>Whole seconds left on the effect (rounded up), or null when it has no countdown.</summary>
+    public long? RemainingSeconds
+        => ExpiresAtMs is { } expiresAt ? Math.Max(0, (expiresAt - Environment.TickCount64 + 999) / 1000) : null;
+
     //the stack level drawn in the icon's bottom-right corner; null draws nothing
     private string? StackText;
 
@@ -45,7 +61,10 @@ public sealed class EffectSlotControl : UIPanel
             X = ICON_OFFSET_X,
             Y = ICON_OFFSET_Y,
             Width = ICON_SIZE,
-            Height = ICON_SIZE
+            Height = ICON_SIZE,
+
+            //the slot itself is the hover target, so the name tooltip covers the whole cell
+            IsHitTestVisible = false
         };
 
         AddChild(Icon);
@@ -56,7 +75,8 @@ public sealed class EffectSlotControl : UIPanel
             X = BAR_OFFSET_X,
             Y = ICON_OFFSET_Y + ICON_SIZE + 1,
             Width = BAR_MAX_WIDTH,
-            Height = BAR_HEIGHT
+            Height = BAR_HEIGHT,
+            IsHitTestVisible = false
         };
 
         AddChild(Bar);
@@ -75,8 +95,23 @@ public sealed class EffectSlotControl : UIPanel
         Bar.Percent = 0;
         Bar.FillColor = null;
         EffectIcon = 0;
+        EffectName = string.Empty;
+        ExpiresAtMs = null;
         StackText = null;
         Visible = false;
+
+        //the input dispatcher won't send a leave to a slot that just vanished under the cursor
+        HoverExited?.Invoke(this);
+    }
+
+    public override void OnMouseEnter() => HoverEntered?.Invoke(this);
+
+    public override void OnMouseLeave() => HoverExited?.Invoke(this);
+
+    private void SetInfo(string name, uint remainingSeconds)
+    {
+        EffectName = name;
+        ExpiresAtMs = remainingSeconds > 0 ? Environment.TickCount64 + (remainingSeconds * 1000L) : null;
     }
 
     public override void Draw(SpriteBatch spriteBatch)
@@ -124,20 +159,28 @@ public sealed class EffectSlotControl : UIPanel
         byte iconId,
         EffectColor color,
         byte stackCount,
+        string name,
+        uint remainingSeconds,
         Texture2D? iconTexture)
     {
         EffectIcon = iconId;
         Icon.Texture = iconTexture;
         ApplyBarColor(color);
         SetStackCount(stackCount);
+        SetInfo(name, remainingSeconds);
         Visible = true;
     }
 
     private void SetStackCount(byte stackCount) => StackText = stackCount > 0 ? stackCount.ToString() : null;
 
-    public void Update(EffectColor color, byte stackCount)
+    public void Update(
+        EffectColor color,
+        byte stackCount,
+        string name,
+        uint remainingSeconds)
     {
         ApplyBarColor(color);
         SetStackCount(stackCount);
+        SetInfo(name, remainingSeconds);
     }
 }

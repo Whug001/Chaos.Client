@@ -216,6 +216,7 @@ public sealed class WorldHudControl : PrefabPanel, IWorldHud
             Y = 2
         };
         AddChild(EffectBar);
+        AddChild(EffectBar.Tooltip);
 
         //buttons — right side
         OptionButton = CreateButton("BTN_OPTION");
