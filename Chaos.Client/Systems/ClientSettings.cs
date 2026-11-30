@@ -44,8 +44,6 @@ public static class ClientSettings
     public static bool NpcRecordChat { get; set; } = true;
     public static bool ShowCustomChatBubbles { get; set; } = true;
 
-    /// <summary>Off unless the player turns it on: starts each chat panel line with its local arrival time ("[14:05] ").</summary>
-    public static bool ShowChatTimestamps { get; set; }
     public static int ScrollLevel { get; set; }
     public static ScreenMode ScreenMode { get; set; } = ScreenMode.Windowed1x;
     public static FrameRateMode FrameRateMode { get; set; } = FrameRateMode.Fixed60;
@@ -285,9 +283,8 @@ public static class ClientSettings
 
                         break;
 
+                    //the old F4 "Chat timestamps" option: chat times now show on hover, so a saved value is read and ignored
                     case "ShowChatTimestamps":
-                        ShowChatTimestamps = value == "1";
-
                         break;
 
                     case "AutoAcceptGroupInvites":
@@ -619,7 +616,6 @@ public static class ClientSettings
             writer.WriteLine($"UserClickMode : {(ClickToOpenProfile ? 0 : 1)}");
             writer.WriteLine($"MonsterSayRecordMode : {(NpcRecordChat ? 1 : 0)}");
             writer.WriteLine($"ShowCustomChatBubbles : {(ShowCustomChatBubbles ? 1 : 0)}");
-            writer.WriteLine($"ShowChatTimestamps : {(ShowChatTimestamps ? 1 : 0)}");
             writer.WriteLine($"AutoAcceptGroupInvites : {(AutoAcceptGroupInvites ? 1 : 0)}");
             writer.WriteLine($"ScreenMode : {(int)ScreenMode}");
             writer.WriteLine($"FrameRateMode : {(int)FrameRateMode}");

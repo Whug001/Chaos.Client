@@ -44,7 +44,7 @@ public sealed class Chat
     /// <summary>
     ///     Adds a chat message (public, whisper, group, guild) with the specified color. <paramref name="text" />
     ///     is the display string; pass the pre-transform original plus tags beside it so debug can see both. The local
-    ///     arrival time is stamped on the message here (shown when F4's "Chat timestamps" is on).
+    ///     arrival time is stamped on the message here (shown in the chat panel's hover tooltip).
     /// </summary>
     public void AddMessage(
         string text,

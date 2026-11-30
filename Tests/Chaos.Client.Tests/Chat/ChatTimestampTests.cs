@@ -52,36 +52,23 @@ public sealed class ChatTimestampTests
     }
 
     [Test]
-    public void Format_is_24_hour_HH_mm_with_trailing_space()
+    public void Format_is_24_hour_HH_mm()
     {
-        ChatTimestamp.Format(new DateTime(2026, 11, 29, 14, 5, 59)).Should().Be("[14:05] ");
-        ChatTimestamp.Format(new DateTime(2026, 11, 29, 0, 7, 0)).Should().Be("[00:07] ");
-        ChatTimestamp.Format(new DateTime(2026, 11, 29, 23, 59, 0)).Should().Be("[23:59] ");
+        ChatTimestamp.Format(new DateTime(2026, 11, 29, 14, 5, 59)).Should().Be("14:05");
+        ChatTimestamp.Format(new DateTime(2026, 11, 29, 0, 7, 0)).Should().Be("00:07");
+        ChatTimestamp.Format(new DateTime(2026, 11, 29, 23, 59, 0)).Should().Be("23:59");
     }
 
     [Test]
-    public void Prefix_only_when_the_setting_is_on()
+    public void Hover_shows_the_time_and_any_original_text()
     {
         var time = new DateTime(2026, 11, 29, 9, 30, 0);
 
-        ChatTimestamp.PrefixFor(time, enabled: true).Should().Be("[09:30] ");
-        ChatTimestamp.PrefixFor(time, enabled: false).Should().BeNull();
-        ChatTimestamp.PrefixFor(default, enabled: true).Should().BeNull();
-    }
-
-    [Test]
-    public void Setting_defaults_off_and_sits_in_the_chat_section()
-    {
-        ClientSettings.ShowChatTimestamps.Should().BeFalse();
-
-        var definition = SettingDefinitions.ByKey(SettingKey.ShowChatTimestamps);
-        definition.Section.Should().Be(SettingSection.Chat);
-        definition.Category.Should().Be(SettingCategory.ClientLocal);
-
-        definition.Set!(true);
-        definition.Get!().Should().BeTrue();
-        definition.Set!(false);
-        ClientSettings.ShowChatTimestamps.Should().BeFalse();
+        ChatTimestamp.HoverFor(time, null).Should().Be("09:30");
+        ChatTimestamp.HoverFor(time, string.Empty).Should().Be("09:30");
+        ChatTimestamp.HoverFor(time, "안녕하세요").Should().Be("09:30 - 안녕하세요");
+        ChatTimestamp.HoverFor(default, "original").Should().Be("original");
+        ChatTimestamp.HoverFor(default, null).Should().BeNull();
     }
 
     [Test]

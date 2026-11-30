@@ -88,25 +88,15 @@ public sealed class ChatPanel : ExpandablePanel
         WorldState.Chat.MessageAdded += OnMessageAdded;
         WorldState.Chat.MessageReplaced += OnMessageReplaced;
         WorldState.Chat.HistoryReRendered += RebuildAll;
-        WorldState.UserOptions.ValueChanged += OnSettingChanged;
     }
 
-    //F4 "Chat timestamps" re-lays-out the kept lines at once; each shows the time stored on its message
-    private void OnSettingChanged(SettingKey key, bool value)
-    {
-        if (key == SettingKey.ShowChatTimestamps)
-            RebuildAll();
-    }
-
-    private static string? PrefixFor(ViewModel.Chat.ChatMessage msg)
-        => ChatTimestamp.PrefixFor(msg.ReceivedAt, ClientSettings.ShowChatTimestamps);
-
-    //word-wraps one message into rows that all carry its line id and hover text (and its timestamp, when shown)
+    //word-wraps one message into rows that all carry its line id and hover text; the hover text leads with the time
+    //the line arrived, so hovering any chat line shows when it was said
     private List<ChatLine> Wrap(ViewModel.Chat.ChatMessage msg)
     {
         var maxWidth = DisplayBounds.Width - ScrollBarControl.DEFAULT_WIDTH;
 
-        return maxWidth <= 0 ? [] : WrapRows(msg.Text, msg.Color, msg.LineId, msg.HoverText, maxWidth, PrefixFor(msg));
+        return maxWidth <= 0 ? [] : WrapRows(msg.Text, msg.Color, msg.LineId, ChatTimestamp.HoverFor(msg.ReceivedAt, msg.HoverText), maxWidth);
     }
 
     /// <summary>
@@ -202,7 +192,6 @@ public sealed class ChatPanel : ExpandablePanel
         WorldState.Chat.MessageAdded -= OnMessageAdded;
         WorldState.Chat.MessageReplaced -= OnMessageReplaced;
         WorldState.Chat.HistoryReRendered -= RebuildAll;
-        WorldState.UserOptions.ValueChanged -= OnSettingChanged;
 
         base.Dispose();
     }

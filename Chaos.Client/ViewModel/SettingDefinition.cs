@@ -140,8 +140,7 @@ public enum SettingKey
     CinemaLowerMusic,
     FrameRate,
     ShowCustomChatBubbles,
-    PlainLooks,
-    ShowChatTimestamps
+    PlainLooks
 }
 
 /// <summary>
@@ -592,18 +591,7 @@ public static class SettingDefinitions
             [
                 "Pick English to read Korean chat in English, or Korean to read English chat in Korean. Translations can be wrong.",
                 "영어를 고르면 한국어 채팅을 영어로, 한국어를 고르면 영어 채팅을 한국어로 봅니다. 번역은 틀릴 수 있습니다."
-            ]),
-
-        //── Chat timestamps ──
-        //client-local: ChatPanel listens for this key and re-lays-out its lines, each showing the time it arrived
-        new(
-            SettingKey.ShowChatTimestamps,
-            "Chat timestamps",
-            SettingSection.Chat,
-            SettingCategory.ClientLocal,
-            Get: () => ClientSettings.ShowChatTimestamps,
-            Set: v => ClientSettings.ShowChatTimestamps = v,
-            Span: SettingSpan.Full)
+            ])
     ];
 
     /// <summary>The sections the F4 settings panel draws, top to bottom.</summary>
