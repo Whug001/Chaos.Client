@@ -276,6 +276,43 @@ public sealed class TcgCollectionStateTests
     }
 
     [Test]
+    public void Playmats_page_six_at_a_time_and_stay_in_range_when_the_list_shrinks()
+    {
+        static TcgCollectionDisplayArgs Snapshot(int count)
+            => new()
+            {
+                Kind = TcgCollectionDisplayKind.Snapshot,
+                Cards = [],
+                Playmats = Enumerable.Range(0, count)
+                                     .Select(i => new TcgPlaymatView($"mat{i}", $"Mat {i}", (byte)i, i % 2 == 0, null))
+                                     .ToList()
+            };
+
+        var state = new TcgCollectionState();
+        state.Apply(Snapshot(13));
+
+        state.PlaymatPageCount.Should().Be(3);
+        state.PlaymatPageMats.Select(mat => mat.Key).Should().Equal("mat0", "mat1", "mat2", "mat3", "mat4", "mat5");
+        state.PreviousPlaymatPage();
+        state.PlaymatPage.Should().Be(0);
+
+        state.NextPlaymatPage();
+        state.NextPlaymatPage();
+        state.NextPlaymatPage();
+        state.PlaymatPage.Should().Be(2);
+        state.PlaymatPageMats.Select(mat => mat.Key).Should().Equal("mat12");
+        state.PlaymatPageText.Should().Be("Page 3 of 3 - Owned 7 of 13");
+
+        state.Apply(Snapshot(4));
+        state.PlaymatPage.Should().Be(0);
+        state.PlaymatPageMats.Should().HaveCount(4);
+
+        state.Apply(Snapshot(0));
+        state.PlaymatPageCount.Should().Be(1);
+        state.PlaymatPageMats.Should().BeEmpty();
+    }
+
+    [Test]
     public void Select_playmat_action_carries_the_key()
     {
         TcgCollectionState.SelectPlaymatAction("abel-shore").Should().BeEquivalentTo(new TcgCollectionActionArgs { Type = TcgCollectionActionType.SelectPlaymat, CardKey = "abel-shore" });

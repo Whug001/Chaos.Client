@@ -34,7 +34,7 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
     private const int PLAYMAT_CELL_WIDTH = 141;
     private const int PLAYMAT_CELL_HEIGHT = 124;
     private const int PLAYMAT_COLUMNS = 3;
-    private const int PLAYMAT_COUNT = 6;
+    private const int PLAYMAT_COUNT = TcgCollectionState.PLAYMAT_PAGE_SIZE;
     private const int PLAYMAT_SELECT_TOP = 312;
     private const int CELL_STEP_X = 68;
     private const int CELL_STEP_Y = 94;
@@ -181,7 +181,11 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
 
         PreviousButton.Clicked += () =>
         {
-            State.PreviousPage();
+            if (State.Tab == TcgBinderTab.Playmats)
+                State.PreviousPlaymatPage();
+            else
+                State.PreviousPage();
+
             Refresh();
         };
 
@@ -198,7 +202,11 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
 
         NextButton.Clicked += () =>
         {
-            State.NextPage();
+            if (State.Tab == TcgBinderTab.Playmats)
+                State.NextPlaymatPage();
+            else
+                State.NextPage();
+
             Refresh();
         };
 
@@ -727,11 +735,23 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
     private void RefreshPlaymats(bool shown)
     {
         var mats = State.Playmats;
+        var page = State.PlaymatPageMats;
 
         for (var i = 0; i < PlaymatCells.Length; i++)
         {
-            var mat = shown && (i < mats.Count) ? mats[i] : null;
+            var mat = shown && (i < page.Count) ? page[i] : null;
             PlaymatCells[i].Bind(mat, ChosenPlaymat, State.SelectedPlaymat);
+        }
+
+        //the cards' pager pages the mats on this tab (RefreshGrid hid it, since the card grid is hidden here)
+        if (shown)
+        {
+            PreviousButton.Visible = true;
+            NextButton.Visible = true;
+            PageLabel.Visible = true;
+            PreviousButton.Enabled = State.PlaymatPage > 0;
+            NextButton.Enabled = State.PlaymatPage < (State.PlaymatPageCount - 1);
+            PageLabel.Text = State.PlaymatPageText;
         }
 
         SelectPlaymatButton.Visible = shown;

@@ -31,6 +31,9 @@ public sealed class TcgCollectionState
     public const int MAX_DECKS = 12;
     public const int PAGE_SIZE = 12;
 
+    /// <summary>Playmat previews per page of the Playmats tab (two rows of three).</summary>
+    public const int PLAYMAT_PAGE_SIZE = 6;
+
     private readonly Dictionary<string, TcgCatalogCardView> ByKey = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, TcgOwnedView> Counts = new(StringComparer.OrdinalIgnoreCase);
     private List<TcgCatalogCardView> Sorted = [];
@@ -40,6 +43,18 @@ public sealed class TcgCollectionState
 
     public IReadOnlyList<TcgDeckView> Decks { get; private set; } = [];
     public IReadOnlyList<TcgPlaymatView> Playmats { get; private set; } = [];
+
+    /// <summary>The Playmats tab's page, kept inside the mat list when a sync shrinks it.</summary>
+    public int PlaymatPage => Math.Min(PlaymatPageIndex, PlaymatPageCount - 1);
+
+    public int PlaymatPageCount => Math.Max(1, (Playmats.Count + PLAYMAT_PAGE_SIZE - 1) / PLAYMAT_PAGE_SIZE);
+
+    /// <summary>The mats on the current Playmats page, in catalogue order.</summary>
+    public IReadOnlyList<TcgPlaymatView> PlaymatPageMats => Playmats.Skip(PlaymatPage * PLAYMAT_PAGE_SIZE).Take(PLAYMAT_PAGE_SIZE).ToList();
+
+    public string PlaymatPageText => $"Page {PlaymatPage + 1} of {PlaymatPageCount} - Owned {Playmats.Count(mat => mat.Owned)} of {Playmats.Count}";
+
+    private int PlaymatPageIndex;
     public TcgCardStyle DetailStyle { get; private set; }
     public int Dust { get; private set; }
 
@@ -263,6 +278,10 @@ public sealed class TcgCollectionState
     public TcgCatalogCardView? Get(string? key) => (key is not null) && ByKey.TryGetValue(key, out var card) ? card : null;
 
     public void NextPage() => Page = Math.Min(Page + 1, PageCount - 1);
+
+    public void NextPlaymatPage() => PlaymatPageIndex = Math.Min(PlaymatPage + 1, PlaymatPageCount - 1);
+
+    public void PreviousPlaymatPage() => PlaymatPageIndex = Math.Max(PlaymatPage - 1, 0);
 
     public static TcgCollectionActionArgs SelectPlaymatAction(string key)
         => new()
