@@ -52,11 +52,12 @@ public sealed class ChatTimestampTests
     }
 
     [Test]
-    public void Format_is_24_hour_HH_mm()
+    public void Format_is_12_hour_with_am_pm()
     {
-        ChatTimestamp.Format(new DateTime(2026, 11, 29, 14, 5, 59)).Should().Be("14:05");
-        ChatTimestamp.Format(new DateTime(2026, 11, 29, 0, 7, 0)).Should().Be("00:07");
-        ChatTimestamp.Format(new DateTime(2026, 11, 29, 23, 59, 0)).Should().Be("23:59");
+        ChatTimestamp.Format(new DateTime(2026, 11, 29, 14, 5, 59)).Should().Be("2:05 PM");
+        ChatTimestamp.Format(new DateTime(2026, 11, 29, 0, 7, 0)).Should().Be("12:07 AM");
+        ChatTimestamp.Format(new DateTime(2026, 11, 29, 12, 0, 0)).Should().Be("12:00 PM");
+        ChatTimestamp.Format(new DateTime(2026, 11, 29, 18, 49, 0)).Should().Be("6:49 PM");
     }
 
     [Test]
@@ -64,9 +65,9 @@ public sealed class ChatTimestampTests
     {
         var time = new DateTime(2026, 11, 29, 9, 30, 0);
 
-        ChatTimestamp.HoverFor(time, null).Should().Be("09:30");
-        ChatTimestamp.HoverFor(time, string.Empty).Should().Be("09:30");
-        ChatTimestamp.HoverFor(time, "안녕하세요").Should().Be("09:30 - 안녕하세요");
+        ChatTimestamp.HoverFor(time, null).Should().Be("9:30 AM");
+        ChatTimestamp.HoverFor(time, string.Empty).Should().Be("9:30 AM");
+        ChatTimestamp.HoverFor(time, "안녕하세요").Should().Be("9:30 AM - 안녕하세요");
         ChatTimestamp.HoverFor(default, "original").Should().Be("original");
         ChatTimestamp.HoverFor(default, null).Should().BeNull();
     }

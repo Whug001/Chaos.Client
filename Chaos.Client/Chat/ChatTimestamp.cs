@@ -5,14 +5,14 @@ using System.Globalization;
 namespace Chaos.Client.Chat;
 
 /// <summary>
-///     The local arrival time the chat panel shows in a line's hover tooltip ("14:05", or "14:05 - original" over a
+///     The local arrival time the chat panel shows in a line's hover tooltip ("2:05 PM", or "2:05 PM - original" over a
 ///     translated line). Display only: it is never part of a message's stored text, so filters and translation never
 ///     see it.
 /// </summary>
 public static class ChatTimestamp
 {
-    /// <summary>24-hour "HH:mm", in the invariant culture so it never picks up a locale's digits.</summary>
-    public static string Format(DateTime time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+    /// <summary>12-hour "h:mm AM/PM", in the invariant culture so it never picks up a locale's digits or AM/PM words.</summary>
+    public static string Format(DateTime time) => time.ToString("h:mm tt", CultureInfo.InvariantCulture);
 
     /// <summary>
     ///     The hover tooltip for a line received at <paramref name="time" />: the time, followed by the line's own hover
