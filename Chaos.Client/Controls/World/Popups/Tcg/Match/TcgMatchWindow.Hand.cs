@@ -247,7 +247,7 @@ public sealed partial class TcgMatchWindow
             UIElement.DrawBorderedRect(batch, at, BoxBack, LegendColors.Gold);
 
             var x = at.X + ((at.Width - TextRenderer.MeasureWidth(buttons[i].Label)) / 2);
-            var tint = !buttons[i].Enabled ? DisabledText : (passHighlighted && (buttons[i].Label == "Pass") ? LegendColors.Gold : Color.White);
+            var tint = (!buttons[i].Enabled || Animating) ? DisabledText : (passHighlighted && (buttons[i].Label == "Pass") ? LegendColors.Gold : Color.White);
             DrawTextClipped(batch, new Vector2(x, at.Y + 4), buttons[i].Label, tint, false);
         }
 
@@ -463,8 +463,8 @@ public sealed partial class TcgMatchWindow
         var choice = TcgMatchRules.Play(latest, view, Catalog.Get, State.ManaPlacedThisTurn);
 
         PlayButton.Caption = Catalog.Get(view.Key)?.Type == TcgCardType.Trap ? "Set" : "Play";
-        PlayButton.Enabled = choice.CanPlay;
-        ManaButton.Enabled = choice.CanMana;
+        PlayButton.Enabled = choice.CanPlay && !Animating;
+        ManaButton.Enabled = choice.CanMana && !Animating;
 
         var slot = TcgMatchLayout.HandCard(index, hand.Count);
         var total = (2 * MENU_BUTTON_WIDTH) + MENU_BUTTON_GAP;
@@ -549,6 +549,17 @@ public sealed partial class TcgMatchWindow
         {
             if (At(TcgMatchLayout.StopWatching).Contains(e.ScreenX, e.ScreenY))
                 Hide();
+
+            e.Handled = true;
+
+            return;
+        }
+
+        //nothing acts on a board that is still animating; conceding is always allowed
+        if (Animating)
+        {
+            if (At(TcgMatchLayout.Concede).Contains(e.ScreenX, e.ScreenY))
+                Input.AskConcede();
 
             e.Handled = true;
 
@@ -709,6 +720,13 @@ public sealed partial class TcgMatchWindow
         if (State.Spectating)
             return;
 
+        if (Animating)
+        {
+            e.Payload = null;
+
+            return;
+        }
+
         if ((Queue.ShownBoard ?? State.Latest) is not { } board)
             return;
 
@@ -742,6 +760,13 @@ public sealed partial class TcgMatchWindow
         }
 
         if (State.Spectating)
+        {
+            e.Handled = true;
+
+            return;
+        }
+
+        if (Animating)
         {
             e.Handled = true;
 

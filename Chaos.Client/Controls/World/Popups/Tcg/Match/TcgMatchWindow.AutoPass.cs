@@ -14,7 +14,7 @@ public sealed partial class TcgMatchWindow
 
     private void SyncAutoPass(double elapsedMs)
     {
-        if (!Visible || State.Spectating || (State.Ended is not null) || (State.Latest is not { } latest) || (Queue.Current is not null))
+        if (!Visible || State.Spectating || (State.Ended is not null) || (State.Latest is not { } latest) || Animating)
             return;
 
         if (!ReferenceEquals(AutoPassBoard, latest))

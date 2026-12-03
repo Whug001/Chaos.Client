@@ -121,6 +121,12 @@ public sealed partial class TcgMatchWindow : UIPanel
 
     public TcgMatchState State { get; }
     public TcgMatchEventQueue Queue { get; }
+    private bool Animating => AnimationBusy(Queue, TurnBanner is not null);
+
+    /// <summary>An event or the turn banner is still playing: the player waits until it finishes.</summary>
+    public static bool AnimationBusy(TcgMatchEventQueue queue, bool turnBannerShowing)
+        => (queue.Current is not null) || turnBannerShowing;
+
     public TcgMatchInput Input { get; }
     public TcgMatchChat? Chat { get; private set; }
     public TcgCardFace BigCard { get; }
