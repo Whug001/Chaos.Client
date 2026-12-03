@@ -30,21 +30,7 @@ public sealed class TcgMatchEventQueue
     public int Waiting => Entries.Sum(entry => entry.Events.Count) - EventIndex;
 
     public static int DurationMs(TcgEventType type)
-        => type switch
-        {
-            TcgEventType.TurnStarted       => 1500,
-            TcgEventType.CreatureEntered   => 400,
-            TcgEventType.CardCast          => 500,
-            TcgEventType.TrapRevealed      => 500,
-            TcgEventType.Attacked          => 900,
-            TcgEventType.Blocked           => 300,
-            TcgEventType.Damaged           => 600,
-            TcgEventType.PlayerDamaged     => 600,
-            TcgEventType.LifeGained        => 600,
-            TcgEventType.CreatureDestroyed => 800,
-            TcgEventType.ControlChanged    => 800,
-            _                              => 0
-        };
+        => TcgEventTiming.DurationMs(type);
 
     /// <summary>Deaths and the damage that caused them are never skipped to catch up; older entries without them go first.</summary>
     private static bool IsProtectedEvent(TcgEventView e)
