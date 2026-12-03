@@ -13,6 +13,10 @@ public sealed class EquipmentSlotControlTests
         => Constants.EquipmentSlotsByControlName.Should().Contain(("WEAPON2", EquipmentSlot.WeaponSkin));
 
     [Test]
+    public void FOOT2MapsToTheWovenBootsSlot()
+        => Constants.EquipmentSlotsByControlName.Should().Contain(("FOOT2", EquipmentSlot.OverBoots));
+
+    [Test]
     public void NoControlOrSlot_IsListedTwice()
     {
         Constants.EquipmentSlotsByControlName.Select(e => e.ControlName).Should().OnlyHaveUniqueItems();
