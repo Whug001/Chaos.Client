@@ -54,6 +54,9 @@ public sealed partial class WorldScreen
         if (surfaceLayout is { } sized && ((sized.Destination.Width <= 0) || (sized.Destination.Height <= 0)))
             surfaceLayout = null;
 
+        if (surfaceLayout is { } pixelGrid)
+            Camera.Position = WorldSurfaceLayout.SnapCameraPosition(Camera.Position, pixelGrid.ScaleX, pixelGrid.ScaleY);
+
         var surfaceMatrix = surfaceLayout?.SurfaceMatrix ?? Matrix.Identity;
 
         RefreshTumbleView();

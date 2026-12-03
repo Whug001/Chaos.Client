@@ -8,6 +8,9 @@ namespace Chaos.Client.Rendering;
 /// </summary>
 public readonly record struct WorldSurfaceLayout(Rectangle Viewport, Rectangle Destination, float ScaleX, float ScaleY, Matrix SurfaceMatrix)
 {
+    public static Vector2 SnapCameraPosition(Vector2 position, float scaleX, float scaleY)
+        => new(MathF.Round(position.X * scaleX) / scaleX, MathF.Round(position.Y * scaleY) / scaleY);
+
     public static WorldSurfaceLayout From(Rectangle presentRect, Rectangle viewport, int virtualWidth, int virtualHeight)
     {
         var fx = (float)presentRect.Width / virtualWidth;

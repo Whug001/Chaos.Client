@@ -7,6 +7,15 @@ namespace Chaos.Client.Tests;
 public class WorldSurfaceLayoutTests
 {
     [Test]
+    public void CameraPositionSnapsToTheOutputPixelGrid()
+    {
+        WorldSurfaceLayout.SnapCameraPosition(new Vector2(12.25f, 7.2f), 1f, 1f)
+            .Should().Be(new Vector2(12f, 7f));
+        WorldSurfaceLayout.SnapCameraPosition(new Vector2(12.3f, 7.2f), 2f, 2f)
+            .Should().Be(new Vector2(12.5f, 7f));
+    }
+
+    [Test]
     public void AUniformScaleKeepsTheRatio()
     {
         var layout = WorldSurfaceLayout.From(new Rectangle(0, 0, 2560, 1920), new Rectangle(0, 0, 640, 330), 640, 480);
