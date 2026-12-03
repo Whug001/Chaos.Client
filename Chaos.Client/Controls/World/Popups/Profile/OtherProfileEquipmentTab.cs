@@ -246,6 +246,7 @@ public sealed class OtherProfileEquipmentTab : PrefabPanel
 
             var texture = UiRenderer.Instance!.GetItemIcon(item.Sprite, item.Color);
             visual.ItemTexture = texture;
+            visual.ItemName = item.Name ?? string.Empty;
             visual.Image.Texture = texture;
         }
     }
