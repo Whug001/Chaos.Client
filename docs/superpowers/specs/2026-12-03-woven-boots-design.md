@@ -171,8 +171,8 @@ to add a `FOOT2` control and socket to both layouts in `setoa.dat`:
 
 ## 5. Content (Unora `Data/`)
 
-- `Templates/Items/appearanceBoots.json`: a copy of `appearanceArmor.json` with `"category": "Boots"` and
-  `"equipmentType": "OverBoots"`.
+- `Templates/Items/appearanceBoots.json`: a copy of `appearanceArmor.json` with `"category": "OverBoots"` and
+  `"equipmentType": "OverBoots"`, following the `Overcoat`/`OverHelm` categories of the other blanks.
 - Gwendolyn's dialogs go in `Templates/Dialogs/Temauir/Wilderness/wilderness_armorsmithing/gwendolyn/`,
   copying Anwen's set:
   - `gwendolyn_weaving`
