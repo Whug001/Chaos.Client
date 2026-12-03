@@ -40,6 +40,7 @@ internal static class Constants
         ("HEAD2", EquipmentSlot.OverHelm),
         ("CAPE2", EquipmentSlot.Accessory2),
         ("CAPE3", EquipmentSlot.Accessory3),
-        ("WEAPON2", EquipmentSlot.WeaponSkin)
+        ("WEAPON2", EquipmentSlot.WeaponSkin),
+        ("FOOT2", EquipmentSlot.OverBoots)
     ];
 }
