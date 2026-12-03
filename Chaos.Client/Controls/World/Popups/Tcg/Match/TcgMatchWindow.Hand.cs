@@ -304,13 +304,21 @@ public sealed partial class TcgMatchWindow
             if (TargetRect(board, Input, id) is not { } local)
                 continue;
 
-            var at = new Rectangle(ScreenX + local.X, ScreenY + local.Y, local.Width, local.Height);
-            UIElement.DrawBorder(batch, at, gold);
-            at.Inflate(-1, -1);
+            DrawTargetBorder(batch, local, gold);
 
-            if ((at.Width > 0) && (at.Height > 0))
-                UIElement.DrawBorder(batch, at, gold);
+            if (StackRowRect(board, id) is { } stack && stack != local)
+                DrawTargetBorder(batch, stack, gold);
         }
+    }
+
+    private void DrawTargetBorder(SpriteBatch batch, Rectangle local, Color color)
+    {
+        var at = new Rectangle(ScreenX + local.X, ScreenY + local.Y, local.Width, local.Height);
+        UIElement.DrawBorder(batch, at, color);
+        at.Inflate(-1, -1);
+
+        if ((at.Width > 0) && (at.Height > 0))
+            UIElement.DrawBorder(batch, at, color);
     }
 
     public static Rectangle? TargetRect(TcgDisplayArgs board, TcgMatchInput input, int id)
@@ -352,11 +360,29 @@ public sealed partial class TcgMatchWindow
         return null;
     }
 
-    private int? TargetAt(TcgDisplayArgs board, int x, int y)
+    /// <summary>The stack row slot for a spell, whether or not it is the newest item.</summary>
+    public static Rectangle? StackRowRect(TcgDisplayArgs board, int id)
     {
-        foreach (var id in Input.Targets)
+        for (var i = 0; i < board.Stack.Count; i++)
+            if (board.Stack[i].CardId == id)
+                return TcgMatchLayout.StackSlot(board.Stack.Count - 1 - i, board.Stack.Count);
+
+        return null;
+    }
+
+    /// <summary>The legal target at a point, prioritizing the visible stack row over overlapping targets.</summary>
+    public static int? TargetIdAt(TcgDisplayArgs board, TcgMatchInput input, int x, int y)
+    {
+        if ((board.Stack.Count > 0) && (TcgMatchLayout.StackHitAt(x, y, board.Stack.Count) is { } display))
         {
-            if (TargetRect(board, Input, id) is { } rect && rect.Contains(x, y))
+            var item = board.Stack[board.Stack.Count - 1 - display];
+
+            return input.Targets.Contains(item.CardId) ? item.CardId : null;
+        }
+
+        foreach (var id in input.Targets)
+        {
+            if (TargetRect(board, input, id) is { } rect && rect.Contains(x, y))
                 return id;
         }
 
@@ -535,7 +561,7 @@ public sealed partial class TcgMatchWindow
         var stackBoard = Queue.ShownBoard ?? State.Latest;
 
         //in targeting mode a creature, a seal or a waiting spell answers before the stack row swallows the click
-        if ((Input.Mode == TcgInputMode.Targeting) && (stackBoard is not null) && (State.Latest is not null) && (TargetAt(stackBoard, x, y) is { } answered))
+        if ((Input.Mode == TcgInputMode.Targeting) && (stackBoard is not null) && (State.Latest is not null) && (TargetIdAt(stackBoard, Input, x, y) is { } answered))
         {
             Raise(Input.ChooseTarget(stackBoard, answered));
             e.Handled = true;
@@ -572,7 +598,7 @@ public sealed partial class TcgMatchWindow
 
         if ((Input.Mode == TcgInputMode.Targeting) && (board is not null) && (latest is not null))
         {
-            if (TargetAt(board, x, y) is { } target)
+            if (TargetIdAt(board, Input, x, y) is { } target)
                 Raise(Input.ChooseTarget(board, target));
 
             e.Handled = true;
@@ -691,8 +717,8 @@ public sealed partial class TcgMatchWindow
 
         if (Input.Mode == TcgInputMode.Blocking)
         {
-            if (OwnCreatureIdAt(board, Input, x, y) is var blocker && (blocker != 0))
-                e.Payload = blocker;
+            if (BlockPickAt(board, Input, x, y) is { IsAttacker: false } blocker)
+                e.Payload = blocker.Id;
 
             return;
         }

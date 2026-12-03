@@ -13,6 +13,49 @@ namespace Chaos.Client.Tests;
 
 public sealed class TcgMatchCombatTests
 {
+    private static Point BlockerAttackerTiePoint(TcgDisplayArgs board, TcgMatchInput input)
+    {
+        var candidates = new List<(bool IsAttacker, Rectangle Box)>();
+        var mine = board.Players[(int)board.YourSeat].Battlefield;
+
+        for (var i = 0; i < mine.Count; i++)
+        {
+            var feet = TcgMatchWindow.DrawFeet(board, input, mine[i].Id, true, i, mine.Count);
+            candidates.Add((false, new Rectangle(feet.X - 24, feet.Y - 48, 48, 48)));
+        }
+
+        var theirs = board.Players[(int)TcgMatchRules.Other(board.YourSeat)].Battlefield;
+
+        for (var i = 0; i < theirs.Count; i++)
+        {
+            if (!board.Attackers.Contains(theirs[i].Id))
+                continue;
+
+            var feet = TcgMatchWindow.DrawFeet(board, input, theirs[i].Id, false, i, theirs.Count);
+            candidates.Add((true, new Rectangle(feet.X - 24, feet.Y - 48, 48, 48)));
+        }
+
+        for (var x = 0; x < 470; x++)
+        for (var y = 72; y < 352; y++)
+        {
+            var hits = candidates.Where(candidate => candidate.Box.Contains(x, y))
+                                 .Select(candidate => (candidate.IsAttacker,
+                                     Distance: (long)Math.Pow(x - candidate.Box.Center.X, 2) + (long)Math.Pow(y - candidate.Box.Center.Y, 2)))
+                                 .ToList();
+
+            if (hits.Count < 2)
+                continue;
+
+            var minimum = hits.Min(hit => hit.Distance);
+            var nearest = hits.Where(hit => hit.Distance == minimum).ToList();
+
+            if (nearest.Any(hit => hit.IsAttacker) && nearest.Any(hit => !hit.IsAttacker))
+                return new Point(x, y);
+        }
+
+        throw new InvalidOperationException("No blocker and attacker hit-box tie was found.");
+    }
+
     [Test]
     public void Combat_modes_offer_confirm_and_cancel()
     {
@@ -92,7 +135,7 @@ public sealed class TcgMatchCombatTests
     }
 
     [Test]
-    public void Attackers_step_down_and_blockers_stand_in_front()
+    public void Attackers_step_down_while_blockers_stay_in_their_slots_during_selection()
     {
         var board = Board(TcgDecision.Block, mine: [Creature(1, "bear")], theirs: [Creature(8, "bear")]);
         board.Attackers.Add(8);
@@ -106,10 +149,69 @@ public sealed class TcgMatchCombatTests
         TcgMatchWindow.DrawFeet(board, input, 8, false, 0, 1).Should().Be(theirMid);
 
         var blocker = TcgMatchWindow.DrawFeet(board, input, 1, true, 0, 1);
-        blocker.Should().Be(TcgMatchWindow.BlockerFeet(theirMid, 0, 1, true));
+        blocker.Should().Be(TcgMatchLayout.CreatureSlot(0, 1, true));
 
         TcgMatchWindow.AttackerIdAt(board, input, theirMid.X, theirMid.Y - 10).Should().Be(8);
         TcgMatchWindow.OwnCreatureIdAt(board, input, blocker.X, blocker.Y - 10).Should().Be(1);
+    }
+
+    [Test]
+    public void Selected_blocker_stays_in_its_slot()
+    {
+        var board = Board(TcgDecision.Block, mine: [Creature(1, "bear")], theirs: [Creature(8, "bear")]);
+        board.Attackers.Add(8);
+        var input = new TcgMatchInput(Lookup);
+        input.Sync(board);
+        input.SelectBlocker(board, 1);
+
+        TcgMatchWindow.DrawFeet(board, input, 1, true, 0, 1).Should().Be(TcgMatchLayout.CreatureSlot(0, 1, true));
+    }
+
+    [Test]
+    public void Block_pick_uses_the_only_hit_box_and_nearest_center_when_boxes_overlap()
+    {
+        var board = Board(TcgDecision.Block,
+            mine: [Creature(1, "bear"), Creature(2, "bear"), Creature(3, "bear"), Creature(4, "bear"), Creature(5, "bear")],
+            theirs: [Creature(8, "bear"), Creature(9, "bear"), Creature(10, "bear"), Creature(11, "bear"), Creature(12, "bear")]);
+        board.Attackers.Add(8);
+        var input = new TcgMatchInput(Lookup);
+        input.Sync(board);
+        var attacker = TcgMatchLayout.MidlineFeet(TcgMatchLayout.CreatureSlot(0, 5, false), false);
+
+        TcgMatchWindow.BlockPickAt(board, input, attacker.X, attacker.Y - 10).Should().Be((8, true));
+
+        TcgMatchWindow.BlockPickAt(board, input, 136, 260).Should().Be((2, false));
+    }
+
+    [Test]
+    public void Block_pick_prefers_attacker_on_a_tie_when_a_blocker_is_selected()
+    {
+        var board = Board(TcgDecision.Block,
+            mine: [Creature(1, "bear"), Creature(2, "bear"), Creature(3, "bear"), Creature(4, "bear"), Creature(5, "bear")],
+            theirs: [Creature(8, "bear"), Creature(9, "bear"), Creature(10, "bear"), Creature(11, "bear"), Creature(12, "bear")]);
+        board.Attackers.Add(8);
+        var input = new TcgMatchInput(Lookup);
+        input.Sync(board);
+        input.SelectBlocker(board, 5);
+        var tie = BlockerAttackerTiePoint(board, input);
+
+        TcgMatchWindow.BlockPickAt(board, input, tie.X, tie.Y).Should().Be((8, true));
+    }
+
+    [Test]
+    public void Clicking_an_attacker_pairs_the_selected_blocker_when_boxes_overlap()
+    {
+        var board = Board(TcgDecision.Block,
+            mine: [Creature(1, "bear"), Creature(2, "bear"), Creature(3, "bear"), Creature(4, "bear"), Creature(5, "bear")],
+            theirs: [Creature(8, "bear"), Creature(9, "bear"), Creature(10, "bear"), Creature(11, "bear"), Creature(12, "bear")]);
+        board.Attackers.Add(8);
+        var input = new TcgMatchInput(Lookup);
+        input.Sync(board);
+        input.SelectBlocker(board, 5);
+        var tie = BlockerAttackerTiePoint(board, input);
+
+        TcgMatchWindow.HandleCombatClick(board, board, input, tie.X, tie.Y).Should().BeTrue();
+        input.Blocks.Should().ContainKey(5).WhoseValue.Should().Be(8);
     }
 
     [Test]

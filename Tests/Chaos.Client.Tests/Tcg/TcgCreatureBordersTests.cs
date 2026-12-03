@@ -104,7 +104,7 @@ public sealed class TcgCreatureBordersTests
     }
 
     [Test]
-    public void Blockers_that_cannot_block_and_enemy_attackers_get_no_border()
+    public void Blockers_that_cannot_block_get_no_border_and_unblockable_attackers_get_a_weak_border()
     {
         var board = Board(TcgDecision.Block, mine: [Creature(1, "bear", tapped: true), Creature(2, "bear")], theirs: [Creature(8, "drake")]);
         board.Attackers.Add(8);
@@ -121,8 +121,34 @@ public sealed class TcgCreatureBordersTests
                           .Be(TcgCreatureBorder.None);
 
         TcgCreatureBorders.ForCreature(board, input, board.Players[1].Battlefield[0], Lookup)
-                          .Border.Should()
-                          .Be(TcgCreatureBorder.None);
+                          .Should()
+                          .Be(new TcgCreatureBorderChoice(TcgCreatureBorder.Selectable, TcgSelectionMode.Block));
+    }
+
+    [Test]
+    public void Attackers_get_a_weak_border_until_hovered_or_blockable_by_the_selected_creature()
+    {
+        var board = Board(TcgDecision.Block, mine: [Creature(1, "bear")], theirs: [Creature(8, "drake")]);
+        board.Attackers.Add(8);
+        var input = new TcgMatchInput(Lookup);
+        input.Sync(board);
+        var attacker = board.Players[1].Battlefield[0];
+
+        TcgCreatureBorders.ForCreature(board, input, attacker, Lookup)
+                          .Should()
+                          .Be(new TcgCreatureBorderChoice(TcgCreatureBorder.Selectable, TcgSelectionMode.Block));
+        TcgCreatureBorders.ForCreature(board, input, attacker, Lookup, hoveredId: 8)
+                          .Should()
+                          .Be(new TcgCreatureBorderChoice(TcgCreatureBorder.Selected, TcgSelectionMode.Block));
+
+        var owlBoard = Board(TcgDecision.Block, mine: [Creature(2, "owl")], theirs: [Creature(9, "drake")]);
+        owlBoard.Attackers.Add(9);
+        var owlInput = new TcgMatchInput(Lookup);
+        owlInput.Sync(owlBoard);
+        owlInput.SelectBlocker(owlBoard, 2);
+
+        TcgCreatureBorders.ForCreature(owlBoard, owlInput, owlBoard.Players[1].Battlefield[0], Lookup)
+                          .Border.Should().Be(TcgCreatureBorder.Selected);
     }
 
     [Test]

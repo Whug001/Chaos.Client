@@ -148,6 +148,9 @@ public sealed partial class TcgMatchWindow : UIPanel
         var wasVisible = Visible;
         var isNew = !string.Equals(previousId, update.MatchId, StringComparison.Ordinal);
 
+        if (isNew)
+            ResetAutoPass();
+
         if ((previous is null)
             || !string.Equals(previous.MatchId, update.MatchId, StringComparison.Ordinal)
             || (previous.Decision != update.Decision)
@@ -229,6 +232,7 @@ public sealed partial class TcgMatchWindow : UIPanel
         State.Reset();
         Queue.Clear(null);
         Input.Cancel();
+        ResetAutoPass();
         Closed?.Invoke();
 
         if (stopWatching)
@@ -238,6 +242,7 @@ public sealed partial class TcgMatchWindow : UIPanel
     public override void Update(GameTime gameTime)
     {
         Queue.Advance(gameTime.ElapsedGameTime.TotalMilliseconds);
+        SyncAutoPass(gameTime.ElapsedGameTime.TotalMilliseconds);
         PlayQueuedSound();
         SyncDecisionTick();
         SyncTurnBanner(gameTime.ElapsedGameTime.TotalMilliseconds);
@@ -457,6 +462,15 @@ public sealed partial class TcgMatchWindow : UIPanel
                 if (new Rectangle(slot.X, slot.Y, TcgCardFace.WIDTH, TcgCardFace.HEIGHT).Contains(x, y))
                     return new TcgHoverHit(you.Hand[i].Id, 0, you.Hand[i].Key, you.Hand[i].Printing);
             }
+        }
+
+        if ((input.Mode == TcgInputMode.Blocking) && (BlockPickAt(board, input, x, y) is { } pick))
+        {
+            var yours = !pick.IsAttacker;
+            var creatures = board.Players[(int)(yours ? board.YourSeat : TcgMatchRules.Other(board.YourSeat))].Battlefield;
+
+            if (creatures.Find(creature => creature.Id == pick.Id) is { } picked)
+                return new TcgHoverHit(0, picked.Id, picked.Key, picked.Printing);
         }
 
         return HoverCreatures(board, input, board.Players[(int)board.YourSeat].Battlefield, true, x, y)

@@ -151,6 +151,30 @@ public static class TcgMatchRules
                     .ToList();
     }
 
+    /// <summary>
+    ///     The action sent for the player when they have no answer: Pass in a response window with no castable instant, an
+    ///     empty block when no creature can block. Null when there is a real choice. The server opens windows either way, so
+    ///     only the client, which sees its own hand, can skip them.
+    /// </summary>
+    public static TcgActionArgs? AutoPassAction(TcgDisplayArgs board, Func<string, TcgCatalogCardView?> lookup)
+    {
+        //spectators get no hand, so an empty one says nothing about the seat they watch
+        if (board.Spectating || (board.Players.Count < 2) || (board.Phase == TcgPhase.Ended) || (board.Rejected != TcgRejectReason.None))
+            return null;
+
+        if (YouDecide(board, TcgDecision.Respond))
+            return board.Players[(int)board.YourSeat].Hand.Any(card => Play(board, card, lookup, false).CanPlay)
+                ? null
+                : new TcgActionArgs { Type = TcgActionType.Pass };
+
+        if (!YouDecide(board, TcgDecision.Block))
+            return null;
+
+        return board.Players[(int)board.YourSeat].Battlefield.Any(creature => CanBlockAny(board, creature, lookup))
+            ? null
+            : new TcgActionArgs { Type = TcgActionType.DeclareBlockers, Blocks = [] };
+    }
+
     public static TcgSeat Other(TcgSeat seat) => seat == TcgSeat.A ? TcgSeat.B : TcgSeat.A;
 
     /// <summary>A card's cost in words for chat, e.g. "1 Fire + 2 any".</summary>

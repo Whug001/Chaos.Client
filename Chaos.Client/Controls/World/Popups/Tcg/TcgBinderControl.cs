@@ -841,7 +841,7 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
         RarityLabel.ForegroundColor = RarityColor(card.Rarity);
         PullOutButton.Enabled = State.CanPullOut(card.Key, plain) || State.CanPullOut(card.Key, foil);
         BreakButton.Enabled = State.CanBreak(card.Key, plain) || State.CanBreak(card.Key, foil);
-        CraftButton.Caption = TcgCollectionState.Craftable(card.Rarity) ? $"Craft ({TcgCollectionState.CraftCost(card.Rarity)})" : "Can't craft";
+        CraftButton.Caption = TcgCollectionState.Craftable(card) ? $"Craft ({TcgCollectionState.CraftCost(card.Rarity)})" : "Can't craft";
         CraftButton.Enabled = State.CanCraft(card.Key);
     }
 

@@ -190,6 +190,18 @@ public sealed class TcgCollectionStateTests
     }
 
     [Test]
+    public void Non_craftable_catalog_cards_stay_disabled_even_with_dust_and_copy_room()
+    {
+        var seasonal = Card("seasonal", TcgElement.Fire, 1, rarity: TcgRarity.Rare) with { Craftable = false };
+        var state = new TcgCollectionState();
+        state.Apply(Snapshot([seasonal], [], 100_000));
+
+        state.CanCraft("seasonal").Should().BeFalse();
+        TcgCollectionState.Craftable(seasonal).Should().BeFalse();
+        TcgCollectionState.Craftable(Card("core", TcgElement.Fire, 1, rarity: TcgRarity.Rare)).Should().BeTrue();
+    }
+
+    [Test]
     public void Pull_out_warns_about_each_deck_left_short()
     {
         var state = new TcgCollectionState();

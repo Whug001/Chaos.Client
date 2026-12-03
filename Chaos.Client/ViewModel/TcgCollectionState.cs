@@ -159,7 +159,7 @@ public sealed class TcgCollectionState
     public bool CanBreak(string key, TcgPrinting printing) => (Count(key, printing) > 0) && (Copies(key) > MAX_COPIES);
 
     public bool CanCraft(string key)
-        => Get(key) is { } card && Craftable(card.Rarity) && (Copies(key) < MAX_COPIES) && (Dust >= CraftCost(card.Rarity));
+        => Get(key) is { } card && Craftable(card) && (Copies(key) < MAX_COPIES) && (Dust >= CraftCost(card.Rarity));
 
     public bool CanPullOut(string key, TcgPrinting printing) => Count(key, printing) > 0;
 
@@ -203,7 +203,10 @@ public sealed class TcgCollectionState
 
     public int Count(string key, TcgPrinting printing) => Counts.TryGetValue(key, out var owned) ? owned.Count(printing) : 0;
 
-    /// <summary>Mirrors the server's <c>TcgCollectionRules.Craftable</c>.</summary>
+    /// <summary>Whether a card's set and rarity allow crafting.</summary>
+    public static bool Craftable(TcgCatalogCardView card) => card.Craftable && Craftable(card.Rarity);
+
+    /// <summary>Whether a rarity allows crafting.</summary>
     public static bool Craftable(TcgRarity rarity) => rarity != TcgRarity.Mythic;
 
     /// <summary>The printing a card shows in the deck builder grid: what its first deck copy gets, or the best owned when it is not in the deck.</summary>

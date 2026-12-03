@@ -31,6 +31,36 @@ public sealed class TcgMatchTargetingTests
 
         TcgMatchWindow.TargetRect(board, input, 7).Should().Be(TcgMatchLayout.StackSlot(1, 2));
         TcgMatchWindow.TargetRect(board, input, 8).Should().Be(TcgMatchLayout.BigCard);
+        TcgMatchWindow.StackRowRect(board, 7).Should().Be(TcgMatchLayout.StackSlot(1, 2));
+        TcgMatchWindow.StackRowRect(board, 8).Should().Be(TcgMatchLayout.StackSlot(0, 2));
+    }
+
+    [Test]
+    public void Stack_row_slots_target_only_legal_spells()
+    {
+        var board = Board(TcgDecision.Respond, mana: [Mana(1, TcgElement.Fire)], theirs: [Creature(9, "bear")]);
+        board.Players[0].Hand.Add(new TcgCardView(6, "negate"));
+        board.Stack.Add(new TcgStackView(7, "bolt", TcgSeat.B, 0, false));
+        board.Stack.Add(new TcgStackView(8, "heal", TcgSeat.A, 0, false));
+        var input = new TcgMatchInput(Lookup);
+        input.ClickHandCard(board, 6);
+        input.ChoosePlay(board);
+
+        var top = TcgMatchLayout.StackSlot(0, board.Stack.Count);
+        TcgMatchWindow.TargetIdAt(board, input, top.X + 2, top.Y + 2).Should().Be(8);
+
+        var older = TcgMatchLayout.StackSlot(1, board.Stack.Count);
+        TcgMatchWindow.TargetIdAt(board, input, older.Right - 2, older.Y + 2).Should().Be(7);
+        TcgMatchWindow.TargetIdAt(board, input, TcgMatchLayout.BigCard.X + 1, TcgMatchLayout.BigCard.Y + 1).Should().Be(8);
+
+        var newestOnly = Board(TcgDecision.Respond, mana: [Mana(1, TcgElement.Fire)]);
+        newestOnly.Players[0].Hand.Add(new TcgCardView(6, "negate"));
+        newestOnly.Stack.Add(new TcgStackView(8, "heal", TcgSeat.A, 0, false));
+        var newestInput = new TcgMatchInput(Lookup);
+        newestInput.ClickHandCard(newestOnly, 6);
+        newestInput.ChoosePlay(newestOnly);
+        newestOnly.Stack.Insert(0, new TcgStackView(7, "bolt", TcgSeat.B, 0, false));
+        TcgMatchWindow.TargetIdAt(newestOnly, newestInput, older.Right - 2, older.Y + 2).Should().BeNull();
     }
 
     [Test]

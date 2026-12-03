@@ -171,7 +171,7 @@ public sealed class TcgMatchConfirmedBlocksTests
     }
 
     [Test]
-    public void The_defender_sees_the_same_view_after_confirming()
+    public void The_defender_keeps_blockers_in_their_slots_until_confirmed()
     {
         var choosing = Board(TcgDecision.Block, mine: [Creature(1, "bear")], theirs: [Creature(8, "bear")]);
         choosing.Attackers.Add(8);
@@ -185,7 +185,10 @@ public sealed class TcgMatchConfirmedBlocksTests
         var confirmed = ConfirmedBoard(attackerId: 8, blockerId: 1);
         var idle = IdleInput();
 
-        TcgMatchWindow.DrawFeet(confirmed, idle, 1, true, 0, 1).Should().Be(liveBlocker);
+        liveBlocker.Should().Be(TcgMatchLayout.CreatureSlot(0, 1, true));
+        TcgMatchWindow.DrawFeet(confirmed, idle, 1, true, 0, 1)
+                      .Should()
+                      .Be(TcgMatchWindow.BlockerFeet(liveAttacker, 0, 1, true));
         TcgMatchWindow.DrawFeet(confirmed, idle, 8, false, 0, 1).Should().Be(liveAttacker);
         TcgMatchWindow.ConfirmedBlockArrows(confirmed, idle, Lookup).Should().ContainSingle();
     }

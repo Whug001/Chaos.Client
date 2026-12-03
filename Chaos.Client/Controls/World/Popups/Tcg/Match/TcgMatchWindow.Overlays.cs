@@ -78,6 +78,15 @@ public sealed partial class TcgMatchWindow
         bool needsRedraw,
         Func<string, TcgCatalogCardView?> lookup)
     {
+        if (TcgMatchRules.AutoPassAction(board, lookup) is not null)
+        {
+            if (board.Decision == TcgDecision.Respond)
+                return "No response possible. Passing...";
+
+            if (board.Decision == TcgDecision.Block)
+                return "No creature can block. Passing...";
+        }
+
         if (input.Mode == TcgInputMode.Targeting)
             return "Click a target. Esc cancels.";
 

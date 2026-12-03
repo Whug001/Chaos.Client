@@ -30,8 +30,24 @@ public static class TcgCreatureBorders
         TcgDisplayArgs board,
         TcgMatchInput input,
         TcgCreatureView creature,
-        Func<string, TcgCatalogCardView?> lookup)
+        Func<string, TcgCatalogCardView?> lookup,
+        int hoveredId = 0)
     {
+        if ((board.Players.Count >= 2)
+            && (input.Mode == TcgInputMode.Blocking)
+            && TcgMatchRules.YouDecide(board, TcgDecision.Block)
+            && board.Attackers.Contains(creature.Id)
+            && (board.Players[(int)TcgMatchRules.Other(board.YourSeat)].Battlefield.Find(attacker => attacker.Id == creature.Id) is { } attacker))
+        {
+            var canBlock = (input.SelectedBlocker != 0)
+                           && (board.Players[(int)board.YourSeat].Battlefield.Find(blocker => blocker.Id == input.SelectedBlocker) is { } blocker)
+                           && TcgMatchRules.CanBlock(blocker, attacker, lookup);
+
+            return new TcgCreatureBorderChoice(
+                ((hoveredId == creature.Id) || canBlock) ? TcgCreatureBorder.Selected : TcgCreatureBorder.Selectable,
+                TcgSelectionMode.Block);
+        }
+
         if ((board.Players.Count >= 2)
             && (board.Players[(int)board.YourSeat].Battlefield.Find(own => own.Id == creature.Id) is { } own))
         {

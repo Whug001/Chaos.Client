@@ -99,23 +99,7 @@ public sealed partial class TcgMatchWindow
                 return TcgMatchLayout.MidlineFeet(feet, true);
 
             if (input.Mode == TcgInputMode.Blocking)
-            {
-
-                if (input.Blocks.TryGetValue(creatureId, out var attackerId))
-                {
-                    var live = input.Blocks.Select(pair => new TcgBlock(pair.Key, pair.Value)).ToList();
-
-                    if (ShiftedAttackerFeet(board, attackerId) is not { } shiftedFeet)
-                        return feet;
-
-                    return BlockerFeet(shiftedFeet, BlockerIndex(board, live, creatureId, attackerId), BlockCount(live, attackerId));
-                }
-
-                if (input.SelectedBlocker == creatureId)
-                    return TcgMatchLayout.MidlineFeet(feet, true);
-
                 return feet;
-            }
         } else if (input.Mode == TcgInputMode.Blocking)
         {
             if (board.Attackers.Contains(creatureId))
@@ -170,6 +154,54 @@ public sealed partial class TcgMatchWindow
         }
 
         return 0;
+    }
+
+    public static (int Id, bool IsAttacker)? BlockPickAt(TcgDisplayArgs board, TcgMatchInput input, int x, int y)
+    {
+        if ((board.Players.Count < 2) || (input.Mode != TcgInputMode.Blocking))
+            return null;
+
+        var candidates = new List<((int Id, bool IsAttacker) Pick, Rectangle Box)>();
+        var own = board.Players[(int)board.YourSeat].Battlefield;
+
+        for (var i = 0; i < own.Count; i++)
+        {
+            var feet = DrawFeet(board, input, own[i].Id, true, i, own.Count);
+            candidates.Add(((own[i].Id, false), new Rectangle(feet.X - 24, feet.Y - 48, 48, 48)));
+        }
+
+        var theirs = board.Players[(int)TcgMatchRules.Other(board.YourSeat)].Battlefield;
+
+        for (var i = 0; i < theirs.Count; i++)
+        {
+            if (!board.Attackers.Contains(theirs[i].Id))
+                continue;
+
+            var feet = DrawFeet(board, input, theirs[i].Id, false, i, theirs.Count);
+            candidates.Add(((theirs[i].Id, true), new Rectangle(feet.X - 24, feet.Y - 48, 48, 48)));
+        }
+
+        (int Id, bool IsAttacker)? best = null;
+        var bestDistance = long.MaxValue;
+
+        foreach (var (pick, box) in candidates)
+        {
+            if (!box.Contains(x, y))
+                continue;
+
+            var dx = x - box.Center.X;
+            var dy = y - box.Center.Y;
+            var distance = ((long)dx * dx) + ((long)dy * dy);
+
+            if ((distance < bestDistance)
+                || ((distance == bestDistance) && (pick.IsAttacker == (input.SelectedBlocker != 0))))
+            {
+                best = pick;
+                bestDistance = distance;
+            }
+        }
+
+        return best;
     }
 
     public static int AttackerIdAt(TcgDisplayArgs board, TcgMatchInput input, int x, int y)
@@ -336,6 +368,21 @@ public sealed partial class TcgMatchWindow
             UIElement.DrawBorder(batch, at, color * 0.45f);
     }
 
+    private void DrawAttackerSelectionBorder(SpriteBatch batch, Point feet, TcgCreatureBorder border)
+    {
+        var at = ToScreen(new Rectangle(feet.X - 24, feet.Y - 48, 48, 48));
+
+        if (border == TcgCreatureBorder.Selected)
+        {
+            UIElement.DrawBorder(batch, at, UnblockedArrow);
+            at.Inflate(-1, -1);
+
+            if ((at.Width > 0) && (at.Height > 0))
+                UIElement.DrawBorder(batch, at, UnblockedArrow);
+        } else
+            UIElement.DrawBorder(batch, at, UnblockedArrow * 0.45f);
+    }
+
     private Rectangle ToScreen(Rectangle local) => new(ScreenX + local.X, ScreenY + local.Y, local.Width, local.Height);
 
     public static bool HandleCombatClick(TcgDisplayArgs board, TcgDisplayArgs latest, TcgMatchInput input, int x, int y)
@@ -361,24 +408,24 @@ public sealed partial class TcgMatchWindow
 
                 return false;
             case TcgInputMode.Blocking:
-                if (OwnCreatureIdAt(board, input, x, y) is var own && (own != 0))
+                if (BlockPickAt(board, input, x, y) is not { } pick)
                 {
-                    input.SelectBlocker(latest, own);
+                    if (input.SelectedBlocker != 0)
+                        input.ClearBlockSelection();
+
+                    return false;
+                }
+
+                if (!pick.IsAttacker)
+                {
+                    input.SelectBlocker(latest, pick.Id);
 
                     return true;
                 }
 
-                if (AttackerIdAt(board, input, x, y) is var attacker && (attacker != 0))
-                {
-                    input.PairSelectedBlocker(latest, attacker);
+                input.PairSelectedBlocker(latest, pick.Id);
 
-                    return true;
-                }
-
-                if (input.SelectedBlocker != 0)
-                    input.ClearBlockSelection();
-
-                return false;
+                return true;
             default:
                 return false;
         }
