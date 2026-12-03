@@ -243,7 +243,8 @@ public abstract class PanelBase : ExpandablePanel
     public byte? GetSlotAtPosition(int mouseX, int mouseY)
     {
         for (var i = 0; (i < VisibleSlotCount) && (i < Slots.Count); i++)
-            if (Slots[i]
+            if (IsSlotVisibleForHitTest(Slots[i])
+                && Slots[i]
                     .ContainsPoint(mouseX, mouseY)
                 && Slots[i].NormalTexture is not null)
                 return Slots[i].Slot;
@@ -389,11 +390,15 @@ public abstract class PanelBase : ExpandablePanel
     protected virtual PanelSlot? FindHoveredSlot(int screenX, int screenY)
     {
         for (var i = 0; (i < VisibleSlotCount) && (i < Slots.Count); i++)
-            if (Slots[i].NormalTexture is not null && Slots[i].ContainsPoint(screenX, screenY))
+            if (IsSlotVisibleForHitTest(Slots[i])
+                && Slots[i].NormalTexture is not null
+                && Slots[i].ContainsPoint(screenX, screenY))
                 return Slots[i];
 
         return null;
     }
+
+    internal static bool IsSlotVisibleForHitTest(PanelSlot slot) => slot.Visible;
 
     public override void OnMouseLeave()
     {
