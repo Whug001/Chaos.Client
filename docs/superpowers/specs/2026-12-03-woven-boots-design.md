@@ -46,7 +46,7 @@ same for boots, made the way Anwen weaves:
 - **Refunds.** Her menu also gains **Woven Boots Refund**. She takes back woven boots the player can no longer
   wear, by gender or class, and pays back what was paid for them. Anwen's refund keeps handling armor and
   helmets only and never lists boots.
-- **Excluded boots.** She refuses Arena Host Boots (`arenahost_boots`), so the host uniform stays exclusive.
+- **Excluded boots.** She refuses Arena Host Boots (`arenahost_boots`) and the four honorary-position boots granted and stripped by `HonoraryPositionScript` (`lorekeeper_boots`, `artist_boots`, `historian_boots`, `philosopher_boots`), so those uniforms stay exclusive. Shop-bought regalia boots (`bard_boots`, `minstrel_boots`) can be woven.
   Woven boots can't be woven again, because their type is not `Boots`.
 - **Wearing them.** Woven boots equip into `FOOT2`. They are drawn in place of the real boots' sprite and
   color, and they show even when no real boots are worn. These hide them:
