@@ -385,6 +385,7 @@ public sealed class NpcSessionControl : PrefabPanel
     /// </summary>
     public void HideAll()
     {
+        KeyboardReplyPending = false;
         DisposePortrait();
         HideAllSubPanels();
         Hide();
@@ -392,6 +393,7 @@ public sealed class NpcSessionControl : PrefabPanel
 
     private void HideAllSubPanels()
     {
+        KeyboardReplyPending = false;
         //a new dialog, menu or close resets the body: nothing stays hidden for a popup that no longer applies
         BodyHidden = false;
         IsHitTestVisible = true;
@@ -813,6 +815,13 @@ public sealed class NpcSessionControl : PrefabPanel
 
     public override void OnKeyDown(KeyDownEvent e)
     {
+        if (IsKeyboardReplyBlocked(e, KeyboardReplyPending))
+        {
+            e.Handled = true;
+
+            return;
+        }
+
         if (e.Keycode == Keycode.Escape)
         {
             HideAll();
@@ -864,14 +873,17 @@ public sealed class NpcSessionControl : PrefabPanel
         {
             if (DialogOption is { Visible: true, OptionCount: > 0 })
             {
+                MarkKeyboardReplySent(ref KeyboardReplyPending);
                 OnOptionSelected?.Invoke(DialogOption.HighlightedIndex);
                 e.Handled = true;
             } else if (NextButton is { Visible: true, Enabled: true })
             {
+                MarkKeyboardReplySent(ref KeyboardReplyPending);
                 OnNext?.Invoke();
                 e.Handled = true;
             } else if (!DialogOption.Visible || (DialogOption.OptionCount == 0))
             {
+                MarkKeyboardReplySent(ref KeyboardReplyPending);
                 HideAll();
                 OnClose?.Invoke();
                 e.Handled = true;
@@ -884,6 +896,15 @@ public sealed class NpcSessionControl : PrefabPanel
     ///     that pick brings up. Cleared by the next fresh press anywhere else.
     /// </summary>
     private bool ShopPickHeld;
+
+    private bool KeyboardReplyPending;
+
+    internal static bool IsKeyboardReplyBlocked(KeyDownEvent e, bool pending)
+        => pending && (e.Keycode is Keycode.Enter or Keycode.Space);
+
+    internal static void MarkKeyboardReplySent(ref bool pending) => pending = true;
+
+    internal static void ResetKeyboardReply(ref bool pending) => pending = false;
 
     /// <summary>
     ///     The hold latch after <paramref name="e" />: a fresh Enter/Space press latches when it lands on an open shop or

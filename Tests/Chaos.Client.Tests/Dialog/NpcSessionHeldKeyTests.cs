@@ -32,6 +32,29 @@ public sealed class NpcSessionHeldKeyTests
     public void A_held_key_still_pages_plain_dialog_text()
         => NpcSessionControl.IsHeldPick(Key(Keycode.Enter, true), false).Should().BeFalse();
 
+    [Test]
+    public void A_repeat_is_swallowed_until_the_server_sends_another_dialog()
+    {
+        var awaitingServer = false;
+
+        NpcSessionControl.IsKeyboardReplyBlocked(Key(Keycode.Enter, false), awaitingServer).Should().BeFalse();
+        NpcSessionControl.MarkKeyboardReplySent(ref awaitingServer);
+        NpcSessionControl.IsKeyboardReplyBlocked(Key(Keycode.Enter, true), awaitingServer).Should().BeTrue();
+
+        NpcSessionControl.ResetKeyboardReply(ref awaitingServer);
+
+        NpcSessionControl.IsKeyboardReplyBlocked(Key(Keycode.Enter, true), awaitingServer).Should().BeFalse();
+    }
+
+    [Test]
+    public void Non_reply_keys_do_not_latch_keyboard_replies()
+    {
+        var awaitingServer = false;
+
+        NpcSessionControl.IsKeyboardReplyBlocked(Key(Keycode.Down, true), awaitingServer).Should().BeFalse();
+        awaitingServer.Should().BeFalse();
+    }
+
     //formatter:off
     [Test]
     [Arguments(Keycode.Up)]
@@ -59,5 +82,15 @@ public sealed class NpcSessionHeldKeyTests
 
         held.Should().BeFalse();
         NpcSessionControl.IsHeldPick(Key(Keycode.Space, true), held).Should().BeFalse();
+    }
+
+    [Test]
+    public void A_repeat_after_a_plain_option_reply_waits_for_the_server_response()
+    {
+        var awaitingServer = false;
+
+        NpcSessionControl.IsKeyboardReplyBlocked(Key(Keycode.Space, false), awaitingServer).Should().BeFalse();
+        NpcSessionControl.MarkKeyboardReplySent(ref awaitingServer);
+        NpcSessionControl.IsKeyboardReplyBlocked(Key(Keycode.Space, true), awaitingServer).Should().BeTrue();
     }
 }
