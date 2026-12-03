@@ -1321,6 +1321,7 @@ public sealed partial class WorldScreen
         ((UIPanel)WorldHud).Visible = false;
         WorldHud = WorldHud == SmallHud ? LargeHud : SmallHud;
         ((UIPanel)WorldHud).Visible = true;
+        WorldHud.ChatInput.RegisterAsActiveChatInput();
         WorldHud.ShowTab(activeTab);
         WorldHud.SetQuestBadge(WorldState.QuestWatch.HasUnseen);
         AnchorQuestTracker();

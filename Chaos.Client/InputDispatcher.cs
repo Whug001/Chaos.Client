@@ -118,6 +118,13 @@ public sealed class InputDispatcher
     /// </summary>
     public void SetExplicitFocus(UIElement? element) => ExplicitFocusElement = element;
 
+    /// <summary>Restores keyboard focus to the chat box even when its visual focused state is stale.</summary>
+    public void FocusChatInput(UITextBox textBox)
+    {
+        textBox.IsFocused = true;
+        SetExplicitFocus(textBox);
+    }
+
     /// <summary>
     ///     Clears explicit focus.
     /// </summary>

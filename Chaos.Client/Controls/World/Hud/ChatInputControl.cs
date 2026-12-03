@@ -126,8 +126,7 @@ public sealed class ChatInputControl : UIPanel
         };
 
         //register the chat textbox so popups don't tear keyboard focus away while typing.
-        if (InputDispatcher.Instance is { } dispatcher)
-            dispatcher.ChatInputTextBox = TextBox;
+        RegisterAsActiveChatInput();
     }
 
     //--- events ---
@@ -139,6 +138,12 @@ public sealed class ChatInputControl : UIPanel
     public event IgnoreRemovedHandler? IgnoreRemoved;
     public event IgnoreListRequestedHandler? IgnoreListRequested;
     public event FocusChangedHandler? FocusChanged;
+
+    public void RegisterAsActiveChatInput()
+    {
+        if (InputDispatcher.Instance is { } dispatcher)
+            dispatcher.ChatInputTextBox = TextBox;
+    }
 
 #if DEBUG
     public static event Action? BrassRingTestRequested;
@@ -277,7 +282,10 @@ public sealed class ChatInputControl : UIPanel
     private void FocusMode(ChatMode mode)
     {
         SetMode(mode);
-        TextBox.IsFocused = true;
+        if (InputDispatcher.Instance is { } dispatcher)
+            dispatcher.FocusChatInput(TextBox);
+        else
+            TextBox.IsFocused = true;
         FocusChanged?.Invoke(true);
     }
 
@@ -287,6 +295,14 @@ public sealed class ChatInputControl : UIPanel
     //a channel lock persists until /s, even with no group/guild to talk to — parity with /gu, and the
     //server just drops the unreachable messages. no preemptive reset, or a fresh solo /g lock never sticks.
     public void Focus() => FocusMode(WorldState.Chat.StickyChannel);
+
+    public void EnsureFocus()
+    {
+        if (!TextBox.IsFocused)
+            Focus();
+        else if (InputDispatcher.Instance is { } dispatcher && dispatcher.ExplicitFocus != TextBox)
+            dispatcher.FocusChatInput(TextBox);
+    }
 
     /// <summary>
     ///     Opens the box in shout, bypassing any locked channel.

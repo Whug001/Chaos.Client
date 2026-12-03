@@ -994,8 +994,7 @@ public sealed partial class WorldScreen
         switch (action)
         {
             case GameAction.FocusChat:
-                if (!WorldHud.ChatInput.IsFocused)
-                    WorldHud.ChatInput.Focus();
+                WorldHud.ChatInput.EnsureFocus();
 
                 return true;
 

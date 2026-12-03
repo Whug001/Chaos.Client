@@ -391,6 +391,7 @@ public sealed partial class WorldScreen : IScreen
             ZIndex = -1
         };
         WorldHud = SmallHud;
+        WorldHud.ChatInput.RegisterAsActiveChatInput();
 
         var viewport = WorldHud.ViewportBounds;
 
