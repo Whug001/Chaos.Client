@@ -99,6 +99,27 @@ public sealed class TcgCollectionStateTests
     }
 
     [Test]
+    public void Search_and_filters_apply_before_paging()
+    {
+        var cards = Enumerable.Range(0, 14)
+            .Select(i => Card($"c{i:D2}", TcgElement.Fire, 2, i == 13 ? "Bright Wing" : $"Other {i}"))
+            .Append(Card("water", TcgElement.Water, 2, "Bright Wave"))
+            .ToArray();
+        var state = State(cards);
+
+        state.SetSearch("BRIGHT");
+        state.Filtered.Select(card => card.Key).Should().Contain("c13", "water");
+        state.SetColorFilter(TcgElement.Fire);
+        state.Filtered.Select(card => card.Key).Should().Equal("c13");
+        state.SetSearch(string.Empty);
+        state.SetColorFilter(null);
+        state.SetCostFilter(1);
+        state.Filtered.Should().HaveCount(15);
+        state.NextPage();
+        state.PageCards.Should().HaveCount(3);
+    }
+
+    [Test]
     public void Pages_hold_twelve_cards_and_stop_at_the_ends()
     {
         var cards = Enumerable.Range(0, 30).Select(i => Card($"c{i:D2}", TcgElement.Fire, 1)).ToList();

@@ -43,6 +43,7 @@ public static class ClientSettings
     public static int MusicVolume { get; set; } = 5;
     public static bool NpcRecordChat { get; set; } = true;
     public static bool ShowCustomChatBubbles { get; set; } = true;
+    public static bool FlashQuestLightOnNewQuests { get; set; } = true;
 
     public static int ScrollLevel { get; set; }
     public static ScreenMode ScreenMode { get; set; } = ScreenMode.Windowed1x;
@@ -350,6 +351,11 @@ public static class ClientSettings
 
                         break;
 
+                    case "FlashQuestLightOnNewQuests":
+                        FlashQuestLightOnNewQuests = value == "1";
+
+                        break;
+
                     case "HideLightning":
                         HideLightning = value == "1";
 
@@ -628,6 +634,7 @@ public static class ClientSettings
             writer.WriteLine($"CooldownNumbersEnabled : {(CooldownNumbersEnabled ? 1 : 0)}");
             writer.WriteLine($"ShowAbilityLevels : {(ShowAbilityLevels ? 1 : 0)}");
             writer.WriteLine($"ShowQuestTracker : {(ShowQuestTracker ? 1 : 0)}");
+            writer.WriteLine($"FlashQuestLightOnNewQuests : {(FlashQuestLightOnNewQuests ? 1 : 0)}");
             writer.WriteLine($"WindowWidth : {WindowWidth}");
             writer.WriteLine($"WindowHeight : {WindowHeight}");
             writer.WriteLine($"GroupPanelEnabled : {(GroupPanelEnabled ? 1 : 0)}");

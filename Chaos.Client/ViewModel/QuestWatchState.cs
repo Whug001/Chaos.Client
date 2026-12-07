@@ -30,6 +30,10 @@ public sealed class QuestWatchState
     /// <summary>True when the last list holds a New, Advanced or Ready quest.</summary>
     public bool HasUnseen { get; private set; }
 
+    /// <summary>True when an unseen quest has advanced or become ready; new, not-ready quests are excluded.</summary>
+    public bool HasUnseenUpdate { get; private set; }
+
+
     public string? PinnedKey => PinnedKeyField;
 
     /// <summary>The pinned entry from the last list, or null when nothing is pinned.</summary>
@@ -74,6 +78,7 @@ public sealed class QuestWatchState
         Dismissed.Clear();
         PinnedKeyField = null;
         HasUnseen = false;
+        HasUnseenUpdate = false;
         Dirty = false;
         Changed?.Invoke();
     }
@@ -107,6 +112,7 @@ public sealed class QuestWatchState
         }
 
         HasUnseen = anyNew || anyAdvanced || anyReady;
+        HasUnseenUpdate = anyAdvanced || anyReady;
 
         if (Dismissed.RemoveWhere(key => !keys.Contains(key)) > 0)
             Dirty = true;
@@ -149,6 +155,7 @@ public sealed class QuestWatchState
             Seen[pair.Key] = pair.Value;
 
         HasUnseen = false;
+        HasUnseenUpdate = false;
 
         if (changed)
             Dirty = true;

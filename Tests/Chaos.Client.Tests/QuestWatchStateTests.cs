@@ -44,6 +44,20 @@ public class QuestWatchStateTests
     }
 
     [Test]
+    public async Task New_not_ready_quest_is_not_an_update_but_new_ready_quest_is()
+    {
+        var state = new QuestWatchState();
+
+        state.OnEntries([Entry("a", "t")], 1, true);
+        state.HasUnseenUpdate.Should().BeFalse();
+
+        state.OnEntries([Entry("a", "t", (5, 5))], 1, true);
+        state.HasUnseenUpdate.Should().BeTrue();
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
     public async Task Changed_stage_text_lights_the_badge()
     {
         var state = WithSeen(("a", "old", false));

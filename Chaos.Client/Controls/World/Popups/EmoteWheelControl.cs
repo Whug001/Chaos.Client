@@ -170,6 +170,9 @@ public sealed class EmoteWheelControl : UIPanel
 
     public void ShowAt(int screenX, int screenY, int bodyColor, short mapId, int? tileX, int? tileY)
     {
+        if (!IsCatalogOpen)
+            LoadSlots();
+
         _bodyColor = bodyColor;
         _centerX = screenX;
         _centerY = screenY;

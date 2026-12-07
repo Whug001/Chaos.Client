@@ -408,7 +408,7 @@ public sealed class SelfProfileTabControl : PrefabPanel, IInventoryDropTarget
         equipPage.ClearAllSlots();
 
         foreach ((var slot, var info) in WorldState.Equipment.GetAll())
-            equipPage.SetSlot(slot, info.Sprite, info.Color, info.Name);
+            equipPage.SetSlot(slot, info.Sprite, info.Color, info.Name, info.CurrentDurability, info.MaxDurability);
     }
 
     /// <summary>

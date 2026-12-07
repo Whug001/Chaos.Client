@@ -84,6 +84,7 @@ public enum SettingKey
     CooldownNumbers,
     ShowAbilityLevels,
     ShowQuestTracker,
+    FlashQuestLightOnNewQuests,
     GroupPanel,
     TransparentGroupPanel,
     DamageNumbersEnabled,
@@ -235,6 +236,13 @@ public static class SettingDefinitions
             SettingCategory.ClientLocal,
             Get: () => ClientSettings.ShowQuestTracker,
             Set: v => ClientSettings.ShowQuestTracker = v),
+        new(
+            SettingKey.FlashQuestLightOnNewQuests,
+            "Flash quest light on new quests",
+            SettingSection.Display,
+            SettingCategory.ClientLocal,
+            Get: () => ClientSettings.FlashQuestLightOnNewQuests,
+            Set: v => ClientSettings.FlashQuestLightOnNewQuests = v),
         new(
             SettingKey.GroupPanel,
             "Show group panels",

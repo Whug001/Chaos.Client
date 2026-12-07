@@ -61,6 +61,7 @@ public sealed partial class WorldScreen
 
         SettingsCharacter = characterName;
         ClientSettings.LoadForCharacter(characterName);
+        EmoteWheel.LoadSlots();
 
         //the checkbox states the f4 screen reads
         WorldState.UserOptions.SeedLocalDefaults();
@@ -2025,7 +2026,9 @@ public sealed partial class WorldScreen
         if (QuestLogWindow.Visible || QuestLogOpenPending)
             WorldState.QuestWatch.MarkSeen();
 
-        WorldHud.SetQuestBadge(WorldState.QuestWatch.HasUnseen);
+        WorldHud.SetQuestBadge(
+            WorldState.QuestWatch.HasUnseenUpdate
+            || (ClientSettings.FlashQuestLightOnNewQuests && WorldState.QuestWatch.HasUnseen));
         SaveQuestWatchIfDirty();
 
         if (!QuestLogOpenPending)

@@ -64,8 +64,10 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
     private static readonly string[] TabNames = ["All", "Fire", "Water", "Wind", "Earth", "Neutral", "Decks", "Ranked", "Mats"];
 
     private readonly CustomButton BreakButton;
+    private readonly CustomButton ColorFilterButton;
     private readonly TcgChoicePanel Choice;
     private readonly CustomButton CraftButton;
+    private readonly CustomButton CostFilterButton;
     private readonly CustomButton[] DeckButtons;
     private readonly DeckRow[] DeckRows = new DeckRow[TcgCollectionState.MAX_DECKS];
     private readonly UILabel DecksHint;
@@ -74,6 +76,7 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
     private readonly UILabel DustLabel;
     private readonly CustomButton EditDeckButton;
     private readonly CustomButton FindMatchButton;
+    private readonly CustomButton KeywordFilterButton;
     private readonly CustomButton LeaveQueueButton;
     private readonly TcgCardFace[] Faces = new TcgCardFace[TcgCollectionState.PAGE_SIZE];
     private readonly CustomButton[] StyleButtons = new CustomButton[3];
@@ -88,6 +91,7 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
     private readonly UILabel PageLabel;
     private readonly CustomButton PreviousButton;
     private readonly CustomButton PullOutButton;
+    private readonly CustomTextBox SearchBox;
     private readonly UILabel RarityLabel;
     private readonly CustomTextBox RenameBox;
     private readonly CustomButton RenameCancelButton;
@@ -247,6 +251,21 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
         PullOutButton = Button("Pull out", INFO_LEFT, GRID_TOP + 116, 120, OnPullOut);
         BreakButton = Button("Break", INFO_LEFT, GRID_TOP + 144, 120, OnBreak);
         CraftButton = Button("Craft", INFO_LEFT, GRID_TOP + 172, 120, OnCraft);
+
+        SearchBox = new CustomTextBox
+        {
+            X = DETAIL_LEFT,
+            Y = GRID_TOP + 204,
+            Width = INFO_WIDTH,
+            Height = BUTTON_HEIGHT,
+            MaxLength = 40,
+            HintText = "Search cards"
+        };
+        AddChild(SearchBox);
+
+        ColorFilterButton = Button("Color: Any", DETAIL_LEFT, GRID_TOP + 232, 82, CycleColorFilter);
+        CostFilterButton = Button("Cost: Any", DETAIL_LEFT + 86, GRID_TOP + 232, 82, CycleCostFilter);
+        KeywordFilterButton = Button("Keyword: Any", DETAIL_LEFT, GRID_TOP + 260, INFO_WIDTH, CycleKeywordFilter);
 
         for (var i = 0; i < DeckRows.Length; i++)
         {
@@ -421,6 +440,7 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
     public void Open()
     {
         RenamingDeck = null;
+        SearchBox.Text = State.Search;
         Show();
         Refresh();
     }
@@ -440,6 +460,13 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
             TabButtons[i].Selected = (TcgBinderTab)i == State.Tab;
 
         OwnedOnlyBox.Visible = cardsTab;
+        SearchBox.Visible = cardsTab;
+        ColorFilterButton.Visible = cardsTab;
+        CostFilterButton.Visible = cardsTab;
+        KeywordFilterButton.Visible = cardsTab;
+        ColorFilterButton.Caption = $"Color: {State.ColorFilter?.ToString() ?? "Any"}";
+        CostFilterButton.Caption = State.CostFilter switch { 1 => "Cost: 0-2", 2 => "Cost: 3-4", 3 => "Cost: 5+", _ => "Cost: Any" };
+        KeywordFilterButton.Caption = $"Keyword: {State.KeywordFilter?.ToString() ?? "Any"}";
         OwnedOnlyBox.Checked = State.OwnedOnly;
         DustLabel.Text = $"Dust: {State.Dust:N0}";
         MessageLabel.Text = State.Message;
@@ -460,6 +487,15 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
     {
         base.Update(gameTime);
 
+        if (!Visible)
+            return;
+
+        if (SearchBox.Text != State.Search)
+        {
+            State.SetSearch(SearchBox.Text);
+            Refresh();
+        }
+
         //the queue mode changes outside the binder, so re-check the buttons when the selection or the mode changed
         if (!Visible || (State.Tab != TcgBinderTab.Decks))
         {
@@ -478,6 +514,30 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
         QueueButtonsSynced = true;
         FindMatchButton.Enabled = (SelectedDeckView() is { } selected) && WorldState.TcgRanked.CanFindMatch(selected.Status);
         LeaveQueueButton.Enabled = WorldState.TcgRanked.ShowLeave;
+    }
+
+    private void CycleColorFilter()
+    {
+        var filters = new TcgElement?[] { null, TcgElement.Fire, TcgElement.Water, TcgElement.Wind, TcgElement.Earth, TcgElement.Neutral };
+        var next = (Array.IndexOf(filters, State.ColorFilter) + 1) % filters.Length;
+        State.SetColorFilter(filters[next]);
+        Refresh();
+    }
+
+    private void CycleCostFilter()
+    {
+        State.SetCostFilter((State.CostFilter + 1) % 4);
+        Refresh();
+    }
+
+    private void CycleKeywordFilter()
+    {
+        var keywords = new TcgKeyword?[] { null }
+            .Concat(Enum.GetValues<TcgKeyword>().Where(keyword => keyword != TcgKeyword.None).Select(keyword => (TcgKeyword?)keyword))
+            .ToArray();
+        var next = (Array.IndexOf(keywords, State.KeywordFilter) + 1) % keywords.Length;
+        State.SetKeywordFilter(keywords[next]);
+        Refresh();
     }
 
     private CustomButton Button(string caption, int x, int y, int width, ClickedHandler onClick)

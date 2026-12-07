@@ -265,6 +265,7 @@ public sealed class SelfProfileEquipmentTab : PrefabPanel
                 128),
             BorderColor = LegendColors.White,
             ForegroundColor = LegendColors.White,
+            WordWrap = true,
             ZIndex = 10
         };
 
@@ -315,6 +316,9 @@ public sealed class SelfProfileEquipmentTab : PrefabPanel
                 visual.ItemTexture = null;
             }
 
+            visual.ItemName = string.Empty;
+            visual.CurrentDurability = 0;
+            visual.MaxDurability = 0;
             visual.Image.Texture = visual.PlaceholderTexture;
         }
     }
@@ -333,6 +337,9 @@ public sealed class SelfProfileEquipmentTab : PrefabPanel
             visual.ItemTexture = null;
         }
 
+        visual.ItemName = string.Empty;
+        visual.CurrentDurability = 0;
+        visual.MaxDurability = 0;
         visual.Image.Texture = visual.PlaceholderTexture;
     }
 
@@ -552,7 +559,7 @@ public sealed class SelfProfileEquipmentTab : PrefabPanel
     /// <summary>
     ///     Sets the item icon for a specific equipment slot.
     /// </summary>
-    public void SetSlot(EquipmentSlot slot, ushort sprite, DisplayColor color, string? itemName = null)
+    public void SetSlot(EquipmentSlot slot, ushort sprite, DisplayColor color, string? itemName = null, int currentDurability = 0, int maxDurability = 0)
     {
         if (!SlotVisuals.TryGetValue(slot, out var visual))
             return;
@@ -565,6 +572,8 @@ public sealed class SelfProfileEquipmentTab : PrefabPanel
         }
 
         visual.ItemName = itemName ?? string.Empty;
+        visual.CurrentDurability = currentDurability;
+        visual.MaxDurability = maxDurability;
 
         var texture = UiRenderer.Instance!.GetItemIcon(sprite, color);
         visual.ItemTexture = texture;
@@ -594,21 +603,26 @@ public sealed class SelfProfileEquipmentTab : PrefabPanel
     {
         EquipmentSlot? foundSlot = null;
         string? foundName = null;
+        var currentDurability = 0;
+        var maxDurability = 0;
 
         foreach ((var slot, var visual) in SlotVisuals)
             if (visual.Image.ContainsPoint(e.ScreenX, e.ScreenY) && visual.ItemTexture is not null)
             {
                 foundSlot = slot;
                 foundName = visual.ItemName;
+                currentDurability = visual.CurrentDurability;
+                maxDurability = visual.MaxDurability;
 
                 break;
             }
 
         if (foundSlot is not null && !string.IsNullOrEmpty(foundName))
         {
-            TooltipLabel.Text = foundName;
-            TooltipLabel.Width = TextRenderer.MeasureWidth(foundName) + 4;
-            TooltipLabel.Height = TextRenderer.CHAR_HEIGHT + 4;
+            var durability = maxDurability > 0 ? $"\n({currentDurability}/{maxDurability})" : string.Empty;
+            TooltipLabel.Text = foundName + durability;
+            TooltipLabel.Width = Math.Max(TextRenderer.MeasureWidth(foundName), TextRenderer.MeasureWidth(durability.Trim())) + 4;
+            TooltipLabel.Height = (durability.Length > 0 ? 2 : 1) * TextRenderer.CHAR_HEIGHT + 4;
             TooltipLabel.X = e.ScreenX - ScreenX + 12;
             TooltipLabel.Y = e.ScreenY - ScreenY + 12;
             TooltipLabel.Visible = true;
@@ -656,6 +670,8 @@ public sealed class SelfProfileEquipmentTab : PrefabPanel
     {
         public required UIImage Image { get; init; }
         public string ItemName { get; set; } = string.Empty;
+        public int CurrentDurability { get; set; }
+        public int MaxDurability { get; set; }
         public Texture2D? ItemTexture { get; set; }
         public Texture2D? PlaceholderTexture { get; init; }
     }

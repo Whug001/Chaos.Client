@@ -58,8 +58,13 @@ public sealed class TcgCollectionState
     public TcgCardStyle DetailStyle { get; private set; }
     public int Dust { get; private set; }
 
-    /// <summary>The cards the current tab and "Owned only" show.</summary>
-    public IReadOnlyList<TcgCatalogCardView> Filtered => Filter(Tab, OwnedOnly);
+    /// <summary>The cards matching the current tab, search and filters.</summary>
+    public IReadOnlyList<TcgCatalogCardView> Filtered => Filter(Tab, OwnedOnly)
+        .Where(card => (Search.Length == 0 || card.Name.Contains(Search, StringComparison.OrdinalIgnoreCase))
+                       && (ColorFilter is null || card.Element == ColorFilter)
+                       && MatchesCost(card.TotalCost, CostFilter)
+                       && (KeywordFilter is null || (card.Keywords & KeywordFilter.Value) != 0))
+        .ToList();
 
     public bool HasSnapshot { get; private set; }
 
@@ -67,6 +72,10 @@ public sealed class TcgCollectionState
     public string Message { get; private set; } = string.Empty;
 
     public bool OwnedOnly { get; private set; }
+    public string Search { get; private set; } = string.Empty;
+    public TcgElement? ColorFilter { get; private set; }
+    public int CostFilter { get; private set; }
+    public TcgKeyword? KeywordFilter { get; private set; }
     public int Page { get; private set; }
     public IReadOnlyList<TcgCatalogCardView> PageCards => PageOf(Filtered, Page);
     public int PageCount => PageCountOf(Filtered.Count);
@@ -178,6 +187,10 @@ public sealed class TcgCollectionState
         HasSnapshot = false;
         DetailStyle = TcgCardStyle.Normal;
         OwnedOnly = false;
+        Search = string.Empty;
+        ColorFilter = null;
+        CostFilter = 0;
+        KeywordFilter = null;
         Page = 0;
         SelectedKey = null;
         Tab = TcgBinderTab.All;
@@ -373,6 +386,47 @@ public sealed class TcgCollectionState
         OwnedOnly = ownedOnly;
         Page = 0;
     }
+
+    public void SetSearch(string search)
+    {
+        Search = search.Trim();
+        ResetFilteredPage();
+    }
+
+    public void SetColorFilter(TcgElement? element)
+    {
+        ColorFilter = element;
+        ResetFilteredPage();
+    }
+
+    /// <summary>Cycles any, costs 0-2, costs 3-4, then costs 5 or more (0 through 3).</summary>
+    public void SetCostFilter(int filter)
+    {
+        CostFilter = Math.Clamp(filter, 0, 3);
+        ResetFilteredPage();
+    }
+
+    public void SetKeywordFilter(TcgKeyword? keyword)
+    {
+        KeywordFilter = keyword;
+        ResetFilteredPage();
+    }
+
+    private void ResetFilteredPage()
+    {
+        Page = 0;
+        if ((SelectedKey is not null) && !Filtered.Any(card => card.Key.Equals(SelectedKey, StringComparison.OrdinalIgnoreCase)))
+            Select(null);
+    }
+
+    private static bool MatchesCost(int cost, int filter)
+        => filter switch
+        {
+            1 => cost <= 2,
+            2 => cost is >= 3 and <= 4,
+            3 => cost >= 5,
+            _ => true
+        };
 
     public void SetTab(TcgBinderTab tab)
     {
