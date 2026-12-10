@@ -368,4 +368,80 @@ public class FlyByFlockTests
              .Should()
              .Be(0f);
     }
+
+    //a sleigh team just after it has spawned
+    private static FlyByFlock SleighUp(int seed)
+    {
+        var flock = new FlyByFlock(FlyByStyle.SleighShadow, new Random(seed));
+
+        while (flock.GroupsSpawned == 0)
+            Run(flock, STEP);
+
+        return flock;
+    }
+
+    [Test]
+    public void Sleigh_is_four_pairs_of_reindeer_and_a_sleigh_behind()
+    {
+        var style = FlyByStyle.SleighShadow;
+
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var flock = SleighUp(seed);
+            var direction = flock.Flyers[0].Direction;
+            var reindeer = flock.Flyers.Where(f => !f.IsTail).ToList();
+            var sleigh = flock.Flyers.Single(f => f.IsTail);
+            var front = reindeer.Max(f => f.Position.X * direction);
+            var lineY = reindeer.Average(f => f.Position.Y);
+
+            reindeer.Should().HaveCount(8, $"seed {seed}");
+
+            var rows = reindeer.GroupBy(f => (int)MathF.Round((front - (f.Position.X * direction)) / style.VeeAlong)).ToList();
+
+            rows.Select(row => row.Key).Should().BeEquivalentTo([0, 1, 2, 3], $"seed {seed}: four rows, VeeAlong apart");
+
+            foreach (var row in rows)
+            {
+                row.Should().HaveCount(2, $"seed {seed}: reindeer run in pairs");
+                MathF.Abs(row.First().Position.Y - row.Last().Position.Y).Should().BeApproximately(style.VeeAcross, 0.5f);
+            }
+
+            (front - (sleigh.Position.X * direction)).Should().BeApproximately(4.5f * style.VeeAlong, 0.5f, $"seed {seed}");
+            sleigh.Position.Y.Should().BeApproximately((float)lineY, 0.5f, $"seed {seed}: the sleigh is centred behind the team");
+            flock.FrameOf(sleigh).Should().Be(style.Frames.Count, "the sleigh draws the frame after the reindeer frames");
+        }
+    }
+
+    [Test]
+    public void Sleigh_team_is_gone_once_it_has_crossed_and_never_while_on_screen()
+    {
+        var style = FlyByStyle.SleighShadow;
+
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var flock = SleighUp(seed);
+            var bound = ((Viewport.X + flock.GroupDepth + style.EntryMargin + style.ExitMargin) / style.SpeedMin) + 2f;
+
+            for (var t = 0f; t < bound; t += STEP)
+            {
+                var before = flock.Flyers.ToList();
+                flock.Update(STEP, Viewport, Vector2.Zero, false);
+
+                foreach (var removed in before.Except(flock.Flyers))
+                    removed.Position.X.Should().NotBeInRange(0f, Viewport.X, $"seed {seed}: nothing vanishes on screen");
+            }
+
+            flock.Flyers.Should().BeEmpty($"seed {seed}: the whole team, sleigh included, is gone within {bound:F1} s");
+        }
+    }
+
+    [Test]
+    public void Reset_clears_a_sleigh_mid_pass()
+    {
+        var flock = SleighUp(3);
+
+        flock.Reset();
+
+        flock.Flyers.Should().BeEmpty();
+    }
 }

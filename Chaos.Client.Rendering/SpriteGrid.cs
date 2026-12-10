@@ -155,6 +155,53 @@ public static class SpriteGrid
         ]
     ];
 
+    /// <summary>
+    ///     Reindeer seen from above, running right, 16 x 9: body, neck and head, antlers branching out to each side and
+    ///     legs reaching fore and aft. <c>'o'</c> is the harness strap trailing back to the pair behind. Played 0, 1.
+    /// </summary>
+    public static IReadOnlyList<string[]> ReindeerShadowFrames { get; } =
+    [
+        [
+            "....X.......X...",
+            ".....X.......X.X",
+            ".....XXXXXXX..X.",
+            "...XXXXXXXXXXXX.",
+            "ooXXXXXXXXXXXXXX",
+            "...XXXXXXXXXXXX.",
+            ".....XXXXXXX..X.",
+            ".....X.......X.X",
+            "....X.......X..."
+        ],
+        [
+            "......X...X.....",
+            ".....X.....X...X",
+            ".....XXXXXXX..X.",
+            "...XXXXXXXXXXXX.",
+            "ooXXXXXXXXXXXXXX",
+            "...XXXXXXXXXXXX.",
+            ".....XXXXXXX..X.",
+            ".....X.....X...X",
+            "......X...X....."
+        ]
+    ];
+
+    /// <summary>
+    ///     Santa's sleigh seen from above, heading right, 20 x 9: the body between two runners that curl up at the front,
+    ///     and <c>'o'</c> the traces running forward to the team.
+    /// </summary>
+    public static string[] SleighShadow { get; } =
+    [
+        "...................X",
+        "XXXXXXXXXXXXXXXXXX.X",
+        "...XXXXXXXXXXXX.....",
+        "..XXXXXXXXXXXXXX....",
+        "..XXXXXXXXXXXXXXoooo",
+        "..XXXXXXXXXXXXXX....",
+        "...XXXXXXXXXXXX.....",
+        "XXXXXXXXXXXXXXXXXX.X",
+        "...................X"
+    ];
+
     /// <summary>Wheat head, 14 x 3. <c>'X'</c> is the grain and <c>'o'</c> is the stalk.</summary>
     public static string[] WheatHead { get; } =
     [

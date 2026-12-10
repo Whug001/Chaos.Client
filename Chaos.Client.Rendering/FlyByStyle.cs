@@ -11,7 +11,14 @@ public enum FlyByFormation
     Scatter,
 
     /// <summary>One leader in front and two arms trailing back and out from it — geese.</summary>
-    Vee
+    Vee,
+
+    /// <summary>
+    ///     A team in pairs: rows of two, side by side <see cref="FlyByStyle.VeeAcross" /> apart, each row
+    ///     <see cref="FlyByStyle.VeeAlong" /> behind the one ahead, with one <see cref="FlyByStyle.TailFrame" /> flyer
+    ///     centred 1.5 rows behind the last — Santa's reindeer and sleigh.
+    /// </summary>
+    Team
 }
 
 /// <summary>
@@ -69,6 +76,9 @@ public sealed record FlyByStyle
     ///     not use <see cref="SpreadAlong" /> or <see cref="SpreadAcross" />.
     /// </summary>
     public FlyByFormation Formation { get; init; } = FlyByFormation.Scatter;
+
+    /// <summary>The sprite the extra flyer at the back of a <see cref="FlyByFormation.Team" /> draws.</summary>
+    public string[]? TailFrame { get; init; }
 
     /// <summary>In a Vee, how far behind the flyer ahead of it on its arm each flyer sits, px.</summary>
     public float VeeAlong { get; init; } = 13f;
@@ -150,6 +160,41 @@ public sealed record FlyByStyle
         DartSpeed = new Vector2(40f, 55f),
         FlapMin = 4f,
         FlapMax = 5f
+    };
+
+    /// <summary>
+    ///     Santa's sleigh passing over: the shadows of eight reindeer in pairs and the sleigh behind them, every 40-80 s,
+    ///     a third faster than the geese. Nobody draws Santa; only his shadow crosses the snow.
+    /// </summary>
+    public static FlyByStyle SleighShadow { get; } = new()
+    {
+        FadeSeconds = 1.5f,
+        Frames = SpriteGrid.ReindeerShadowFrames,
+        FrameCycle = [0, 1],
+        TailFrame = SpriteGrid.SleighShadow,
+        Color = Color.Black,
+        Alpha = 0.18f,
+        Formation = FlyByFormation.Team,
+        VeeAlong = 18f,
+        VeeAcross = 10f,
+        VeeJitter = 0f,
+        FlipWithDirection = true,
+        FirstGroupMin = 8f,
+        FirstGroupMax = 20f,
+        GapMin = 40f,
+        GapMax = 80f,
+        GroupMin = 8,
+        GroupMax = 8,
+        SpeedMin = 44f,
+        SpeedMax = 57f,
+        SpeedJitter = 0f,
+        DriftMax = 4f,
+        WaveAmplitude = 0f,
+        DartIntervalMax = 0f,
+        FlapMin = 3f,
+        FlapMax = 3f,
+        BandTop = 30f,
+        BandBottom = 0.75f
     };
 
     /// <summary>

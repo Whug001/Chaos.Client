@@ -14,6 +14,9 @@ public sealed class Flyer
     /// <summary>+1 while flying right, -1 while flying left.</summary>
     public int Direction { get; internal init; }
 
+    /// <summary>True for the extra flyer at the back of a team, which draws <see cref="FlyByStyle.TailFrame" />.</summary>
+    public bool IsTail { get; internal init; }
+
     internal float VelocityX { get; init; }
     internal float Drift { get; init; }
     internal float WaveAmplitude { get; init; }
@@ -65,6 +68,9 @@ public sealed class FlyByFlock
     /// <summary>The index into <see cref="FlyByStyle.Frames" /> that <paramref name="flyer" /> shows now.</summary>
     public int FrameOf(Flyer flyer)
     {
+        if (flyer.IsTail)
+            return Style.Frames.Count;
+
         var cycle = Style.FrameCycle;
         var step = (int)(((flyer.Age * flyer.FlapRate) + flyer.FlapPhase) * cycle.Length);
 
@@ -117,6 +123,8 @@ public sealed class FlyByFlock
         var count = Rng.Next(Style.GroupMin, Style.GroupMax + 1);
 
         var vee = Style.Formation == FlyByFormation.Vee;
+        var team = Style.Formation == FlyByFormation.Team;
+        var flapPhase = Roll(0f, 1f); //a team gallops in step
 
         //in a V, flyer 0 leads, flyers 1..lead trail up one arm and the rest trail down the other
         var lead = vee ? Rng.Next(2, Math.Max(3, count - 2)) : 0;
@@ -126,7 +134,15 @@ public sealed class FlyByFlock
         {
             Vector2 position;
 
-            if (vee)
+            if (team)
+            {
+                var row = i / 2;
+                var side = i % 2 == 0 ? -0.5f : 0.5f;
+
+                position = new Vector2(entryX - (direction * row * Style.VeeAlong), lineY + (side * Style.VeeAcross));
+                GroupDepth = MathF.Max(GroupDepth, row * Style.VeeAlong);
+            }
+            else if (vee)
             {
                 var arm = i <= lead ? -1 : 1;
                 var k = i <= lead ? i : i - lead;
@@ -154,7 +170,23 @@ public sealed class FlyByFlock
                     WaveFreq = Style.WaveFreq * Roll(0.8f, 1.2f),
                     WavePhase = Roll(0f, MathF.Tau),
                     FlapRate = Roll(Style.FlapMin, Style.FlapMax),
-                    FlapPhase = Roll(0f, 1f)
+                    FlapPhase = team ? flapPhase : Roll(0f, 1f)
+                });
+        }
+
+        if (team && (Style.TailFrame is not null))
+        {
+            var behind = GroupDepth + (1.5f * Style.VeeAlong);
+            GroupDepth = behind;
+
+            FlyerList.Add(
+                new Flyer
+                {
+                    Direction = direction,
+                    IsTail = true,
+                    Position = new Vector2(entryX - (direction * behind), lineY),
+                    VelocityX = direction * speed,
+                    Drift = drift
                 });
         }
 
@@ -189,7 +221,7 @@ public sealed class FlyByFlock
     //a group can stretch. a V stretches by its own depth
     private bool HasLeft(Flyer flyer, float viewportWidth)
     {
-        var stretch = Style.Formation == FlyByFormation.Vee ? GroupDepth : Style.SpreadAlong;
+        var stretch = Style.Formation is FlyByFormation.Vee or FlyByFormation.Team ? GroupDepth : Style.SpreadAlong;
         var entryLimit = Style.EntryMargin + stretch + Style.ExitMargin;
 
         return flyer.Direction > 0

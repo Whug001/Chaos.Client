@@ -89,6 +89,20 @@ public class SpriteGridTests
     }
 
     [Test]
+    public void ChristmasGrids_HaveEvenRowsAndTheSpecSizes()
+    {
+        foreach (var grid in SpriteGrid.ReindeerShadowFrames.Append(SpriteGrid.SleighShadow))
+        {
+            var act = () => SpriteGrid.ToPixels(grid, Color.Black);
+
+            act.Should().NotThrow();
+        }
+
+        SpriteGrid.ReindeerShadowFrames.Select(SizeOf).Should().AllBeEquivalentTo((16, 9));
+        SizeOf(SpriteGrid.SleighShadow).Should().Be((20, 9));
+    }
+
+    [Test]
     public void ThanksgivingGrids_HaveTheSpecSizes()
     {
         SizeOf(SpriteGrid.FeatherBody)

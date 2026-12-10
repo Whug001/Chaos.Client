@@ -87,7 +87,9 @@ public sealed class FlyByRenderer : IAmbientOverlay
 
         var device = spriteBatch.GraphicsDevice;
 
+        //a team's tail sprite goes after the flyer frames, where FlyByFlock.FrameOf points the tail
         FrameTextures ??= Style.Frames
+                               .Concat(Style.TailFrame is { } tail ? [tail] : [])
                                .Select(rows => SpriteGrid.Build(device, rows, Color.Black))
                                .ToArray();
 
