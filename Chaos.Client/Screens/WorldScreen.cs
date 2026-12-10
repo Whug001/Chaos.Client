@@ -1028,6 +1028,7 @@ public sealed partial class WorldScreen : IScreen
         };
         Root.AddChild(SmallHud);
         Root.AddChild(LargeHud);
+        Root.AddChild(new StatusStripLayer(this) { Name = "StatusStripLayer" });
         Root.AddChild(SystemMessagePane);
         Root.AddChild(NpcSession);
         Root.AddChild(ItemTooltip);

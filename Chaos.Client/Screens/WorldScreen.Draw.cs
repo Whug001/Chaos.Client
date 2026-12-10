@@ -36,6 +36,20 @@ public sealed partial class WorldScreen
     private OxygenBarControl? OxygenBar;
     private BindMeterControl? BindMeter;
 
+    //the frame's GameTime, handed to DrawStatusStrips when Root reaches StatusStripLayer
+    private GameTime StatusStripGameTime = new();
+
+    /// <summary>
+    ///     An empty Root child placed right after the two huds. Root draws its children in order, so drawing the status
+    ///     strips from here puts them over the hud and under every window added after it -- the quest log, bank, dye shop
+    ///     and the rest. Those windows are not on the dispatcher's control stack, so the overlay check in
+    ///     <see cref="DrawStatusStrips" /> cannot hide the strips for them. Zero-sized, so it never takes input.
+    /// </summary>
+    private sealed class StatusStripLayer(WorldScreen screen) : Controls.Components.UIElement
+    {
+        public override void Draw(SpriteBatch spriteBatch) => screen.DrawStatusStrips(spriteBatch, screen.StatusStripGameTime);
+    }
+
     private static readonly Dictionary<uint, string> EmptyWorkMarks = [];
     private static readonly Dictionary<uint, CollegeDebateMarkInfo> EmptyDebateMarks = [];
 
@@ -389,8 +403,10 @@ public sealed partial class WorldScreen
             DrawSeatedView(spriteBatch);
 
         spriteBatch.Begin(samplerState: GlobalSettings.Sampler);
+
+        //the status strips are drawn from inside Root.Draw by StatusStripLayer, which sits right after the huds
+        StatusStripGameTime = gameTime;
         Root!.Draw(spriteBatch);
-        DrawStatusStrips(spriteBatch, gameTime);
         DrawDragIcon(spriteBatch);
         DrawMirrorScare(spriteBatch);
         spriteBatch.End();
