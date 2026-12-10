@@ -21,6 +21,8 @@ public static class MapEffectFilter
         SettingKey.HideSandstorm,
         SettingKey.HideFrost,
         SettingKey.HideBlizzard,
+        SettingKey.HideFrostedEdges,
+        SettingKey.HideTinselGlitter,
         SettingKey.HideConfetti,
         SettingKey.HideBalloons,
         SettingKey.HideBats,
@@ -52,6 +54,12 @@ public static class MapEffectFilter
 
             if (ClientSettings.HideBlizzard)
                 hidden |= MapFlags.Blizzard;
+
+            if (ClientSettings.HideFrostedEdges)
+                hidden |= MapFlags.FrostedEdges;
+
+            if (ClientSettings.HideTinselGlitter)
+                hidden |= MapFlags.TinselGlitter;
 
             if (ClientSettings.HideConfetti)
                 hidden |= MapFlags.Confetti;

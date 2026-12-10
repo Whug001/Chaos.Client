@@ -42,6 +42,12 @@ public class MapEffectFilterTests
                           .Be(MapFlags.Darkness | MapFlags.Lightning);
 
     [Test]
+    public void HidingTinsel_LeavesTheNorthPolesSnowAndSleigh()
+        => MapEffectFilter.Visible(MapFlags.Snow | MapFlags.SleighShadow | MapFlags.TinselGlitter, MapFlags.TinselGlitter)
+                          .Should()
+                          .Be(MapFlags.Snow | MapFlags.SleighShadow);
+
+    [Test]
     public void HidingRain_LeavesSnowAlone()
         => MapEffectFilter.Visible(MapFlags.Snow, MapFlags.Rain)
                           .Should()
@@ -117,7 +123,9 @@ public class MapEffectFilterTests
         [SettingKey.HideBalloons] = MapFlags.Balloons,
         [SettingKey.HideBats] = MapFlags.Bats,
         [SettingKey.HideGhosts] = MapFlags.Ghosts,
-        [SettingKey.HideHarvestMoon] = MapFlags.HarvestMoon
+        [SettingKey.HideHarvestMoon] = MapFlags.HarvestMoon,
+        [SettingKey.HideFrostedEdges] = MapFlags.FrostedEdges,
+        [SettingKey.HideTinselGlitter] = MapFlags.TinselGlitter
     };
 
     private static Dictionary<SettingKey, bool> Capture()

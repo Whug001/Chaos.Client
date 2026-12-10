@@ -154,6 +154,8 @@ public static class ClientSettings
     public static bool HideBats { get; set; }
     public static bool HideGhosts { get; set; }
     public static bool HideHarvestMoon { get; set; }
+    public static bool HideFrostedEdges { get; set; }
+    public static bool HideTinselGlitter { get; set; }
 
     //swaps the Tumble Tower and Glass Way dives for a fade through black; not a map flag, so MapEffectFilter ignores it
     public static bool ReduceTumbleMotion { get; set; }
@@ -388,6 +390,16 @@ public static class ClientSettings
 
                     case "HideBlizzard":
                         HideBlizzard = value == "1";
+
+                        break;
+
+                    case "HideFrostedEdges":
+                        HideFrostedEdges = value == "1";
+
+                        break;
+
+                    case "HideTinselGlitter":
+                        HideTinselGlitter = value == "1";
 
                         break;
 
@@ -675,6 +687,8 @@ public static class ClientSettings
             writer.WriteLine($"HideBats : {(HideBats ? 1 : 0)}");
             writer.WriteLine($"HideGhosts : {(HideGhosts ? 1 : 0)}");
             writer.WriteLine($"HideHarvestMoon : {(HideHarvestMoon ? 1 : 0)}");
+            writer.WriteLine($"HideFrostedEdges : {(HideFrostedEdges ? 1 : 0)}");
+            writer.WriteLine($"HideTinselGlitter : {(HideTinselGlitter ? 1 : 0)}");
             writer.WriteLine($"ReduceTumbleMotion : {(ReduceTumbleMotion ? 1 : 0)}");
 
             for (var i = 0; i < EmoteCatalog.SLOT_COUNT; i++)

@@ -22,11 +22,12 @@ public sealed class AmbientEffects : IDisposable
 
     //draw order, back to front: cloud and goose shadows first because they lie on the ground, then tints and mists, lightning
     //flashing through them, fog over the flash (as in the original storm), then particles so glows and falling
-    //things read on top of every haze, and bats last of all, flying over everything
+    //things read on top of every haze, bats flying over everything, and frost on the glass in front of it all
     private readonly (MapFlags Flag, IAmbientOverlay Overlay)[] Overlays =
     [
         (MapFlags.CloudShadows, new MistRenderer(MistStyle.CloudShadows)),
         (MapFlags.GeeseShadows, new FlyByRenderer(FlyByStyle.GooseShadows)),
+        (MapFlags.SleighShadow, new FlyByRenderer(FlyByStyle.SleighShadow)),
         (MapFlags.DappledLight, new DappleRenderer()),
         (MapFlags.Rain, new WetWallRenderer()),
         (MapFlags.Underwater, new MistRenderer(MistStyle.Underwater)),
@@ -36,6 +37,7 @@ public sealed class AmbientEffects : IDisposable
         (MapFlags.HarvestMoon, new MistRenderer(MistStyle.HarvestMoon)),
         (MapFlags.Miasma, new MistRenderer(MistStyle.Miasma)),
         (MapFlags.Radiance, new MistRenderer(MistStyle.Radiance)),
+        (MapFlags.HearthGlow, new MistRenderer(MistStyle.Hearth)),
         (MapFlags.Arcane, new MistRenderer(MistStyle.Arcane)),
         (MapFlags.Frost, new MistRenderer(MistStyle.Frost)),
         (MapFlags.Dust, new MistRenderer(MistStyle.Dust)),
@@ -74,10 +76,14 @@ public sealed class AmbientEffects : IDisposable
         (MapFlags.WheatChaff, new ParticleRenderer(ParticleStyle.ChaffWindLines)),
         (MapFlags.WheatChaff, new ParticleRenderer(ParticleStyle.ChaffHeads)),
         (MapFlags.TurkeyFeathers, new ParticleRenderer(ParticleStyle.TurkeyFeathers)),
+        (MapFlags.HearthGlow, new ParticleRenderer(ParticleStyle.HearthEmbers)),
+        (MapFlags.TwinkleLights, new ParticleRenderer(ParticleStyle.TwinkleLights)),
+        (MapFlags.TinselGlitter, new ParticleRenderer(ParticleStyle.TinselGlitter)),
         (MapFlags.Confetti, new ParticleRenderer(ParticleStyle.Confetti)),
         (MapFlags.Balloons, new ParticleRenderer(ParticleStyle.Balloons)),
         (MapFlags.Ghosts, new ParticleRenderer(ParticleStyle.Ghosts)),
-        (MapFlags.Bats, new FlyByRenderer(FlyByStyle.Bats))
+        (MapFlags.Bats, new FlyByRenderer(FlyByStyle.Bats)),
+        (MapFlags.FrostedEdges, new FrostEdgeRenderer())
     ];
 
     /// <summary>Every map flag that switches on at least one overlay.</summary>
