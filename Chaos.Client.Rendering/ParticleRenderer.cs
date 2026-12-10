@@ -91,6 +91,8 @@ public sealed class ParticleRenderer : IAmbientOverlay
         public float TwinklePhase;
         public float FlapFreq;
         public float FlapPhase;
+        public float GlintTimer; // seconds until the next glint
+        public float GlintAge;   // seconds since the last glint began
     }
 
     public ParticleRenderer(ParticleStyle style) => Style = style;
@@ -159,6 +161,15 @@ public sealed class ParticleRenderer : IAmbientOverlay
             p.Rotation = Style.SeeSaw > 0f
                 ? SeeSawTilt(Style.SeeSaw, SwayAngle(in p))
                 : (p.Rotation + (p.SpinRate * dt)) % MathF.Tau;
+
+            p.GlintAge += dt;
+            p.GlintTimer -= dt;
+
+            if (p.GlintTimer <= 0f)
+            {
+                p.GlintAge = 0f;
+                p.GlintTimer = GlintGap(Style, (float)Rng.NextDouble());
+            }
 
             p.Position.X = Wrap(p.Position.X, spanW);
             p.Position.Y = Wrap(p.Position.Y, spanH);
@@ -246,6 +257,9 @@ public sealed class ParticleRenderer : IAmbientOverlay
                     SpriteEffects.None,
                     0f);
             }
+
+            if (Style.GlintIntervalMax > 0f)
+                DrawGlint(spriteBatch, in p, position, alpha);
 
             if (Style.Shape == ParticleShape.Feather)
                 spriteBatch.Draw(
@@ -377,7 +391,11 @@ public sealed class ParticleRenderer : IAmbientOverlay
                 TwinkleFreq = Roll(Style.TwinkleFreqMin, Style.TwinkleFreqMax),
                 TwinklePhase = Roll(0f, MathF.Tau),
                 FlapFreq = Roll(Style.WingFlapMin, Style.WingFlapMax),
-                FlapPhase = Roll(0f, MathF.Tau)
+                FlapPhase = Roll(0f, MathF.Tau),
+
+                //start part-way through a gap so the specks don't all glint together
+                GlintTimer = GlintGap(Style, (float)Rng.NextDouble()) * (float)Rng.NextDouble(),
+                GlintAge = float.PositiveInfinity
             };
     }
 
@@ -448,14 +466,56 @@ public sealed class ParticleRenderer : IAmbientOverlay
     }
 
     //brightness multiplier [0..1] from the style's blink settings
-    private float TwinkleLevel(in Particle p)
+    private float TwinkleLevel(in Particle p) => TwinkleAt(Style, p.TwinkleFreq, p.TwinklePhase, Clock);
+
+    /// <summary>The twinkle multiplier [1 - Twinkle .. 1] for a particle's frequency and phase at a time in seconds.</summary>
+    internal static float TwinkleAt(ParticleStyle style, float freq, float phase, float seconds)
     {
-        if (Style.Twinkle <= 0f)
+        if (style.Twinkle <= 0f)
             return 1f;
 
-        var wave = 0.5f + (0.5f * MathF.Sin((MathF.Tau * p.TwinkleFreq * Clock) + p.TwinklePhase));
+        var wave = 0.5f + (0.5f * MathF.Sin((MathF.Tau * freq * seconds) + phase));
 
-        return 1f - (Style.Twinkle * (1f - MathF.Pow(wave, Style.TwinkleSharpness)));
+        return 1f - (style.Twinkle * (1f - MathF.Pow(wave, style.TwinkleSharpness)));
+    }
+
+    /// <summary>A glint's brightness [0..1]: 1 as it begins, easing to 0 by <paramref name="glintSeconds" />.</summary>
+    internal static float GlintLevel(float sinceGlint, float glintSeconds)
+    {
+        if ((sinceGlint < 0f) || (sinceGlint >= glintSeconds))
+            return 0f;
+
+        var t = 1f - (sinceGlint / glintSeconds);
+
+        return t * t;
+    }
+
+    /// <summary>
+    ///     The wait before a particle's next glint, for a roll <paramref name="unit" /> in [0, 1]. Infinite for styles
+    ///     that don't glint.
+    /// </summary>
+    internal static float GlintGap(ParticleStyle style, float unit)
+        => style.GlintIntervalMax <= 0f
+            ? float.PositiveInfinity
+            : style.GlintIntervalMin + (unit * (style.GlintIntervalMax - style.GlintIntervalMin));
+
+    //a brief four-point star: a bright core and 1 px rays that shorten as the glint fades
+    private void DrawGlint(SpriteBatch spriteBatch, in Particle p, Vector2 position, float alpha)
+    {
+        var level = GlintLevel(p.GlintAge, Style.GlintSeconds);
+
+        if (level <= 0f)
+            return;
+
+        var x = (int)MathF.Round(position.X);
+        var y = (int)MathF.Round(position.Y);
+        var ray = Math.Max(1, (int)MathF.Round(Style.GlintRay * level));
+        var core = WithAlpha(Color.White, alpha * level);
+        var rays = WithAlpha(Color.Lerp(p.Color, Color.White, 0.6f), alpha * level * 0.8f);
+
+        RenderHelper.DrawRect(spriteBatch, new Rectangle(x - ray, y, (2 * ray) + 1, 1), rays);
+        RenderHelper.DrawRect(spriteBatch, new Rectangle(x, y - ray, 1, (2 * ray) + 1), rays);
+        RenderHelper.DrawRect(spriteBatch, new Rectangle(x - 1, y - 1, 3, 3), core);
     }
 
     //rotation and scale for the particle's shape. leaves and petals squash on one axis as they spin, so they read

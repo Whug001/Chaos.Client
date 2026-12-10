@@ -149,6 +149,18 @@ public sealed record ParticleStyle
     /// </summary>
     public float HeightFadeTop { get; init; }
 
+    /// <summary>Shortest wait, in seconds, between one particle's glints. Zero (with the max) means no glints.</summary>
+    public float GlintIntervalMin { get; init; }
+
+    /// <summary>Longest wait, in seconds, between one particle's glints.</summary>
+    public float GlintIntervalMax { get; init; }
+
+    /// <summary>How long one glint lasts, in seconds.</summary>
+    public float GlintSeconds { get; init; } = 0.15f;
+
+    /// <summary>Length in px of each of a glint's four rays.</summary>
+    public int GlintRay { get; init; } = 5;
+
     /// <summary>Wing flap cycles per second. The wings beat twice per cycle, so 7 gives 14 beats a second.</summary>
     public float WingFlapMin { get; init; } = 2f;
 
@@ -555,6 +567,60 @@ public sealed record ParticleStyle
         Spin = 6f,
         AlphaMin = 0.9f,
         AlphaMax = 1f
+    };
+
+    /// <summary>
+    ///     Soft out-of-focus Christmas lights: big glowing discs in red, green, gold and warm white, drifting slowly and
+    ///     swelling between a quarter and three quarters strength every 2.5 to 5 seconds. The TwinkleLights flag.
+    /// </summary>
+    public static ParticleStyle TwinkleLights { get; } = new()
+    {
+        FadeSeconds = 2f,
+        Count = 22,
+        Shape = ParticleShape.Dot,
+        Additive = true,
+        Colors = [new Color(225, 70, 70), new Color(70, 190, 100), new Color(255, 205, 100), new Color(255, 235, 200)],
+        SizeMin = 6f,
+        SizeMax = 14f,
+        VelocityMin = new Vector2(-7f, -7f),
+        VelocityMax = new Vector2(7f, 7f),
+        Sway = new Vector2(8f, 6f),
+        SwayFreqMin = 0.05f,
+        SwayFreqMax = 0.15f,
+        AlphaMin = 0.75f,
+        AlphaMax = 0.75f,
+        Twinkle = 2f / 3f, //0.75 at the top of the swell, 0.25 at the bottom
+        TwinkleFreqMin = 0.2f,
+        TwinkleFreqMax = 0.4f,
+        TwinkleSharpness = 1f,
+        HaloScale = 2.2f,
+        HaloAlpha = 0.35f
+    };
+
+    /// <summary>
+    ///     Gold and silver tinsel specks drifting down, flipping as they fall, each catching the light in a brief
+    ///     four-point glint every 5 to 12 seconds. The TinselGlitter flag.
+    /// </summary>
+    public static ParticleStyle TinselGlitter { get; } = new()
+    {
+        FadeSeconds = 2f,
+        Count = 36,
+        Shape = ParticleShape.Confetti,
+        Colors = [new Color(255, 215, 120), new Color(220, 225, 235)],
+        SizeMin = 2f,
+        SizeMax = 2.5f,
+        VelocityMin = new Vector2(-4f, 12f),
+        VelocityMax = new Vector2(4f, 25f),
+        Sway = new Vector2(8f, 0f),
+        SwayFreqMin = 0.2f,
+        SwayFreqMax = 0.4f,
+        Spin = 4f,
+        AlphaMin = 0.8f,
+        AlphaMax = 1f,
+        GlintIntervalMin = 5f,
+        GlintIntervalMax = 12f,
+        GlintSeconds = 0.15f,
+        GlintRay = 5
     };
 
     /// <summary>A few balloons drifting slowly up with a gentle sway. Mileth festivals turn it on for the fair.</summary>
