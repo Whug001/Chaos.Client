@@ -14,7 +14,13 @@ public enum MistPulse
     Sine,
 
     /// <summary>"Lub-dub" double beat, then rest.</summary>
-    Heartbeat
+    Heartbeat,
+
+    /// <summary>
+    ///     Slow firelight flicker from <see cref="MistRenderer.Flicker" />. Scales the wash and the vignette together;
+    ///     ignores <see cref="MistStyle.PulseDepth" /> and <see cref="MistStyle.PulsePeriod" />.
+    /// </summary>
+    Flicker
 }
 
 /// <summary>One drifting layer of cloud texture in a <see cref="MistRenderer" />.</summary>
@@ -69,6 +75,18 @@ public sealed record MistStyle
 
     /// <summary>Normalized radius where the edge starts darkening (1 = edge midpoints, ~1.41 = corners).</summary>
     public float VignetteInner { get; init; } = 0.55f;
+
+    /// <summary>How strongly the vignette shows along the top edge, from 0 (none) to 1 (full).</summary>
+    public float VignetteTop { get; init; } = 1f;
+
+    /// <summary>How strongly the vignette shows along the bottom edge, from 0 (none) to 1 (full).</summary>
+    public float VignetteBottom { get; init; } = 1f;
+
+    /// <summary>How strongly the vignette shows along the left and right edges, from 0 (none) to 1 (full).</summary>
+    public float VignetteSides { get; init; } = 1f;
+
+    /// <summary>Adds light instead of blending over the scene, so the effect warms rather than tints.</summary>
+    public bool Additive { get; init; }
 
     // ============================================================
     // Presets — one per map flag
@@ -245,6 +263,25 @@ public sealed record MistStyle
         VignetteColor = new Color(220, 238, 255),
         VignetteAlpha = 0.45f,
         VignetteInner = 0.6f
+    };
+
+    /// <summary>
+    ///     Firelight from off-screen hearths: a warm amber glow from the bottom and sides that flickers slowly, the top
+    ///     left clear. Paired with <see cref="ParticleStyle.HearthEmbers" /> for the HearthGlow flag.
+    /// </summary>
+    public static MistStyle Hearth { get; } = new()
+    {
+        FadeSeconds = 2f,
+        Additive = true,
+        WashColor = new Color(255, 150, 60),
+        WashAlpha = 0.04f,
+        Pulse = MistPulse.Flicker,
+        VignetteColor = new Color(255, 150, 60),
+        VignetteAlpha = 0.16f,
+        VignetteInner = 0.66f,
+        VignetteTop = 0f,
+        VignetteBottom = 1f,
+        VignetteSides = 0.6f
     };
 
     /// <summary>White-out haze tearing sideways. Paired with snow flakes and streaks.</summary>

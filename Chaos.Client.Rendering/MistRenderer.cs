@@ -29,6 +29,7 @@ public sealed class MistRenderer : IAmbientOverlay
     private bool Active;
     private float EffectAlpha; // 0..1 current fade level
     private float PulseTime;   // pulse clock, wrapped to PulsePeriod
+    private float FlickerTime; // flicker clock, wrapped to 1000 s
 
     public MistRenderer(MistStyle style)
     {
@@ -37,7 +38,7 @@ public sealed class MistRenderer : IAmbientOverlay
     }
 
     /// <inheritdoc />
-    public BlendState BlendState => BlendState.NonPremultiplied;
+    public BlendState BlendState => Style.Additive ? BlendState.Additive : BlendState.NonPremultiplied;
 
     /// <inheritdoc />
     public bool IsActive => Active || (EffectAlpha > 0f);
@@ -73,6 +74,9 @@ public sealed class MistRenderer : IAmbientOverlay
 
         PulseTime = (PulseTime + dt) % Style.PulsePeriod;
 
+        //1000 s is a whole number of cycles of both flicker waves, so the wrap is seamless
+        FlickerTime = (FlickerTime + dt) % 1000f;
+
         for (var i = 0; i < Scroll.Length; i++)
         {
             //modulo a large constant so the float never loses precision over a long session
@@ -96,7 +100,10 @@ public sealed class MistRenderer : IAmbientOverlay
             Style.NoiseRange);
 
         //wash first — dims/tints the scene, swinging around its resting strength if the style pulses
-        var washAlpha = Style.WashAlpha * ((1f - Style.PulseDepth) + (2f * Style.PulseDepth * PulseLevel()));
+        var flicker = Style.Pulse == MistPulse.Flicker ? Flicker(FlickerTime) : 1f;
+        var washAlpha = Style.Pulse == MistPulse.Flicker
+            ? Style.WashAlpha * flicker
+            : Style.WashAlpha * ((1f - Style.PulseDepth) + (2f * Style.PulseDepth * PulseLevel()));
         var washA = ToByte(washAlpha * EffectAlpha);
         RenderHelper.DrawRect(spriteBatch, viewport, new Color(Style.WashColor.R, Style.WashColor.G, Style.WashColor.B, washA));
 
@@ -128,8 +135,8 @@ public sealed class MistRenderer : IAmbientOverlay
 
         //vignette last so it darkens wash + clouds evenly at the edges (screen-space by design). the
         //texture bakes the gradient alpha; the tint alpha scales the whole thing by fade + peak.
-        VignetteTexture ??= BuildVignetteTexture(spriteBatch.GraphicsDevice, Style.VignetteColor, Style.VignetteInner);
-        spriteBatch.Draw(VignetteTexture, viewport, new Color((byte)255, (byte)255, (byte)255, ToByte(Style.VignetteAlpha * EffectAlpha)));
+        VignetteTexture ??= BuildVignetteTexture(spriteBatch.GraphicsDevice, Style);
+        spriteBatch.Draw(VignetteTexture, viewport, new Color((byte)255, (byte)255, (byte)255, ToByte(Style.VignetteAlpha * flicker * EffectAlpha)));
     }
 
     /// <inheritdoc />
@@ -172,6 +179,40 @@ public sealed class MistRenderer : IAmbientOverlay
         };
     }
 
+    /// <summary>
+    ///     Firelight brightness at a time in seconds: two slow waves (0.7 Hz and 0.43 Hz) around 0.9, kept within
+    ///     [0.82, 1.08]. Nothing in it is at 1 Hz or faster.
+    /// </summary>
+    public static float Flicker(float seconds)
+    {
+        var level = 0.9f
+                    + (0.06f * MathF.Sin(MathF.Tau * 0.7f * seconds))
+                    + (0.04f * MathF.Sin((MathF.Tau * 0.43f * seconds) + 1.3f));
+
+        return Math.Clamp(level, 0.82f, 1.08f);
+    }
+
+    /// <summary>
+    ///     The vignette's alpha [0..1] at a point, with u and v from -1 to 1 across the viewport (v = -1 is the top).
+    ///     The radial ramp is weighted by the style's top, bottom and side strengths, blended by direction.
+    /// </summary>
+    public static float VignetteAlphaAt(MistStyle style, float u, float v)
+    {
+        var r2 = (u * u) + (v * v);
+
+        if (r2 <= 0f)
+            return 0f;
+
+        var r = MathF.Sqrt(r2);
+        var t = Math.Clamp((r - style.VignetteInner) / (1f - style.VignetteInner), 0f, 1f);
+        t = t * t * (3f - (2f * t)); // smoothstep — no hard ring
+
+        var vertical = v < 0f ? style.VignetteTop : style.VignetteBottom;
+        var weight = ((style.VignetteSides * u * u) + (vertical * v * v)) / r2;
+
+        return t * weight;
+    }
+
     //raised-cosine bump: 1 at center, falling smoothly to 0 at ±width — no discontinuities
     private static float Bump(float phase, float center, float width)
     {
@@ -195,8 +236,10 @@ public sealed class MistRenderer : IAmbientOverlay
     //Builds a VIGNETTE_TEX² radial gradient: transparent center, colored edges. Alpha ramps from 0 at `inner`
     //(normalized radius; 1.0 = edge midpoints, ~1.41 = corners) up to 255 with a smoothstep so there is no
     //visible ring. Stretched over the viewport at draw time.
-    private static Texture2D BuildVignetteTexture(GraphicsDevice device, Color color, float inner)
+    private static Texture2D BuildVignetteTexture(GraphicsDevice device, MistStyle style)
     {
+        var color = style.VignetteColor;
+
         var pixels = new Color[VIGNETTE_TEX * VIGNETTE_TEX];
 
         for (var py = 0; py < VIGNETTE_TEX; py++)
@@ -204,12 +247,9 @@ public sealed class MistRenderer : IAmbientOverlay
             {
                 var u = ((px + 0.5f) / VIGNETTE_TEX * 2f) - 1f;
                 var v = ((py + 0.5f) / VIGNETTE_TEX * 2f) - 1f;
-                var r = MathF.Sqrt((u * u) + (v * v));
+                var alpha = VignetteAlphaAt(style, u, v);
 
-                var t = Math.Clamp((r - inner) / (1f - inner), 0f, 1f);
-                t = t * t * (3f - (2f * t)); // smoothstep — no hard ring
-
-                pixels[(py * VIGNETTE_TEX) + px] = new Color(color.R, color.G, color.B, (byte)(t * 255f));
+                pixels[(py * VIGNETTE_TEX) + px] = new Color(color.R, color.G, color.B, (byte)(alpha * 255f));
             }
 
         var tex = new Texture2D(device, VIGNETTE_TEX, VIGNETTE_TEX);

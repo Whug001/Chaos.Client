@@ -178,7 +178,8 @@ public sealed class ParticleRenderer : IAmbientOverlay
 
         foreach (var p in Particles)
         {
-            var alpha = p.Alpha * TwinkleLevel(in p) * EffectAlpha * GustAlphaFactor(Style, GustLevel);
+            var alpha = p.Alpha * TwinkleLevel(in p) * EffectAlpha * GustAlphaFactor(Style, GustLevel)
+                        * HeightFade(p.Position.Y / viewport.Height, Style.HeightFadeTop);
 
             if (alpha <= 0.004f)
                 continue;
@@ -378,6 +379,20 @@ public sealed class ParticleRenderer : IAmbientOverlay
                 FlapFreq = Roll(Style.WingFlapMin, Style.WingFlapMax),
                 FlapPhase = Roll(0f, MathF.Tau)
             };
+    }
+
+    /// <summary>
+    ///     How visible a particle is at <paramref name="yFraction" /> of the viewport height (0 top, 1 bottom): hidden
+    ///     above <paramref name="fadeTop" />, easing in to full at the bottom edge. A fadeTop of zero means no fade.
+    /// </summary>
+    internal static float HeightFade(float yFraction, float fadeTop)
+    {
+        if (fadeTop <= 0f)
+            return 1f;
+
+        var t = Math.Clamp((yFraction - fadeTop) / (1f - fadeTop), 0f, 1f);
+
+        return t * t * (3f - (2f * t));
     }
 
     /// <summary>

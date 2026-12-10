@@ -143,6 +143,12 @@ public sealed record ParticleStyle
     /// <summary>1 draws one pair of wings; 2 adds a smaller lower pair, like fairy wings.</summary>
     public int WingPairs { get; init; } = 1;
 
+    /// <summary>
+    ///     Fraction of the viewport height, from the top, above which particles are hidden. They fade in from there
+    ///     down to the bottom edge. Zero draws them everywhere.
+    /// </summary>
+    public float HeightFadeTop { get; init; }
+
     /// <summary>Wing flap cycles per second. The wings beat twice per cycle, so 7 gives 14 beats a second.</summary>
     public float WingFlapMin { get; init; } = 2f;
 
@@ -251,6 +257,31 @@ public sealed record ParticleStyle
         TwinkleSharpness = 3f,
         HaloScale = 5f,
         HaloAlpha = 0.3f
+    };
+
+    /// <summary>
+    ///     A few small sparks drifting up from off-screen hearths, gone by the lower third. Paired with
+    ///     <see cref="MistStyle.Hearth" /> for the HearthGlow flag.
+    /// </summary>
+    public static ParticleStyle HearthEmbers { get; } = new()
+    {
+        FadeSeconds = 2f,
+        Count = 24, //spread over the whole screen; about 8 are in the bottom third at once
+        Shape = ParticleShape.Dot,
+        Additive = true,
+        Colors = [new Color(255, 160, 60), new Color(255, 200, 90)],
+        SizeMin = 2f,
+        SizeMax = 2f,
+        VelocityMin = new Vector2(-3f, -20f),
+        VelocityMax = new Vector2(3f, -10f),
+        Sway = new Vector2(6f, 0f),
+        SwayFreqMin = 0.2f,
+        SwayFreqMax = 0.5f,
+        AlphaMin = 0.6f,
+        AlphaMax = 0.9f,
+        HaloScale = 3f,
+        HaloAlpha = 0.2f,
+        HeightFadeTop = 0.67f
     };
 
     /// <summary>Bubbles wobbling upward. Paired with the Underwater mist.</summary>
