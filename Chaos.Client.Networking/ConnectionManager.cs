@@ -632,6 +632,8 @@ public sealed class ConnectionManager : IDisposable
     /// </summary>
     public event FishingDisplayHandler? OnFishingDisplay;
 
+    public event CarvingRubbingDisplayHandler? OnCarvingRubbingDisplay;
+
     public event TurkeyShootDisplayHandler? OnTurkeyShootDisplay;
     public event BrassRingDisplayHandler? OnBrassRingDisplay;
 
@@ -2132,6 +2134,7 @@ public sealed class ConnectionManager : IDisposable
         PacketHandlers[(byte)ServerOpCode.GuildHallEditorDisplay] = HandleGuildHallEditorDisplay;
         PacketHandlers[(byte)ServerOpCode.HallBattleDisplay] = HandleHallBattleDisplay;
         PacketHandlers[(byte)ServerOpCode.FishingDisplay] = HandleFishingDisplay;
+        PacketHandlers[(byte)ServerOpCode.CarvingRubbingDisplay] = HandleCarvingRubbingDisplay;
         PacketHandlers[(byte)ServerOpCode.TurkeyShootDisplay] = HandleTurkeyShootDisplay;
         PacketHandlers[(byte)ServerOpCode.BrassRingDisplay] = HandleBrassRingDisplay;
         PacketHandlers[(byte)ServerOpCode.CannonFairDisplay] = HandleCannonFairDisplay;
@@ -2690,6 +2693,12 @@ public sealed class ConnectionManager : IDisposable
     {
         var args = Client.Deserialize<HallBattleDisplayArgs>(in pkt);
         OnHallBattleDisplay?.Invoke(args);
+    }
+
+    private void HandleCarvingRubbingDisplay(ServerPacket pkt)
+    {
+        var args = Client.Deserialize<CarvingRubbingDisplayArgs>(in pkt);
+        OnCarvingRubbingDisplay?.Invoke(args);
     }
 
     private void HandleFishingDisplay(ServerPacket pkt)

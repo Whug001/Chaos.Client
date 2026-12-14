@@ -371,6 +371,7 @@ public sealed partial class WorldScreen
         //the catch zone ignores mouse and space while chat (or another control) owns input, so typing never works the line
         FishingWindow.InputBlocked = UITextBox.IsAnyFocused || ((Game.Dispatcher.TopControl is not null) && (Game.Dispatcher.TopControl != FishingWindow));
         FishingWindow.Update(elapsedMs / 1000f);
+        RubbingWindow.Update(elapsedMs / 1000f, UITextBox.IsAnyFocused || ((Game.Dispatcher.TopControl is not null) && (Game.Dispatcher.TopControl != RubbingWindow)));
         TurkeyShootWindow?.Update(elapsedMs / 1000f);
         BrassRingWindow?.Update(elapsedMs / 1000f);
         CannonFairWindow?.Update(elapsedMs / 1000f);

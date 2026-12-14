@@ -97,6 +97,7 @@ public sealed partial class WorldScreen
 
         //and any line that was still in the water
         FishingWindow.Hide();
+        RubbingWindow.Hide();
 
         //the server ends a crafting session by reach, so nothing to send
         HideCraftingWindows();

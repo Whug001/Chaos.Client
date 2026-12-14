@@ -245,6 +245,19 @@ public sealed partial class WorldScreen
     }
     #endregion
 
+    #region Rubbing Wiring
+    private void WireRubbing() => Game.Connection.OnCarvingRubbingDisplay += HandleCarvingRubbingDisplay;
+
+    private void HandleCarvingRubbingDisplay(CarvingRubbingDisplayArgs args)
+    {
+        //no client reply: the rubbing is the viewer's alone, so closing it tells the server nothing
+        if (args.Type == CarvingRubbingDisplayType.Open)
+            RubbingWindow.Show(args.SlotCount, args.Glyphs, args.SandSeed);
+        else
+            RubbingWindow.Hide();
+    }
+    #endregion
+
     #region Quest Log Wiring
     private void WireQuestLog()
     {

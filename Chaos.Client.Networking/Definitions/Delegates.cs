@@ -455,6 +455,11 @@ public delegate void HallBattleDisplayHandler(HallBattleDisplayArgs args);
 /// </summary>
 public delegate void FishingDisplayHandler(FishingDisplayArgs args);
 
+/// <summary>
+///     Fired when a carving rubbing display packet is received.
+/// </summary>
+public delegate void CarvingRubbingDisplayHandler(CarvingRubbingDisplayArgs args);
+
 public delegate void TurkeyShootDisplayHandler(TurkeyShootDisplayArgs args);
 public delegate void BrassRingDisplayHandler(BrassRingDisplayArgs args);
 

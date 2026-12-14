@@ -34,16 +34,14 @@ public sealed class LightingSystem
     /// </summary>
     public static readonly (int Dx, int Dy)[] BaselineVisibilityOffsets = ComputeEuclidean(0);
 
-    private static readonly (int Dx, int Dy)[] MapLanternOffsets = ComputeEuclidean(MapLanterns.RADIUS_TILES);
-
-    //built on first use: a dark map with no wall lanterns never needs it
-    private static LightMask? MapLanternMask;
+    //one mask and offset array per lantern radius, built on first use: a dark map with no lanterns of a given radius never needs it
+    private static readonly Dictionary<int, (LightMask Mask, (int Dx, int Dy)[] Offsets)> MapLanternShapes = [];
 
     private LightSource[] Buffer = new LightSource[16];
     private int Count;
 
     //the current map's wall lanterns, found once when the map finishes loading
-    private Vector2[] MapLanternTiles = [];
+    private MapLantern[] MapLanternTiles = [];
 
     /// <summary>
     ///     The light sources gathered on the most recent <see cref="Gather" /> call. Span lifetime
@@ -92,23 +90,48 @@ public sealed class LightingSystem
                 tileOffsets);
         }
 
-        if (MapLanternTiles.Length > 0)
+        foreach (var lantern in MapLanternTiles)
         {
-            MapLanternMask ??= SpotlightMasks.Build(MapLanterns.RADIUS_TILES);
+            if (Count >= Buffer.Length)
+                Array.Resize(ref Buffer, Buffer.Length * 2);
 
-            foreach (var lantern in MapLanternTiles)
-            {
-                if (Count >= Buffer.Length)
-                    Array.Resize(ref Buffer, Buffer.Length * 2);
+            var (mask, offsets) = GetMapLanternShape(lantern.RadiusTiles);
 
-                Buffer[Count++] = new LightSource(
-                    FloorToScreen(lantern, mapFile.Height, camera),
-                    (int)MathF.Round(lantern.X),
-                    (int)MathF.Round(lantern.Y),
-                    default,
-                    MapLanternMask,
-                    MapLanternOffsets);
-            }
+            Buffer[Count++] = new LightSource(
+                FloorToScreen(lantern.At, mapFile.Height, camera),
+                (int)MathF.Round(lantern.At.X),
+                (int)MathF.Round(lantern.At.Y),
+                default,
+                mask,
+                offsets);
+        }
+
+        var effects = new List<(int EffectId, int X, int Y)>();
+
+        foreach (var effect in WorldState.ActiveEffects)
+            if (!effect.IsComplete && effect.TargetEntityId is null && effect.TileX is { } effectX && effect.TileY is { } effectY)
+                effects.Add((effect.EffectId, effectX, effectY));
+
+        var creatures = new List<(ushort Sprite, Direction Facing, int X, int Y)>();
+
+        foreach (var entity in WorldState.GetEntities())
+            if (entity.Type == ClientEntityType.Creature)
+                creatures.Add((entity.SpriteId, entity.Direction, entity.TileX, entity.TileY));
+
+        foreach (var (sunX, sunY, sunRadius) in Sunlight.Find(effects, creatures))
+        {
+            if (Count >= Buffer.Length)
+                Array.Resize(ref Buffer, Buffer.Length * 2);
+
+            var (mask, offsets) = GetMapLanternShape(sunRadius);
+
+            Buffer[Count++] = new LightSource(
+                FloorToScreen(new Vector2(sunX, sunY), mapFile.Height, camera),
+                sunX,
+                sunY,
+                default,
+                mask,
+                offsets);
         }
 
         foreach (var spot in spotlights)
@@ -135,6 +158,18 @@ public sealed class LightingSystem
     /// <summary>A fractional tile's floor centre in viewport pixels (same formula as <c>Camera.TileToWorld</c> plus half a tile).</summary>
     /// <summary>Finds the wall lanterns on a freshly loaded map. Null clears them, for the gap while the next map loads.</summary>
     public void SetMapLanterns(MapFile? mapFile) => MapLanternTiles = mapFile is null ? [] : MapLanterns.Find(mapFile);
+
+    /// <summary>The light mask and tile offsets for a map lantern of this radius, built the first time that radius is needed.</summary>
+    private static (LightMask Mask, (int Dx, int Dy)[] Offsets) GetMapLanternShape(int radiusTiles)
+    {
+        if (!MapLanternShapes.TryGetValue(radiusTiles, out var shape))
+        {
+            shape = (SpotlightMasks.Build(radiusTiles), ComputeEuclidean(radiusTiles));
+            MapLanternShapes[radiusTiles] = shape;
+        }
+
+        return shape;
+    }
 
     public static Vector2 FloorToScreen(Vector2 tile, int mapHeight, Camera camera)
     {

@@ -30,6 +30,7 @@ public class MapLanternsTests
         Left(map, 5, 2, 17172);
 
         MapLanterns.Find(map)
+                   .Select(l => l.At)
                    .Should()
                    .Equal(new Vector2(4.5f, 2.5f));
     }
@@ -43,6 +44,7 @@ public class MapLanternsTests
         Right(map, 1, 5, 17150);
 
         MapLanterns.Find(map)
+                   .Select(l => l.At)
                    .Should()
                    .Equal(new Vector2(1.5f, 5.5f));
     }
@@ -55,8 +57,33 @@ public class MapLanternsTests
         Right(map, 3, 7, 2072);
 
         MapLanterns.Find(map)
+                   .Select(l => l.At)
                    .Should()
                    .Equal(new Vector2(3f, 7f));
+    }
+
+    [Test]
+    public void The_pyramid_torch_lights_six_tiles_from_where_it_stands()
+    {
+        var map = Map();
+        Left(map, 3, 7, 15059);
+        Right(map, 3, 7, 15060);
+
+        MapLanterns.Find(map)
+                   .Should()
+                   .Equal(new MapLantern(new Vector2(3f, 7f), 6));
+    }
+
+    [Test]
+    public void A_veltain_lantern_lights_nine_tiles()
+    {
+        var map = Map();
+        Left(map, 3, 7, 2071);
+        Right(map, 3, 7, 2072);
+
+        MapLanterns.Find(map)
+                   .Should()
+                   .Equal(new MapLantern(new Vector2(3f, 7f), MapLanterns.VELTAIN_RADIUS));
     }
 
     [Test]

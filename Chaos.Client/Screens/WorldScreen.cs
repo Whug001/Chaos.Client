@@ -22,6 +22,7 @@ using Chaos.Client.Controls.World.Popups.Profile;
 using Chaos.Client.Controls.World.Popups.Slots;
 using Chaos.Client.Controls.World.Popups.Theatre;
 using Chaos.Client.Controls.World.Popups.Fishing;
+using Chaos.Client.Controls.World.Popups.Rubbing;
 using Chaos.Client.Controls.World.Popups.Lockpicking;
 using Chaos.Client.Controls.World.Popups.QuestLog;
 using Chaos.Client.Controls.World.Popups.Wheel;
@@ -211,6 +212,9 @@ public sealed partial class WorldScreen : IScreen
 
     //fishing window — opened by the server's fishing Open display when a bite starts
     private FishingControl FishingWindow = null!;
+
+    //carving rubbing window: a wordless slab under sand, opened by the server's rubbing Open display
+    private RubbingControl RubbingWindow = null!;
 
     //quest log window — opened by the Q HUD button; the server sends the list
     private QuestLogControl QuestLogWindow = null!;
@@ -885,6 +889,12 @@ public sealed partial class WorldScreen : IScreen
         };
         WireFishing();
 
+        RubbingWindow = new RubbingControl(Game.EffectRenderer)
+        {
+            ZIndex = 2
+        };
+        WireRubbing();
+
         CreatePumpkinCarving();
 
         //zindex=-1, same tier as the HUD: added after SmallHud/LargeHud/SystemMessagePane above, so it draws over
@@ -1040,6 +1050,7 @@ public sealed partial class WorldScreen : IScreen
         Root.AddChild(Spindle);
         Root.AddChild(LockpickWindow);
         Root.AddChild(FishingWindow);
+        Root.AddChild(RubbingWindow);
         Root.AddChild(PumpkinWindow);
         Root.AddChild(QuestLogWindow);
         Root.AddChild(QuestTracker);
@@ -1192,6 +1203,7 @@ public sealed partial class WorldScreen : IScreen
         Game.Connection.OnWheelDisplay -= HandleWheelDisplay;
         Game.Connection.OnLockpickDisplay -= HandleLockpickDisplay;
         Game.Connection.OnFishingDisplay -= HandleFishingDisplay;
+        Game.Connection.OnCarvingRubbingDisplay -= HandleCarvingRubbingDisplay;
         UnwirePumpkinCarving();
         Game.Connection.OnQuestLogDisplay -= HandleQuestLogDisplay;
         Game.Connection.OnHotkeyHelpOpen -= HandleHotkeyHelpOpen;
