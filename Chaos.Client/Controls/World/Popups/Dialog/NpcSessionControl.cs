@@ -30,6 +30,10 @@ public sealed class NpcSessionControl : PrefabPanel
     private readonly UILabel? NpcNameLabel;
     private readonly UIImage? NpcTileImage;
     private readonly Rectangle PortraitRect;
+
+    //the dialog text and navigation buttons in the bottom bar, as one bounding rect in local coords: a sprite portrait
+    //reaching into it would cover the text and the buttons, so it is scaled down to the portrait tile instead
+    private readonly Rectangle DialogTextButtonRect;
     private readonly UIButton? PreviousButton;
 
     //sub-panels (layer 2 content) — exposed for focus tracking by inputdispatcher
@@ -174,6 +178,12 @@ public sealed class NpcSessionControl : PrefabPanel
         };
 
         AddChild(DialogTextLabel);
+
+        DialogTextButtonRect = new Rectangle(DialogTextLabel.X, DialogTextLabel.Y, DialogTextLabel.Width, DialogTextLabel.Height);
+
+        foreach (var button in new UIElement?[] { CloseButton, NextButton, PreviousButton, TopButton })
+            if (button is not null)
+                DialogTextButtonRect = Union(DialogTextButtonRect, new Rectangle(button.X, button.Y, button.Width, button.Height));
 
         //wire container button events
         if (CloseButton is not null)
@@ -335,18 +345,30 @@ public sealed class NpcSessionControl : PrefabPanel
             var rectCenterX = sx + PortraitRect.X + PortraitRect.Width / 2;
             var rectCenterY = sy + PortraitRect.Y + PortraitRect.Height / 2;
 
+            int drawX;
+            int drawY;
+
             if (PortraitSpriteFrame is { } frame)
             {
-                var drawX = rectCenterX - (PortraitTexture.Width + frame.Left) / 2;
-                var drawY = rectCenterY - (PortraitTexture.Height + frame.Top) / 2;
-
-                DrawTexture(spriteBatch, PortraitTexture, new Vector2(drawX, drawY), Color.White);
+                drawX = rectCenterX - (PortraitTexture.Width + frame.Left) / 2;
+                drawY = rectCenterY - (PortraitTexture.Height + frame.Top) / 2;
             } else
-                DrawTexture(
-                    spriteBatch,
-                    PortraitTexture,
-                    new Vector2((int)(rectCenterX - PortraitTexture.Width / 2f), (int)(rectCenterY - PortraitTexture.Height / 2f)),
-                    Color.White);
+            {
+                drawX = (int)(rectCenterX - PortraitTexture.Width / 2f);
+                drawY = (int)(rectCenterY - PortraitTexture.Height / 2f);
+            }
+
+            var naturalRect = new Rectangle(drawX, drawY, PortraitTexture.Width, PortraitTexture.Height);
+            var portraitRect = new Rectangle(sx + PortraitRect.X, sy + PortraitRect.Y, PortraitRect.Width, PortraitRect.Height);
+            var forbiddenRect = new Rectangle(sx + DialogTextButtonRect.X, sy + DialogTextButtonRect.Y, DialogTextButtonRect.Width, DialogTextButtonRect.Height);
+            var destRect = PortraitDestination(portraitRect, forbiddenRect, naturalRect);
+
+            //destRect is naturalRect unless the sprite reached into the dialog text/buttons, in which case it is scaled
+            //to fit the portrait tile — drawn fitted (same point-sampled batch) instead of at native size
+            if (destRect == naturalRect)
+                DrawTexture(spriteBatch, PortraitTexture, new Vector2(drawX, drawY), Color.White);
+            else
+                DrawTextureFitted(spriteBatch, PortraitTexture, destRect, Color.White);
         }
     }
 
@@ -898,6 +920,46 @@ public sealed class NpcSessionControl : PrefabPanel
     private bool ShopPickHeld;
 
     private bool KeyboardReplyPending;
+
+    private static Rectangle Union(Rectangle a, Rectangle b)
+    {
+        var x = Math.Min(a.X, b.X);
+        var y = Math.Min(a.Y, b.Y);
+        var right = Math.Max(a.Right, b.Right);
+        var bottom = Math.Max(a.Bottom, b.Bottom);
+
+        return new Rectangle(x, y, right - x, bottom - y);
+    }
+
+    /// <summary>
+    ///     Where a creature/item sprite portrait is drawn. <paramref name="naturalRect" /> is where it lands unscaled
+    ///     (centred on the portrait tile's anchor). Only when that rect reaches into <paramref name="forbiddenRect" />
+    ///     (the dialog text/button area of the bottom bar) is the sprite scaled down evenly — aspect ratio kept — so the
+    ///     whole sprite fits inside <paramref name="portraitRect" />, centred in it. Every other portrait is returned
+    ///     unchanged.
+    /// </summary>
+    internal static Rectangle PortraitDestination(Rectangle portraitRect, Rectangle forbiddenRect, Rectangle naturalRect)
+    {
+        if ((naturalRect.Width <= 0) || (naturalRect.Height <= 0) || (portraitRect.Width <= 0) || (portraitRect.Height <= 0))
+            return naturalRect;
+
+        if ((forbiddenRect.Width <= 0) || (forbiddenRect.Height <= 0) || !naturalRect.Intersects(forbiddenRect))
+            return naturalRect;
+
+        var scale = Math.Min(portraitRect.Width / (double)naturalRect.Width, portraitRect.Height / (double)naturalRect.Height);
+
+        if (scale >= 1)
+            return naturalRect;
+
+        var width = Math.Max(1, (int)(naturalRect.Width * scale));
+        var height = Math.Max(1, (int)(naturalRect.Height * scale));
+
+        return new Rectangle(
+            portraitRect.X + ((portraitRect.Width - width) / 2),
+            portraitRect.Y + ((portraitRect.Height - height) / 2),
+            width,
+            height);
+    }
 
     internal static bool IsKeyboardReplyBlocked(KeyDownEvent e, bool pending)
         => pending && (e.Keycode is Keycode.Enter or Keycode.Space);
