@@ -382,6 +382,55 @@ public class KeyBindingTableTests
     }
 
     [Test]
+    public async Task Quest_log_is_a_windows_action_on_shift_q_by_default()
+    {
+        var table = new KeyBindingTable();
+
+        GameActions.NameOf(GameAction.QuestLog).Should().Be("Quest Log");
+        GameActions.CategoryOf(GameAction.QuestLog).Should().Be(GameActionCategory.Windows);
+        KeyBindingTable.DefaultChord(GameAction.QuestLog, 0).Should().Be(Key(Scancode.Q, KeyModifiers.Shift));
+        table.Find(Key(Scancode.Q, KeyModifiers.Shift)).Should().Be(GameAction.QuestLog);
+        table.Find(Key(Scancode.Q)).Should().Be(GameAction.Options, "bare Q keeps the options panel Shift+Q is not");
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Saved_bindings_are_by_name_so_the_quest_log_does_not_shift_them()
+    {
+        //a settings file written before Quest Log existed: lines name their action, they carry no number to shift
+        var table = new KeyBindingTable();
+
+        table.TryLoadSetting("Bind.Screenshot", "PrintScreen, None").Should().BeTrue();
+        table.TryLoadSetting("Bind.Friends", "F10, None").Should().BeTrue();
+        table.TryLoadSetting("Bind.Options", "Q, None").Should().BeTrue();
+        table.TryLoadSetting("Bind.TabMap", "Tab, None").Should().BeTrue();
+
+        table.Get(GameAction.Screenshot, 0).Should().Be(Key(Scancode.PrintScreen));
+        table.Get(GameAction.Friends, 0).Should().Be(Key(Scancode.F10));
+        table.Get(GameAction.Options, 0).Should().Be(Key(Scancode.Q));
+        table.Get(GameAction.TabMap, 0).Should().Be(Key(Scancode.Tab));
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task A_player_who_bound_shift_q_themselves_keeps_their_binding()
+    {
+        //their saved file has no Quest Log line (it did not exist) and Shift+Q on Inventory: loading it takes Shift+Q
+        //from the new Quest Log default, so the player's own binding stands and Quest Log starts unbound for them
+        var table = new KeyBindingTable();
+
+        table.TryLoadSetting("Bind.Inventory", "Shift+Q, None").Should().BeTrue();
+
+        table.Get(GameAction.Inventory, 0).Should().Be(Key(Scancode.Q, KeyModifiers.Shift));
+        table.Find(Key(Scancode.Q, KeyModifiers.Shift)).Should().Be(GameAction.Inventory);
+        table.Get(GameAction.QuestLog, 0).IsNone.Should().BeTrue("the new default yields to the player's saved key");
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
     public async Task Resetting_some_actions_takes_their_keys_back()
     {
         var table = new KeyBindingTable();

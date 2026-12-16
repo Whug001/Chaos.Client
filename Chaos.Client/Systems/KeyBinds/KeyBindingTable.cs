@@ -379,6 +379,7 @@ public sealed class KeyBindingTable
             GameAction.Settings        => new KeyChord(Scancode.F4),
             GameAction.BoardList       => new KeyChord(Scancode.F7),
             GameAction.Friends         => new KeyChord(Scancode.F10),
+            GameAction.QuestLog        => new KeyChord(Scancode.Q, KeyModifiers.Shift),
             GameAction.Screenshot      => new KeyChord(Scancode.PrintScreen),
             GameAction.FocusChat       => new KeyChord(Scancode.Enter),
             GameAction.Shout           => new KeyChord(Scancode.D1, KeyModifiers.Shift),

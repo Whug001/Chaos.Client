@@ -1194,6 +1194,15 @@ public sealed partial class WorldScreen
             case GameAction.Screenshot:
                 return true;
 
+            //quest log; ToggleQuestLog closes it again when it is open. Never while typing in chat, where Shift+Q
+            //types a Q (the focused chat box normally takes the key before it reaches here; claimed either way so the
+            //bare-Q fallback cannot open Options instead)
+            case GameAction.QuestLog:
+                if (!WorldHud.ChatInput.IsFocused)
+                    ToggleQuestLog();
+
+                return true;
+
             //swap hud layout (small <-> large)
             case GameAction.SwapHud:
                 SwapHudLayout();

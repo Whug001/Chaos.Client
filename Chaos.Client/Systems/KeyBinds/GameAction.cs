@@ -66,6 +66,7 @@ public enum GameAction
     Settings,
     BoardList,
     Friends,
+    QuestLog,
     Screenshot,
 
     //chat
@@ -371,6 +372,7 @@ public static class GameActions
             GameAction.Settings        => "Settings",
             GameAction.BoardList       => "Board List",
             GameAction.Friends         => "Friends",
+            GameAction.QuestLog        => "Quest Log",
             GameAction.Screenshot      => "Screenshot",
             GameAction.FocusChat       => "Type in Chat",
             GameAction.Shout           => "Shout",
