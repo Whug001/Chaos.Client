@@ -541,11 +541,22 @@ public sealed partial class WorldScreen
         return true;
     }
 
+    /// <summary>What the Quest Log key does for its inputs, so the checks are unit-tested.</summary>
+    internal enum QuestLogToggle
+    {
+        Toggle,
+        Claim
+    }
+
+    internal static QuestLogToggle DecideQuestLogToggle(bool isRepeat, bool chatFocused, bool popupOpen)
+        => (!isRepeat && !chatFocused && !popupOpen) ? QuestLogToggle.Toggle : QuestLogToggle.Claim;
+
     /// <summary>
     ///     The actions a key may run right now. Song notes only while a call is live, so their keys (U/I/O/P by
     ///     default) stay with whatever else has them the rest of the time. While a popup holds the control stack only the
     ///     actions that worked over popups before keep working: song notes, typing in chat and the Q/W/E/R toggles, which
-    ///     close their own panels.
+    ///     close their own panels. Quest Log is usable over a popup too, so its key is claimed there (and then does
+    ///     nothing) instead of falling through to the bare-Q fallback.
     /// </summary>
     private bool IsActionUsable(GameAction action)
     {
@@ -569,7 +580,7 @@ public sealed partial class WorldScreen
 
         return (GameActions.SongNote(action) > 0)
                || action is GameAction.FocusChat or GameAction.Options or GameAction.Boards or GameAction.WorldList or GameAction.SocialStatus
-                   or GameAction.Help;
+                   or GameAction.Help or GameAction.QuestLog;
     }
 
     private void SendEmote(GameAction action)
@@ -896,7 +907,7 @@ public sealed partial class WorldScreen
         //every bound action the key could mean, exact chord first; an action that does not apply right now (no chat
         //panel to scroll, say) lets the next one have the key
         foreach (var action in KeyBindings.Current.Candidates(KeyChord.From(e), IsActionUsable))
-            if (RunAction(action))
+            if (RunAction(action, e.IsRepeat))
             {
                 e.Handled = true;
 
@@ -962,8 +973,11 @@ public sealed partial class WorldScreen
         }
     }
 
-    /// <summary>Runs one bound action. False when it does not apply right now, so the key may mean something else.</summary>
-    private bool RunAction(GameAction action)
+    /// <summary>
+    ///     Runs one bound action. False when it does not apply right now, so the key may mean something else. Only the
+    ///     Quest Log case reads <paramref name="isRepeat" />; every other action treats repeats as it always has.
+    /// </summary>
+    private bool RunAction(GameAction action, bool isRepeat)
     {
         if (GameActions.SongNote(action) is var note and > 0)
         {
@@ -1194,11 +1208,12 @@ public sealed partial class WorldScreen
             case GameAction.Screenshot:
                 return true;
 
-            //quest log; ToggleQuestLog closes it again when it is open. Never while typing in chat, where Shift+Q
-            //types a Q (the focused chat box normally takes the key before it reaches here; claimed either way so the
-            //bare-Q fallback cannot open Options instead)
+            //quest log; ToggleQuestLog closes it again when it is open. Only the first press toggles, and never while
+            //typing in chat (where Shift+Q types a Q) or over a popup; claimed either way so the bare-Q fallback
+            //cannot open Options instead. The focused chat box normally takes the key before it reaches here.
             case GameAction.QuestLog:
-                if (!WorldHud.ChatInput.IsFocused)
+                if (DecideQuestLogToggle(isRepeat, WorldHud.ChatInput.IsFocused, Game.Dispatcher.ControlStackCount > 0)
+                    == QuestLogToggle.Toggle)
                     ToggleQuestLog();
 
                 return true;
