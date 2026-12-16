@@ -76,4 +76,23 @@ public sealed class NpcPortraitFitTests
 
         await Task.CompletedTask;
     }
+
+    [Test]
+    public async Task A_small_offset_sprite_overlapping_the_text_keeps_its_size_and_is_centred_in_the_tile()
+    {
+        //40x40 sprite shifted by its frame offset so it reaches into the text/button area,
+        //even though it is small enough to fit the portrait tile at natural size
+        var natural = new Rectangle(90, 40, 40, 40);
+
+        var dest = NpcSessionControl.PortraitDestination(PortraitRect, TextButtonArea, natural);
+
+        //never scaled up, and centred inside the portrait rect
+        dest.Width.Should().Be(natural.Width);
+        dest.Height.Should().Be(natural.Height);
+        dest.X.Should().Be(PortraitRect.X + (PortraitRect.Width - natural.Width) / 2);
+        dest.Y.Should().Be(PortraitRect.Y + (PortraitRect.Height - natural.Height) / 2);
+        dest.Should().NotBe(natural);
+
+        await Task.CompletedTask;
+    }
 }

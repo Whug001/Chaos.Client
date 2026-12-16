@@ -946,10 +946,7 @@ public sealed class NpcSessionControl : PrefabPanel
         if ((forbiddenRect.Width <= 0) || (forbiddenRect.Height <= 0) || !naturalRect.Intersects(forbiddenRect))
             return naturalRect;
 
-        var scale = Math.Min(portraitRect.Width / (double)naturalRect.Width, portraitRect.Height / (double)naturalRect.Height);
-
-        if (scale >= 1)
-            return naturalRect;
+        var scale = Math.Min(1, Math.Min(portraitRect.Width / (double)naturalRect.Width, portraitRect.Height / (double)naturalRect.Height));
 
         var width = Math.Max(1, (int)(naturalRect.Width * scale));
         var height = Math.Max(1, (int)(naturalRect.Height * scale));
