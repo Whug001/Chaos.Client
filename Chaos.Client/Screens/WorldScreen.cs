@@ -1146,6 +1146,7 @@ public sealed partial class WorldScreen : IScreen
         Game.Connection.OnDisplayAisling -= HandleDisplayAisling;
         Game.Connection.OnRemoveEntity -= HandleRemoveEntity;
         Game.Connection.OnClientWalkResponse -= HandleClientWalkResponse;
+        Game.Connection.OnWalkReject -= HandleWalkReject;
         WorldState.OnGiantStep -= HandleGiantStep;
         Game.Connection.OnAttributes -= HandleAttributes;
         Game.Connection.OnDisplayPublicMessage -= HandleDisplayPublicMessage;

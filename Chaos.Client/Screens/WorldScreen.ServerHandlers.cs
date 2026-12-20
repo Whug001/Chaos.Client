@@ -214,7 +214,7 @@ public sealed partial class WorldScreen
         if (!IsGameMaster && !IsTilePassable(newX, newY))
             return;
 
-        //the server would refuse this step with a full refresh: the enemy start, your own bank, or a hold
+        //the server would refuse this step and snap us back: the enemy start, your own bank, or a hold
         if (!IsGameMaster && CausewayRefusesStep(newX, newY))
             return;
 
@@ -248,6 +248,24 @@ public sealed partial class WorldScreen
         UpdateHuds(HudOps.SetCoords, player.TileX, player.TileY);
     }
 
+    /// <summary>
+    ///     The server refused the oldest walk we predicted. It answers that walk in place of an ack, so it drains one
+    ///     outstanding ack, then snaps us back to the tile and facing the server really has.
+    /// </summary>
+    private void HandleWalkReject(int x, int y, Direction direction)
+    {
+        if (InFlightWalkAcks > 0)
+            InFlightWalkAcks--;
+
+        var player = WorldState.GetPlayerEntity();
+
+        if (player is null)
+            return;
+
+        HandleLocationChanged(x, y);
+        player.Direction = direction;
+    }
+
     private void HandleClientWalkResponse(Direction direction, int oldX, int oldY)
     {
         var player = WorldState.GetPlayerEntity();
@@ -261,6 +279,18 @@ public sealed partial class WorldScreen
         if (InFlightWalkAcks > 0)
         {
             InFlightWalkAcks--;
+
+            //the last ack is where the server really ended up. If a reject or a Location snap landed between our
+            //predictions, the server took this step from the corrected tile, so the predicted tile is wrong
+            if (InFlightWalkAcks == 0)
+            {
+                (var ackDx, var ackDy) = direction.ToTileOffset();
+                var ackX = oldX + ackDx;
+                var ackY = oldY + ackDy;
+
+                if ((player.TileX != ackX) || (player.TileY != ackY))
+                    HandleLocationChanged(ackX, ackY);
+            }
 
             return;
         }
@@ -529,7 +559,6 @@ public sealed partial class WorldScreen
         userOptions.Apply(SettingKey.HideEnemyHealthBars, args.HideEnemyHealthBars);
         userOptions.Apply(SettingKey.ShowFriendlyNametags, args.AlwaysShowFriendlyNametags);
         userOptions.Apply(SettingKey.DamageNumbersMyOutputOnly, args.DamageNumbersMyOutputOnly);
-        userOptions.Apply(SettingKey.ShowOnLoginScreen, args.ShowOnLoginScreen);
         userOptions.Apply(SettingKey.PlainLooks, args.PlainLooks);
 
         //stored chat filter prefs (Task 6): the mode lands in the choice cache the Task 5 call sites

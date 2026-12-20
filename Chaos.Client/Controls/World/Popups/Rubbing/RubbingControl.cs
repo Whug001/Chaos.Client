@@ -16,7 +16,9 @@ namespace Chaos.Client.Controls.World.Popups.Rubbing;
 /// </summary>
 public sealed class RubbingControl : UIPanel
 {
-    private const int SLAB_WIDTH = 384;
+    private const int MIN_SLAB_WIDTH = 384;
+    //wide enough for the widest glyph (48px) at its own size, with the slot recess and inset around it
+    private const int MIN_SLOT_WIDTH = 60;
     private const int SLAB_HEIGHT = 128;
     private const int PAD = 16;
     private const int TOP_PAD = 28;
@@ -40,6 +42,7 @@ public sealed class RubbingControl : UIPanel
     private static readonly Color SandParticle = new(236, 212, 156);
 
     private readonly EffectRenderer Effects;
+    private readonly Dictionary<Texture2D, Rectangle> GlyphBounds = [];
     private readonly List<Particle> Particles = [];
     private readonly Random Rng = new();
     private IReadOnlyList<(byte Slot, ushort EffectId)> Glyphs = [];
@@ -49,6 +52,7 @@ public sealed class RubbingControl : UIPanel
     private Texture2D? SandTexture;
     private int SandVersion = -1;
     private byte SlotCount = 1;
+    private int SlabWidth = MIN_SLAB_WIDTH;
 
     public RubbingControl(EffectRenderer effects)
     {
@@ -56,12 +60,12 @@ public sealed class RubbingControl : UIPanel
         Name = "Rubbing";
         Visible = false;
         UsesControlStack = true;
-        Width = SLAB_WIDTH + (PAD * 2);
+        Width = SlabWidth + (PAD * 2);
         Height = TOP_PAD + SLAB_HEIGHT + PAD;
         this.CenterOnScreen();
     }
 
-    private Rectangle SlabBounds => new(ScreenX + PAD, ScreenY + TOP_PAD, SLAB_WIDTH, SLAB_HEIGHT);
+    private Rectangle SlabBounds => new(ScreenX + PAD, ScreenY + TOP_PAD, SlabWidth, SLAB_HEIGHT);
 
     private Rectangle CloseBounds => new(ScreenX + Width - CLOSE_SIZE - CLOSE_MARGIN, ScreenY + CLOSE_MARGIN, CLOSE_SIZE, CLOSE_SIZE);
 
@@ -70,7 +74,14 @@ public sealed class RubbingControl : UIPanel
     {
         SlotCount = Math.Max((byte)1, slotCount);
         Glyphs = glyphs;
-        Sand = new SandCover(SLAB_WIDTH, SLAB_HEIGHT, seed);
+        //effect textures are rebuilt after a map change, so the crops are re-read for each window
+        GlyphBounds.Clear();
+        //a long lock widens the slab rather than shrinking its glyphs
+        SlabWidth = Math.Max(MIN_SLAB_WIDTH, SlotCount * MIN_SLOT_WIDTH);
+        Width = SlabWidth + (PAD * 2);
+        Sand = new SandCover(SlabWidth, SLAB_HEIGHT, seed);
+        SandTexture?.Dispose();
+        SandTexture = null;
         SandVersion = -1;
         HasLast = false;
         Particles.Clear();
@@ -131,6 +142,15 @@ public sealed class RubbingControl : UIPanel
     {
         if (!Visible || Sand is null)
             return;
+
+        //the X is polled from this frame's button presses, the same way brushing reads the mouse, so it closes even when
+        //the routed click never reaches this window
+        if (!inputBlocked && WasCloseClicked())
+        {
+            Hide();
+
+            return;
+        }
 
         //virtual 640x480 coordinates (the UI's space at any window scale), and the window's own left button, not the global one
         var mouseX = InputBuffer.MouseX;
@@ -233,18 +253,49 @@ public sealed class RubbingControl : UIPanel
                 if (glyph.Slot != i)
                     continue;
 
-                //frame 0 of the effect, centred in the slot, shrunk only if it would not fit
+                //frame 0 of the effect, cropped to its visible pixels (the glyph is a small mark in a large effect canvas), centred
+                //in the slot at its own size, so it reads the same however many slots the lock has; shrunk only if it would not fit
                 if (Effects.GetFrame(glyph.EffectId, 0) is not { } frame)
                     continue;
 
                 var tex = frame.Texture;
-                var scale = Math.Min(1f, Math.Min((slot.Width - 4) / (float)tex.Width, (slot.Height - 4) / (float)tex.Height));
-                var w = Math.Max(1, (int)(tex.Width * scale));
-                var h = Math.Max(1, (int)(tex.Height * scale));
+                var src = VisibleBounds(tex);
+                var scale = Math.Min(1f, Math.Min((slot.Width - 4) / (float)src.Width, (slot.Height - 4) / (float)src.Height));
+                var w = Math.Max(1, (int)(src.Width * scale));
+                var h = Math.Max(1, (int)(src.Height * scale));
 
-                spriteBatch.Draw(tex, new Rectangle(slot.X + ((slot.Width - w) / 2), slot.Y + ((slot.Height - h) / 2), w, h), Color.White);
+                spriteBatch.Draw(tex, new Rectangle(slot.X + ((slot.Width - w) / 2), slot.Y + ((slot.Height - h) / 2), w, h), src, Color.White);
             }
         }
+    }
+
+    //the smallest rectangle holding every non-transparent pixel of a glyph frame, read once per texture
+    private Rectangle VisibleBounds(Texture2D tex)
+    {
+        if (GlyphBounds.TryGetValue(tex, out var cached))
+            return cached;
+
+        var pixels = new Color[tex.Width * tex.Height];
+        tex.GetData(pixels);
+
+        int left = tex.Width, top = tex.Height, right = -1, bottom = -1;
+
+        for (var y = 0; y < tex.Height; y++)
+            for (var x = 0; x < tex.Width; x++)
+            {
+                if (pixels[(y * tex.Width) + x].A == 0)
+                    continue;
+
+                left = Math.Min(left, x);
+                right = Math.Max(right, x);
+                top = Math.Min(top, y);
+                bottom = Math.Max(bottom, y);
+            }
+
+        var bounds = right < 0 ? new Rectangle(0, 0, tex.Width, tex.Height) : new Rectangle(left, top, right - left + 1, bottom - top + 1);
+        GlyphBounds[tex] = bounds;
+
+        return bounds;
     }
 
     private void DrawSand(SpriteBatch spriteBatch, Rectangle slab)
@@ -252,22 +303,22 @@ public sealed class RubbingControl : UIPanel
         if (Sand is null)
             return;
 
-        SandTexture ??= new Texture2D(ChaosGame.Device, SLAB_WIDTH, SLAB_HEIGHT);
+        SandTexture ??= new Texture2D(ChaosGame.Device, SlabWidth, SLAB_HEIGHT);
 
         if (SandVersion != Sand.Version)
         {
-            var pixels = new Color[SLAB_WIDTH * SLAB_HEIGHT];
+            var pixels = new Color[SlabWidth * SLAB_HEIGHT];
 
             for (var y = 0; y < SLAB_HEIGHT; y++)
             {
-                for (var x = 0; x < SLAB_WIDTH; x++)
+                for (var x = 0; x < SlabWidth; x++)
                 {
                     if (Sand.IsCleared(x, y))
                         continue;
 
                     //grain darkens or lightens the sand a little; premultiplied, fully opaque
                     var shade = (Sand.Grain(x, y) / 255f * 0.22f) - 0.11f;
-                    pixels[(y * SLAB_WIDTH) + x] = new Color(
+                    pixels[(y * SlabWidth) + x] = new Color(
                         Math.Clamp(SandBase.R + (int)(shade * 255), 0, 255),
                         Math.Clamp(SandBase.G + (int)(shade * 255), 0, 255),
                         Math.Clamp(SandBase.B + (int)(shade * 255), 0, 255),
@@ -286,6 +337,20 @@ public sealed class RubbingControl : UIPanel
     {
         foreach (var p in Particles)
             DrawRect(spriteBatch, new Rectangle((int)p.X, (int)p.Y, 2, 2), SandParticle * Math.Clamp(p.Life * 2f, 0f, 1f));
+    }
+
+    private bool WasCloseClicked()
+    {
+        var close = CloseBounds;
+
+        foreach (var evt in InputBuffer.Events)
+            if ((evt.Kind == BufferedInputKind.MouseButton)
+                && evt.IsPress
+                && (evt.Button == MouseButton.Left)
+                && close.Contains(evt.X, evt.Y))
+                return true;
+
+        return false;
     }
 
     //an X drawn as two diagonals of pixels, no letters

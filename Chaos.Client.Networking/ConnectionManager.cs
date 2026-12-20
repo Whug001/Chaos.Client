@@ -143,8 +143,6 @@ public sealed class ConnectionManager : IDisposable
         Client.Send(args);
     }
 
-    public void SendScryStart() => SendIfLogin(new ScryStartArgs());
-    public void SendScryStop() => SendIfLogin(new ScryStopArgs());
 
     /// <summary>
     ///     Sends a click on an entity (NPC, creature, aisling, ground item).
@@ -443,6 +441,11 @@ public sealed class ConnectionManager : IDisposable
     public event ClientWalkResponseHandler? OnClientWalkResponse;
 
     /// <summary>
+    ///     Fired when the server refuses the player's own walk instead of acking it. Args: (x, y, direction).
+    /// </summary>
+    public event WalkRejectHandler? OnWalkReject;
+
+    /// <summary>
     ///     Fired when a skill or spell cooldown starts.
     /// </summary>
     public event CooldownHandler? OnCooldown;
@@ -704,7 +707,6 @@ public sealed class ConnectionManager : IDisposable
 
     public event KartTrackLayoutReceivedHandler? KartTrackLayoutReceived;
     public event KartSnapshotReceivedHandler? KartSnapshotReceived;
-    public event ScryFrameReceivedHandler? ScryFrameReceived;
     public event KartRaceEventReceivedHandler? KartRaceEventReceived;
 
     /// <summary>Fired when a player's reflection climbs out of a haunted mirror nearby.</summary>
@@ -2158,7 +2160,6 @@ public sealed class ConnectionManager : IDisposable
         PacketHandlers[(byte)ServerOpCode.KartTrackLayout] = HandleKartTrackLayout;
         PacketHandlers[(byte)ServerOpCode.KartSnapshot] = HandleKartSnapshot;
         PacketHandlers[(byte)ServerOpCode.KartRaceEvent] = HandleKartRaceEvent;
-        PacketHandlers[(byte)ServerOpCode.ScryFrame] = HandleScryFrame;
         PacketHandlers[(byte)ServerOpCode.MirrorDouble] = HandleMirrorDouble;
         PacketHandlers[(byte)ServerOpCode.StageLightingBoard] = HandleStageLightingBoard;
         PacketHandlers[(byte)ServerOpCode.GuildCloakEditor] = HandleGuildCloakEditor;
@@ -2190,6 +2191,7 @@ public sealed class ConnectionManager : IDisposable
         PacketHandlers[(byte)ServerOpCode.RemoveEntity] = HandleRemoveEntity;
         PacketHandlers[(byte)ServerOpCode.CreatureWalk] = HandleCreatureWalk;
         PacketHandlers[(byte)ServerOpCode.ClientWalkResponse] = HandleClientWalkResponse;
+        PacketHandlers[(byte)ServerOpCode.WalkReject] = HandleWalkReject;
         PacketHandlers[(byte)ServerOpCode.CreatureTurn] = HandleCreatureTurn;
 
         //chat / messages
@@ -2840,12 +2842,6 @@ public sealed class ConnectionManager : IDisposable
         KartSnapshotReceived?.Invoke(args);
     }
 
-    private void HandleScryFrame(ServerPacket pkt)
-    {
-        var args = Client.Deserialize<ScryFrameArgs>(in pkt);
-        ScryFrameReceived?.Invoke(args);
-    }
-
     private void HandleKartRaceEvent(ServerPacket pkt)
     {
         var args = Client.Deserialize<KartRaceEventArgs>(in pkt);
@@ -3061,6 +3057,14 @@ public sealed class ConnectionManager : IDisposable
     {
         var args = Client.Deserialize<ClientWalkResponseArgs>(in pkt);
         OnClientWalkResponse?.Invoke(args.Direction, args.OldPoint.X, args.OldPoint.Y);
+    }
+
+    private void HandleWalkReject(ServerPacket pkt)
+    {
+        var args = Client.Deserialize<WalkRejectArgs>(in pkt);
+        PlayerX = args.X;
+        PlayerY = args.Y;
+        OnWalkReject?.Invoke(args.X, args.Y, args.Direction);
     }
 
     private void HandleCreatureTurn(ServerPacket pkt)

@@ -45,6 +45,7 @@ public sealed partial class WorldScreen
         Game.Connection.OnDisplayAisling += HandleDisplayAisling;
         Game.Connection.OnRemoveEntity += HandleRemoveEntity;
         Game.Connection.OnClientWalkResponse += HandleClientWalkResponse;
+        Game.Connection.OnWalkReject += HandleWalkReject;
         WorldState.OnGiantStep += HandleGiantStep;
 
         //hud data events

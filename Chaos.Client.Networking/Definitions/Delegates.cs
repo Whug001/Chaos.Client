@@ -40,6 +40,11 @@ public delegate void CancelCastingHandler();
 public delegate void ClientWalkResponseHandler(Direction direction, int oldX, int oldY);
 
 /// <summary>
+///     Fired when the server refuses the player's own walk, with the tile and facing it really has.
+/// </summary>
+public delegate void WalkRejectHandler(int x, int y, Direction direction);
+
+/// <summary>
 ///     Fired when another entity changes facing direction.
 /// </summary>
 public delegate void CreatureTurnHandler(uint sourceId, Direction direction);
@@ -612,8 +617,6 @@ public delegate void KartTrackLayoutReceivedHandler(KartTrackLayoutArgs args);
 
 /// <summary>Fired when a kart race snapshot arrives.</summary>
 public delegate void KartSnapshotReceivedHandler(KartSnapshotArgs args);
-/// <summary>Fired when a login-screen scrying frame arrives.</summary>
-public delegate void ScryFrameReceivedHandler(ScryFrameArgs args);
 
 /// <summary>Fired when a kart race event arrives.</summary>
 public delegate void KartRaceEventReceivedHandler(KartRaceEventArgs args);
