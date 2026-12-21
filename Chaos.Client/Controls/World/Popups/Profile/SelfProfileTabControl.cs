@@ -366,7 +366,7 @@ public sealed class SelfProfileTabControl : PrefabPanel, IInventoryDropTarget
 
         var equipPage = GetOrCreateEquipmentPage();
 
-        equipPage?.SetSlot(slot, data.Value.Sprite, data.Value.Color, data.Value.Name);
+        equipPage?.SetSlot(slot, data.Value.Sprite, data.Value.Color, data.Value.Name, data.Value.CurrentDurability, data.Value.MaxDurability);
     }
 
     private void OnEquipmentSlotCleared(EquipmentSlot slot)
