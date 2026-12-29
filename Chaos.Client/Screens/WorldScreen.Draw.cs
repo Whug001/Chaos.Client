@@ -756,18 +756,32 @@ public sealed partial class WorldScreen
     }
 
     private EntityTintType ResolveEntityTint(WorldEntity entity)
+        => DecideEntityTint(
+            entity.HitTintExpiryMs > 0,
+            WorldState.CurrentFrame.ShowTintHighlight && (WorldState.CurrentFrame.HoveredEntityId == entity.Id),
+            GroupHighlightedIds.Contains(entity.Id),
+            (byte)entity.TintColor != 0);
+
+    /// <summary>Which tint an entity draws with, so the ordering is unit-tested.</summary>
+    internal static EntityTintType DecideEntityTint(
+        bool hitTintActive,
+        bool hoverHighlighted,
+        bool groupHighlighted,
+        bool hasStatusTint)
     {
-        if (entity.HitTintExpiryMs > 0)
+        if (hitTintActive)
             return EntityTintType.HitTint;
 
-        if (WorldState.CurrentFrame.ShowTintHighlight && (WorldState.CurrentFrame.HoveredEntityId == entity.Id))
+        if (hoverHighlighted)
             return EntityTintType.Highlight;
 
-        if ((byte)entity.TintColor != 0)
-            return EntityTintType.Status;
-
-        if (GroupHighlightedIds.Contains(entity.Id))
+        //the group highlight wins over a status tint so a cursed member still lights up; the status
+        //tint returns on its own once the highlight ends
+        if (groupHighlighted)
             return EntityTintType.Group;
+
+        if (hasStatusTint)
+            return EntityTintType.Status;
 
         return EntityTintType.None;
     }
