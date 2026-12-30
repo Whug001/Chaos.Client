@@ -313,6 +313,10 @@ public sealed partial class WorldScreen : IScreen
     private SelfProfileTextEditorControl SelfProfileTextEditor = null!;
     private Direction? QueuedWalkDirection;
     private bool RedirectInProgress;
+    private bool PendingWorldSwitch;
+    private bool EntryComplete;
+    private long? TravelStarted;
+    private static readonly TimeSpan EntryTimeout = TimeSpan.FromSeconds(30);
     private TileClickTracker RightClickTracker;
     private RasterizerState ScissorRasterizerState = null!;
 
@@ -1177,6 +1181,7 @@ public sealed partial class WorldScreen : IScreen
         Game.Connection.OnMapChangePending -= HandleMapChangePending;
         Game.Connection.OnExitResponse -= HandleExitResponse;
         Game.Connection.OnRedirectReceived -= HandleRedirectReceived;
+        Game.Connection.OnWorldEntryComplete -= HandleEntryComplete;
         Game.Connection.StateChanged -= HandleStateChanged;
         Game.Connection.OnHealthBar -= HandleHealthBar;
         Game.Connection.OnSetEntityBarrier -= HandleSetEntityBarrier;

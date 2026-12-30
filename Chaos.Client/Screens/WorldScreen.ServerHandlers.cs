@@ -768,7 +768,18 @@ public sealed partial class WorldScreen
         BoardResponsePopup.Show(message);
     }
 
-    private void HandleRedirectReceived(RedirectInfo _) => RedirectInProgress = true;
+    private void HandleEntryComplete() => EntryComplete = true;
+
+    private void HandleRedirectReceived(RedirectInfo redirect)
+    {
+        RedirectInProgress = true;
+
+        if (redirect.TargetState == ConnectionState.World)
+        {
+            PendingWorldSwitch = true;
+            TravelStarted = Stopwatch.GetTimestamp();
+        }
+    }
 
     private void HandleBoardListReceived()
     {
@@ -1583,7 +1594,7 @@ public sealed partial class WorldScreen
         if (newState == ConnectionState.Disconnected)
             ResetCraneControls();
 
-        if ((newState == ConnectionState.Disconnected) && !RedirectInProgress)
+        if ((newState == ConnectionState.Disconnected) && !RedirectInProgress && TravelStarted is null)
             DisconnectPopup.Show("The connection has been dropped. Do you wish to log on again?");
     }
 

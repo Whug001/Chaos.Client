@@ -212,6 +212,10 @@ public sealed class GameClient : IDisposable
 
         ReceiveTask = null;
 
+        //No producer remains. A final packet queued during teardown belongs to the old server.
+        while (InboundQueue.TryDequeue(out var stale))
+            ArrayPool<byte>.Shared.Return(stale.Data);
+
         try
         {
             ReceiveMemoryOwner?.Dispose();

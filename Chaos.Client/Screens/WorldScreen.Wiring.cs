@@ -95,6 +95,7 @@ public sealed partial class WorldScreen
         Game.Connection.OnExitResponse += HandleExitResponse;
         Game.Connection.StateChanged += HandleStateChanged;
         Game.Connection.OnRedirectReceived += HandleRedirectReceived;
+        Game.Connection.OnWorldEntryComplete += HandleEntryComplete;
 
         //health bars
         Game.Connection.OnHealthBar += HandleHealthBar;

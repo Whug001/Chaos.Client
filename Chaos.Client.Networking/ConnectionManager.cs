@@ -25,6 +25,9 @@ public sealed class ConnectionManager : IDisposable
     private readonly Action<ServerPacket>?[] PacketHandlers = new Action<ServerPacket>?[byte.MaxValue + 1];
     private WorldEntryState EntryState;
     private RedirectInfo? PendingRedirect;
+    private Task? TransferConnect;
+    private CancellationTokenSource? TransferTimeout;
+    private bool WorldTransfer;
     private bool TamerClientOutOfDateWarned;
 
     /// <summary>
@@ -112,7 +115,12 @@ public sealed class ConnectionManager : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => Client.Dispose();
+    public void Dispose()
+    {
+        TransferTimeout?.Cancel();
+        TransferTimeout?.Dispose();
+        Client.Dispose();
+    }
 
     /// <summary>
     ///     Sends a password change request to the login server.
@@ -322,8 +330,6 @@ public sealed class ConnectionManager : IDisposable
         if (PendingRedirect is not { } redirect)
             return;
 
-        PendingRedirect = null;
-
         State = ConnectionState.Connecting;
 
         //lobby→login uses empty keysaltseed (falls back to "default"), login→world uses character name
@@ -334,20 +340,64 @@ public sealed class ConnectionManager : IDisposable
 
         PendingTargetState = redirect.TargetState;
 
+        if (redirect.TargetState == ConnectionState.World)
+        {
+            AislingId = 0;
+            Attributes = null;
+            MapInfo = null;
+            PlayerX = PlayerY = 0;
+            TamerClientOutOfDateWarned = false;
+        }
+
+        if (WorldTransfer)
+        {
+            TransferTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            TransferConnect = Client.ConnectAsync(redirect.EndPoint.Address.ToString(), redirect.EndPoint.Port, TransferTimeout.Token);
+
+            return;
+        }
+
+        CompleteRedirect(redirect);
+    }
+
+    private void CompleteRedirect(RedirectInfo redirect)
+    {
+        PendingRedirect = null;
+
         try
         {
-            Client.Connect(redirect.EndPoint.Address.ToString(), redirect.EndPoint.Port);
+            if (TransferConnect is { } connect)
+            {
+                connect.GetAwaiter().GetResult();
+
+                if (!Client.Connected)
+                    throw new IOException("The destination closed the connection.");
+            } else
+                Client.Connect(redirect.EndPoint.Address.ToString(), redirect.EndPoint.Port);
         } catch (Exception ex)
         {
             State = ConnectionState.Disconnected;
             OnError?.Invoke($"Failed to connect after redirect: {ex.Message}");
 
             return;
+        } finally
+        {
+            TransferTimeout?.Dispose();
+            TransferTimeout = null;
+            TransferConnect = null;
         }
 
         //send clientredirected immediately after connecting.
         //not all servers send acceptconnection before expecting this packet.
         State = PendingTargetState;
+
+        //A close while Connecting is ignored by HandleDisconnected.
+        if (!Client.Connected)
+        {
+            State = ConnectionState.Disconnected;
+
+            return;
+        }
 
         Client.Send(
             new ClientRedirectedArgs
@@ -387,6 +437,7 @@ public sealed class ConnectionManager : IDisposable
                 Password = password,
                 ClientId1 = clientId1,
                 ClientId2 = clientId2,
+                Flags = ClientFlags.WorldTransfer,
                 IsValid = true
             });
     }
@@ -1002,6 +1053,15 @@ public sealed class ConnectionManager : IDisposable
     /// <param name="buffer">A reusable list that receives drained packets; cleared by the caller between frames.</param>
     public void ProcessPackets(List<ServerPacket> buffer)
     {
+        //Finish on the game thread. Screen.Update installs the new handlers before the next drain.
+        if (TransferConnect is { } connect)
+        {
+            if (connect.IsCompleted)
+                CompleteRedirect(PendingRedirect!.Value);
+
+            return;
+        }
+
         Client.DrainPackets(buffer);
 
         var tamerDecodeFailed = false;
@@ -1010,7 +1070,8 @@ public sealed class ConnectionManager : IDisposable
         {
             try
             {
-                HandlePacket(pkt);
+                if (PendingRedirect is null)
+                    HandlePacket(pkt);
             } catch (Exception ex)
             {
                 //malformed packet — skip. only a decode failure warns: a subscriber throwing after a
@@ -2342,17 +2403,23 @@ public sealed class ConnectionManager : IDisposable
         OnServerTableReceived?.Invoke(serverTableData);
     }
 
+    /// <summary>Only the exact default redirect name returns a world session to login.</summary>
+    public static ConnectionState RedirectTarget(ConnectionState source, string name)
+        => source switch
+        {
+            ConnectionState.Login => ConnectionState.World,
+            ConnectionState.World when name != "Login" => ConnectionState.World,
+            _ => ConnectionState.Login
+        };
+
     private void HandleRedirect(ServerPacket pkt)
     {
         var args = Client.Deserialize<RedirectArgs>(in pkt);
 
-        //determine target state based on current state
-        var targetState = State switch
-        {
-            ConnectionState.Lobby => ConnectionState.Login,
-            ConnectionState.Login => ConnectionState.World,
-            _                     => ConnectionState.Login
-        };
+        //The receive loop can see EOF before the game thread drains the final redirect.
+        var source = State == ConnectionState.Disconnected ? PendingTargetState : State;
+        var targetState = RedirectTarget(source, args.Name);
+        WorldTransfer = source == ConnectionState.World && targetState == ConnectionState.World;
 
         PendingRedirect = new RedirectInfo(
             args.EndPoint,
@@ -2364,9 +2431,13 @@ public sealed class ConnectionManager : IDisposable
 
         //begin teardown immediately — the redirect will be followed from the game loop
         //once the old connection is fully dead.
-        Client.Disconnect();
-
-        OnRedirectReceived?.Invoke(PendingRedirect.Value);
+        try
+        {
+            OnRedirectReceived?.Invoke(PendingRedirect.Value);
+        } finally
+        {
+            Client.Disconnect();
+        }
     }
 
     private void HandleLoginMessage(ServerPacket pkt)
