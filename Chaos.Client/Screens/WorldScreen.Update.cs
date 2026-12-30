@@ -1,5 +1,4 @@
 #region
-using System.Diagnostics;
 using Chaos.Client.Collections;
 using Chaos.Client.Controls.Components;
 using Chaos.Client.Data.Utilities;
@@ -26,30 +25,6 @@ public sealed partial class WorldScreen
     /// </summary>
     private TimeSpan LastUpdateGameTime;
 
-    internal enum TravelAction
-    {
-        Wait,
-        Replace,
-        Resume,
-        Login
-    }
-
-    internal static TravelAction TravelStep(
-        ConnectionState state,
-        TimeSpan elapsed,
-        bool pendingSwitch,
-        bool entryComplete,
-        bool mapReady)
-    {
-        if ((state != ConnectionState.World) || (elapsed >= EntryTimeout))
-            return TravelAction.Login;
-
-        if (pendingSwitch)
-            return TravelAction.Replace;
-
-        return entryComplete && mapReady ? TravelAction.Resume : TravelAction.Wait;
-    }
-
     public void Update(GameTime gameTime)
     {
         LastUpdateGameTime = gameTime.TotalGameTime;
@@ -62,15 +37,13 @@ public sealed partial class WorldScreen
             return;
         }
 
-        if (TravelStarted is { } started)
+        if (Travel.Active)
         {
-            if (Game.Connection.IsRedirecting)
-                return;
-
-            var action = TravelStep(Game.Connection.State, Stopwatch.GetElapsedTime(started), PendingWorldSwitch, EntryComplete, MapPreloaded);
+            var action = Travel.Step(MapPreloaded);
 
             if (action == TravelAction.Login)
             {
+                Game.Connection.CancelRedirect();
                 Game.Connection.Client.Disconnect();
                 Game.Screens.Switch(new LobbyLoginScreen(startMessage: "Could not enter the destination world. Please log in again."));
 
@@ -80,15 +53,13 @@ public sealed partial class WorldScreen
             if (action == TravelAction.Replace)
             {
                 //Switch unloads the source and clears shared state before the first destination packet.
-                Game.Screens.Switch(new WorldScreen { TravelStarted = started });
+                Game.Screens.Switch(new WorldScreen { Travel = Travel.Replacement() });
 
                 return;
             }
 
             if (action == TravelAction.Wait)
                 return;
-
-            TravelStarted = null;
         }
 
         //a frame captured for a bug report during the last Draw: open the window now, after the picture was taken

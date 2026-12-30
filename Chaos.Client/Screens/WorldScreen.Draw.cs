@@ -56,7 +56,7 @@ public sealed partial class WorldScreen
 
     public void Draw(SpriteBatch spriteBatch, GameTime gameTime)
     {
-        if (TravelStarted is not null)
+        if (Travel.Active)
         {
             const string message = "Travelling...";
             var position = new Vector2((ChaosGame.VIRTUAL_WIDTH - TextRenderer.MeasureWidth(message)) / 2,

@@ -140,7 +140,7 @@ public sealed class GameClient : IDisposable
 
         try
         {
-            await Socket.ConnectAsync(host, port, ct);
+            await Socket.ConnectAsync(host, port, ct).ConfigureAwait(false);
         } catch
         {
             DisposeSocket();

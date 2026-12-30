@@ -28,6 +28,16 @@ public sealed class ConnectionManager : IDisposable
     private Task? TransferConnect;
     private CancellationTokenSource? TransferTimeout;
     private bool WorldTransfer;
+    private IPEndPoint? HomeWorld;
+
+    /// <summary>Whether the destination differs from the world selected at login.</summary>
+    public bool IsVisiting { get; private set; }
+
+    /// <summary>Raised for decoded world entry packets, including each map row.</summary>
+    public event Action? EntryProgress;
+
+    private static bool Visiting(IPEndPoint? home, IPEndPoint destination)
+        => !destination.Equals(home);
     private bool TamerClientOutOfDateWarned;
 
     /// <summary>
@@ -117,9 +127,38 @@ public sealed class ConnectionManager : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        TransferTimeout?.Cancel();
-        TransferTimeout?.Dispose();
+        CancelRedirect();
         Client.Dispose();
+    }
+
+    /// <summary>Stops a pending transfer before the connection is reused or disposed.</summary>
+    public void CancelRedirect()
+    {
+        PendingRedirect = null;
+        TransferTimeout?.Cancel();
+
+        if (TransferConnect is not null)
+            FinishConnect();
+    }
+
+    private Exception? FinishConnect()
+    {
+        try
+        {
+            TransferConnect!.GetAwaiter().GetResult();
+
+            return null;
+        } catch (Exception ex)
+        {
+            Debug.WriteLine($"Transfer connection ended: {ex}");
+
+            return ex;
+        } finally
+        {
+            TransferTimeout!.Dispose();
+            TransferTimeout = null;
+            TransferConnect = null;
+        }
     }
 
     /// <summary>
@@ -366,9 +405,10 @@ public sealed class ConnectionManager : IDisposable
 
         try
         {
-            if (TransferConnect is { } connect)
+            if (TransferConnect is not null)
             {
-                connect.GetAwaiter().GetResult();
+                if (FinishConnect() is { } error)
+                    throw new IOException(error.Message, error);
 
                 if (!Client.Connected)
                     throw new IOException("The destination closed the connection.");
@@ -380,11 +420,6 @@ public sealed class ConnectionManager : IDisposable
             OnError?.Invoke($"Failed to connect after redirect: {ex.Message}");
 
             return;
-        } finally
-        {
-            TransferTimeout?.Dispose();
-            TransferTimeout = null;
-            TransferConnect = null;
         }
 
         //send clientredirected immediately after connecting.
@@ -428,6 +463,8 @@ public sealed class ConnectionManager : IDisposable
         if (State != ConnectionState.Login)
             return;
 
+        IsVisiting = false;
+        HomeWorld = null;
         AislingName = name;
 
         Client.Send(
@@ -2421,6 +2458,10 @@ public sealed class ConnectionManager : IDisposable
         var targetState = RedirectTarget(source, args.Name);
         WorldTransfer = source == ConnectionState.World && targetState == ConnectionState.World;
 
+        if (source == ConnectionState.Login)
+            HomeWorld = args.EndPoint;
+
+        IsVisiting = WorldTransfer && Visiting(HomeWorld, args.EndPoint);
         PendingRedirect = new RedirectInfo(
             args.EndPoint,
             args.Seed,
@@ -2464,6 +2505,7 @@ public sealed class ConnectionManager : IDisposable
         AislingId = args.Id;
         OnUserId?.Invoke(args.Id, args.BaseClass);
         EntryState |= WorldEntryState.UserId;
+        EntryProgress?.Invoke();
         CheckWorldEntryComplete();
     }
 
@@ -2472,18 +2514,21 @@ public sealed class ConnectionManager : IDisposable
         var args = Client.Deserialize<MapInfoArgs>(in pkt);
         MapInfo = args;
         EntryState |= WorldEntryState.MapInfo;
+        EntryProgress?.Invoke();
         OnMapInfo?.Invoke(args);
     }
 
     private void HandleMapData(ServerPacket pkt)
     {
         var args = Client.Deserialize<MapDataArgs>(in pkt);
+        EntryProgress?.Invoke();
         OnMapData?.Invoke(args);
     }
 
     private void HandleMapLoadComplete(ServerPacket _)
     {
         EntryState |= WorldEntryState.MapLoaded;
+        EntryProgress?.Invoke();
         OnMapLoadComplete?.Invoke();
         CheckWorldEntryComplete();
     }
@@ -2491,6 +2536,7 @@ public sealed class ConnectionManager : IDisposable
     private void HandleMapChangeComplete(ServerPacket _)
     {
         EntryState |= WorldEntryState.MapChangeComplete;
+        EntryProgress?.Invoke();
         CheckWorldEntryComplete();
     }
 
@@ -2500,6 +2546,7 @@ public sealed class ConnectionManager : IDisposable
         PlayerX = args.X;
         PlayerY = args.Y;
         EntryState |= WorldEntryState.Location;
+        EntryProgress?.Invoke();
         OnLocationChanged?.Invoke(args.X, args.Y);
         CheckWorldEntryComplete();
     }
@@ -2514,6 +2561,7 @@ public sealed class ConnectionManager : IDisposable
 
         Attributes = args;
         EntryState |= WorldEntryState.Attributes;
+        EntryProgress?.Invoke();
         OnAttributes?.Invoke(args);
         CheckWorldEntryComplete();
     }

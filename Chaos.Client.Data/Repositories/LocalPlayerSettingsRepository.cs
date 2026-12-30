@@ -20,6 +20,9 @@ public sealed class LocalPlayerSettingsRepository
     private const string SPELL_BOOK_FILE = "SpellBook.cfg";
     private string PlayerDirectory { get; set; } = null!;
 
+    /// <summary>Detach the previous character before any packets for a new world arrive.</summary>
+    public void ClearCharacter() => PlayerDirectory = null!;
+
     public string FamilyListPath => Path.Combine(PlayerDirectory, FAMILY_LIST_FILE);
     public string FriendListPath => Path.Combine(PlayerDirectory, FRIEND_LIST_FILE);
 

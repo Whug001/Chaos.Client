@@ -1,4 +1,13 @@
 #region
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Text;
+using Chaos.Cryptography;
+using Chaos.Extensions.Networking;
+using Chaos.Packets;
+using Chaos.Packets.Abstractions;
+using Chaos.Client.Systems;
 using Chaos.Client.Collections;
 using Chaos.Client.Networking;
 using Chaos.Client.Networking.Definitions;
@@ -12,6 +21,8 @@ namespace Chaos.Client.Tests;
 [NotInParallel]
 public sealed class WorldTransferTests
 {
+    static WorldTransferTests() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
     [Test]
     [Arguments(ConnectionState.Disconnected, ConnectionState.Login)]
     [Arguments(ConnectionState.Connecting, ConnectionState.Login)]
@@ -27,41 +38,225 @@ public sealed class WorldTransferTests
             ConnectionManager.RedirectTarget(source, name).Should().Be(other);
     }
 
-    [Test]
-    public void Transfer_replaces_the_source_before_waiting_for_entry_and_map_data()
+    private sealed class Clock : TimeProvider
     {
-        WorldScreen.TravelStep(ConnectionState.World, TimeSpan.Zero, true, true, true)
-                   .Should().Be(WorldScreen.TravelAction.Replace);
-        WorldScreen.TravelStep(ConnectionState.World, TimeSpan.Zero, false, false, true)
-                   .Should().Be(WorldScreen.TravelAction.Wait);
-        WorldScreen.TravelStep(ConnectionState.World, TimeSpan.Zero, false, true, false)
-                   .Should().Be(WorldScreen.TravelAction.Wait);
-        WorldScreen.TravelStep(ConnectionState.World, TimeSpan.Zero, false, true, true)
-                   .Should().Be(WorldScreen.TravelAction.Resume);
+        internal int Seconds;
+        public override long TimestampFrequency => 1;
+        public override long GetTimestamp() => Seconds;
+    }
+
+    private const string Key = "abcdefghi";
+    private readonly Clock Time = new();
+
+    private static TcpListener Listen()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+
+        return listener;
+    }
+
+    private static byte[] Frame(ConnectionManager manager, IPacketSerializable args)
+    {
+        var serializer = (PacketSerializer)typeof(GameClient).GetField("PacketSerializer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                                                            .GetValue(manager.Client)!;
+        var packet = serializer.Serialize(args);
+
+        try
+        {
+            var crypto = new Crypto(1, Key, "Rowan");
+            if (crypto.IsServerCompressed(packet.OpCode))
+                crypto.Compress(ref packet);
+
+            packet.IsEncrypted = crypto.IsServerEncrypted(packet.OpCode);
+
+            if (packet.IsEncrypted)
+                crypto.ServerEncrypt(ref packet.MemoryOwner!, ref packet.Length, packet.OpCode, packet.Sequence);
+
+            packet.Buffer = packet.MemoryOwner!.Memory.Span[..packet.Length];
+            var (owner, length) = packet.TransferOwnership();
+            packet.MemoryOwner = null;
+
+            using (owner)
+                return owner.Memory[..length].ToArray();
+        } finally
+        {
+            packet.Dispose();
+        }
+    }
+
+    private static void Until(Func<bool> condition)
+        => SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(5)).Should().BeTrue();
+
+    private static void Pump(ConnectionManager manager, Func<bool> done)
+        => Until(() =>
+        {
+            manager.ProcessPackets([]);
+
+            return done();
+        });
+
+    private static void Redirect(ConnectionManager manager, IPEndPoint target, ConnectionState source, string name = "Rowan")
+    {
+        using var origin = Listen();
+        manager.Client.Connect("127.0.0.1", ((IPEndPoint)origin.LocalEndpoint).Port);
+        using var peer = origin.AcceptTcpClient();
+        typeof(ConnectionManager).GetProperty(nameof(manager.State))!.SetValue(manager, source);
+        typeof(ConnectionManager).GetField("PendingTargetState", BindingFlags.NonPublic | BindingFlags.Instance)!
+                                 .SetValue(manager, source);
+        manager.Client.Crypto = new Crypto(1, Key, "Rowan");
+        var redirect = Frame(manager, new RedirectArgs { EndPoint = target, Key = Key, Seed = 1, Name = name });
+        peer.GetStream().Write([..redirect, ..Frame(manager, new LocationArgs { X = 99 })]);
+        peer.Client.Shutdown(SocketShutdown.Send);
+        Until(() => manager.State == ConnectionState.Disconnected);
+        List<ServerPacket> batch = [];
+        manager.ProcessPackets(batch);
+        batch.Count.Should().Be(2);
+        manager.PlayerX.Should().Be(0);
     }
 
     [Test]
-    public void A_closed_or_silent_destination_returns_to_login()
+    public void Early_packets_wait_for_replacement_and_drive_real_entry()
     {
-        WorldScreen.TravelStep(ConnectionState.Disconnected, TimeSpan.Zero, true, false, false)
-                   .Should().Be(WorldScreen.TravelAction.Login);
-        WorldScreen.TravelStep(ConnectionState.World, TimeSpan.FromSeconds(30), false, false, false)
-                   .Should().Be(WorldScreen.TravelAction.Login);
-    }
-
-    [Test]
-    public void World_unload_clears_the_player_and_inventory_before_ids_are_reused()
-    {
+        using var manager = new ConnectionManager { ServerName = "Unora" };
+        using var home = Listen();
+        Redirect(manager, (IPEndPoint)home.LocalEndpoint, ConnectionState.Login);
+        manager.State.Should().Be(ConnectionState.World);
+        manager.IsRedirecting.Should().BeFalse();
+        manager.IsVisiting.Should().BeFalse();
+        using var source = new WorldTravel(manager, Time);
         WorldState.PlayerEntityId = 5;
         WorldState.PlayerName = "Rowan";
         WorldState.AddOrUpdateAisling(new DisplayAislingArgs { Id = 5, Name = "Rowan" });
         WorldState.Inventory.SetGold(500);
-
-        WorldState.ResetAll();
-
+        using var destination = Listen();
+        List<int> received = [];
+        manager.OnLocationChanged += (x, _) => received.Add(x);
+        Redirect(manager, (IPEndPoint)destination.LocalEndpoint, ConnectionState.World);
+        manager.IsVisiting.Should().BeTrue();
+        manager.IsRedirecting.Should().BeTrue();
+        source.Step(true).Should().Be(TravelAction.Wait);
+        using var peer = destination.AcceptTcpClient();
+        var queued = 0;
+        manager.Client.OnPacketReceived += _ => Interlocked.Increment(ref queued);
+        var stream = peer.GetStream();
+        stream.Write([..Frame(manager, new LocationArgs { X = 1 }), ..Frame(manager, new LocationArgs { X = 2 })]);
+        Until(() => Volatile.Read(ref queued) == 2);
+        Pump(manager, () => !manager.IsRedirecting);
+        received.Should().BeEmpty();
+        source.Step(true).Should().Be(TravelAction.Replace);
+        var next = source.Replacement();
+        source.Dispose();
+        using var visit = next;
+        visit.Activate();
         WorldState.GetEntity(5).Should().BeNull();
         WorldState.PlayerEntityId.Should().Be(0);
         WorldState.PlayerName.Should().BeEmpty();
         WorldState.Inventory.Gold.Should().Be(0);
+        WorldState.PlayerName = "Rowan";
+        AvatarCapture.CurrentCardName.Should().BeNull();
+        visit.ServerName.Should().BeEmpty();
+        visit.SettingsName("Rowan").Should().Be(Path.Combine(".visits", "Rowan"));
+        Time.Seconds = 25;
+        Pump(manager, () => received.Count >= 2);
+        received.Should().Equal(1, 2);
+        Time.Seconds = 45;
+        visit.Step(true).Should().Be(TravelAction.Wait);
+        stream.Write(Frame(manager, new MapDataArgs { Width = 1, MapData = new byte[6] }));
+        var rows = 0;
+        manager.OnMapData += _ => rows++;
+        Pump(manager, () => rows == 1);
+        Time.Seconds = 65;
+        visit.Step(true).Should().Be(TravelAction.Wait);
+
+        foreach (var args in new IPacketSerializable[]
+                 {
+                     new UserIdArgs { Id = 8 }, new MapInfoArgs { Name = "Arena" }, new AttributesArgs(),
+                     new MapLoadCompleteArgs(), new MapChangeCompleteArgs()
+                 })
+            stream.Write(Frame(manager, args));
+
+        Pump(manager, () => visit.EntryComplete);
+        visit.Step(false).Should().Be(TravelAction.Wait);
+        visit.Step(true).Should().Be(TravelAction.Resume);
+        Redirect(manager, (IPEndPoint)home.LocalEndpoint, ConnectionState.World);
+        manager.IsVisiting.Should().BeFalse();
+        AvatarCapture.CurrentCardName.Should().BeNull();
+        Pump(manager, () => !manager.IsRedirecting);
+        using var returned = visit.Replacement();
+        visit.Dispose();
+        returned.Activate();
+        //Reading CurrentCardName at home would load GlobalSettings, which opens a message box without game files.
+        AvatarCapture.Visiting.Should().BeFalse();
+        returned.ServerName.Should().Be("Unora");
+        returned.SettingsName("Rowan").Should().Be("Rowan");
+    }
+
+    [Test]
+    public void Login_redirect_is_synchronous_and_uses_default_salt()
+    {
+        using var manager = new ConnectionManager();
+        using var login = Listen();
+        Redirect(manager, (IPEndPoint)login.LocalEndpoint, ConnectionState.World, "Login");
+        manager.State.Should().Be(ConnectionState.Login);
+        manager.IsRedirecting.Should().BeFalse();
+        var salts = typeof(Crypto).GetField("KeySalts", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        salts.GetValue(manager.Client.Crypto).Should().BeEquivalentTo(manager.Client.Crypto.GenerateKeySalts("default"));
+    }
+
+    [Test]
+    public void Refused_destination_returns_to_login()
+    {
+        using var manager = new ConnectionManager();
+        using var travel = new WorldTravel(manager, Time);
+        using var refused = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        refused.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        Redirect(manager, (IPEndPoint)refused.LocalEndPoint!, ConnectionState.World);
+        Pump(manager, () => !manager.IsRedirecting);
+        travel.Step(false).Should().Be(TravelAction.Login);
+    }
+
+    [Test]
+    public void Pending_switch_times_out_and_disposal_observes_connect()
+    {
+        using var manager = new ConnectionManager();
+        using var travel = new WorldTravel(manager, Time);
+        using var destination = Listen();
+        Redirect(manager, (IPEndPoint)destination.LocalEndpoint, ConnectionState.World);
+        Time.Seconds = 30;
+        travel.Step(false).Should().Be(TravelAction.Login);
+        manager.Dispose();
+        manager.IsRedirecting.Should().BeFalse();
+        typeof(ConnectionManager).GetField("TransferConnect", BindingFlags.Instance | BindingFlags.NonPublic)!
+                                 .GetValue(manager).Should().BeNull();
+        manager.Client.Connected.Should().BeFalse();
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public void Silent_or_endlessly_streaming_destination_times_out(bool streaming)
+    {
+        using var manager = new ConnectionManager();
+        using var source = new WorldTravel(manager, Time);
+        using var destination = Listen();
+        Redirect(manager, (IPEndPoint)destination.LocalEndpoint, ConnectionState.World);
+        using var peer = destination.AcceptTcpClient();
+        Pump(manager, () => !manager.IsRedirecting);
+        using var visit = source.Replacement();
+        source.Dispose();
+        visit.Activate();
+
+        if (streaming)
+            for (var i = 1; i <= 5; i++)
+            {
+                Time.Seconds = i * 22;
+                peer.GetStream().Write(Frame(manager, new LocationArgs { X = i }));
+                Pump(manager, () => manager.PlayerX == i);
+                visit.Step(false).Should().Be(TravelAction.Wait);
+            }
+
+        Time.Seconds = streaming ? 120 : 30;
+        visit.Step(false).Should().Be(TravelAction.Login);
     }
 }

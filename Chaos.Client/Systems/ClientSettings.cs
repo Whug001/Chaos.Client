@@ -33,6 +33,9 @@ public static class ClientSettings
 
     /// <summary>Who is logged in, or null before anyone is. Decides which file <see cref="FilePath" /> names.</summary>
     private static string? ActiveCharacter;
+    private static bool AwaitingCharacter;
+
+    internal static void BeginWorld() => AwaitingCharacter = true;
     /// <summary>
     ///     Off unless the player turns it on. Saved under its own key: the old GroupObjectOption value was read the
     ///     wrong way round, so it is ignored rather than trusted.
@@ -185,6 +188,7 @@ public static class ClientSettings
             return;
 
         ActiveCharacter = characterName;
+        AwaitingCharacter = false;
 
         //unlike the rest, hotbars never carry over: not from the last character, not into a brand new one
         ResetHotbarSettings();
@@ -618,6 +622,9 @@ public static class ClientSettings
     /// </summary>
     public static void Save()
     {
+        if (AwaitingCharacter)
+            return;
+
         try
         {
             var directory = Path.GetDirectoryName(FilePath);
