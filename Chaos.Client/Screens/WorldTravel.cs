@@ -42,7 +42,22 @@ internal sealed class WorldTravel : IDisposable
 
     internal void Activate() => AvatarCapture.Visiting = Visiting;
 
-    internal string SettingsName(string name) => Visiting ? Path.Combine(".visits", name) : name;
+    internal string SettingsName(string name)
+    {
+        if (!Visiting)
+            return name;
+
+        //A visited world controls display names, but must never choose a settings path.
+        var loginName = Connection.AislingName;
+
+        if (string.IsNullOrWhiteSpace(loginName)
+            || loginName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || loginName.EndsWith('.')
+            || loginName.EndsWith(' '))
+            loginName = "Visitor";
+
+        return Path.Combine(".visits", loginName);
+    }
 
     private void Redirect(RedirectInfo redirect)
     {

@@ -11,6 +11,8 @@ using Chaos.Client.Systems;
 using Chaos.Client.Collections;
 using Chaos.Client.Networking;
 using Chaos.Client.Networking.Definitions;
+using Chaos.Networking.Abstractions.Definitions;
+using Chaos.Networking.Entities.Client;
 using Chaos.Networking.Entities.Server;
 using FluentAssertions;
 using Chaos.Client.Screens;
@@ -48,6 +50,38 @@ public sealed class WorldTransferTests
     private const string Key = "abcdefghi";
     private readonly Clock Time = new();
 
+    [Test]
+    [Arguments("Rowan", "..\\Rowan", "Rowan")]
+    [Arguments("Rowan", "C:\\Rowan", "Rowan")]
+    [Arguments("..\\Rowan", "Rowan", "Visitor")]
+    [Arguments("../Rowan", "Rowan", "Visitor")]
+    [Arguments("C:\\Rowan", "Rowan", "Visitor")]
+    [Arguments("C:Rowan", "Rowan", "Visitor")]
+    [Arguments("\\Rowan", "Rowan", "Visitor")]
+    [Arguments("/Rowan", "Rowan", "Visitor")]
+    [Arguments("\\\\host\\share\\Rowan", "Rowan", "Visitor")]
+    [Arguments("Rowan/Other", "Rowan", "Visitor")]
+    [Arguments("Rowan\\Other", "Rowan", "Visitor")]
+    [Arguments("Rowan:settings", "Rowan", "Visitor")]
+    [Arguments("Rowan?", "Rowan", "Visitor")]
+    [Arguments("", "Rowan", "Visitor")]
+    [Arguments(" ", "Rowan", "Visitor")]
+    [Arguments(".", "Rowan", "Visitor")]
+    [Arguments("..", "Rowan", "Visitor")]
+    [Arguments("Rowan.", "Rowan", "Visitor")]
+    [Arguments("Rowan ", "Rowan", "Visitor")]
+    public void Visit_settings_use_a_plain_login_name_or_a_safe_fallback(string loginName, string displayName, string expectedName)
+    {
+        using var manager = new ConnectionManager();
+        typeof(ConnectionManager).GetProperty(nameof(manager.State))!.SetValue(manager, ConnectionState.Login);
+        manager.Login(loginName, "password");
+        using var destination = Listen();
+        Redirect(manager, (IPEndPoint)destination.LocalEndpoint, ConnectionState.World);
+        using var visit = new WorldTravel(manager, Time);
+
+        visit.SettingsName(displayName).Should().Be(Path.Combine(".visits", expectedName));
+    }
+
     private static TcpListener Listen()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -56,7 +90,7 @@ public sealed class WorldTransferTests
         return listener;
     }
 
-    private static byte[] Frame(ConnectionManager manager, IPacketSerializable args)
+    private static byte[] Frame(ConnectionManager manager, IPacketSerializable args, Crypto? crypto = null)
     {
         var serializer = (PacketSerializer)typeof(GameClient).GetField("PacketSerializer", BindingFlags.Instance | BindingFlags.NonPublic)!
                                                             .GetValue(manager.Client)!;
@@ -64,7 +98,7 @@ public sealed class WorldTransferTests
 
         try
         {
-            var crypto = new Crypto(1, Key, "Rowan");
+            crypto ??= new Crypto(1, Key, "Rowan");
             if (crypto.IsServerCompressed(packet.OpCode))
                 crypto.Compress(ref packet);
 
@@ -96,7 +130,31 @@ public sealed class WorldTransferTests
             return done();
         });
 
-    private static void Redirect(ConnectionManager manager, IPEndPoint target, ConnectionState source, string name = "Rowan")
+    private static void CheckHandshake(ConnectionManager manager, TcpClient peer, uint id, string name, string key, byte seed)
+    {
+        peer.ReceiveTimeout = 5000;
+        var stream = peer.GetStream();
+        Span<byte> header = stackalloc byte[3];
+        stream.ReadExactly(header);
+        header[0].Should().Be(0xAA);
+        var length = (header[1] << 8) + header[2];
+        var bytes = new byte[length + 3];
+        header.CopyTo(bytes);
+        stream.ReadExactly(bytes.AsSpan(3));
+        bytes[3].Should().Be((byte)ClientOpCode.ClientRedirected);
+        var span = bytes.AsSpan();
+        using var packet = new Packet(ref span, false);
+        var serializer = (PacketSerializer)typeof(GameClient).GetField("PacketSerializer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                                                            .GetValue(manager.Client)!;
+        var args = serializer.Deserialize<ClientRedirectedArgs>(in packet);
+        args.Id.Should().Be(id);
+        args.Name.Should().Be(name);
+        args.Key.Should().Be(key);
+        args.Seed.Should().Be(seed);
+    }
+
+    private static void Redirect(ConnectionManager manager, IPEndPoint target, ConnectionState source, string name = "Rowan",
+                                 uint id = 17, string key = Key, byte seed = 1)
     {
         using var origin = Listen();
         manager.Client.Connect("127.0.0.1", ((IPEndPoint)origin.LocalEndpoint).Port);
@@ -105,7 +163,7 @@ public sealed class WorldTransferTests
         typeof(ConnectionManager).GetField("PendingTargetState", BindingFlags.NonPublic | BindingFlags.Instance)!
                                  .SetValue(manager, source);
         manager.Client.Crypto = new Crypto(1, Key, "Rowan");
-        var redirect = Frame(manager, new RedirectArgs { EndPoint = target, Key = Key, Seed = 1, Name = name });
+        var redirect = Frame(manager, new RedirectArgs { EndPoint = target, Id = id, Key = key, Seed = seed, Name = name });
         peer.GetStream().Write([..redirect, ..Frame(manager, new LocationArgs { X = 99 })]);
         peer.Client.Shutdown(SocketShutdown.Send);
         Until(() => manager.State == ConnectionState.Disconnected);
@@ -119,8 +177,12 @@ public sealed class WorldTransferTests
     public void Early_packets_wait_for_replacement_and_drive_real_entry()
     {
         using var manager = new ConnectionManager { ServerName = "Unora" };
+        typeof(ConnectionManager).GetProperty(nameof(manager.State))!.SetValue(manager, ConnectionState.Login);
+        manager.Login("Rowan", "password");
         using var home = Listen();
         Redirect(manager, (IPEndPoint)home.LocalEndpoint, ConnectionState.Login);
+        using var initialHomePeer = home.AcceptTcpClient();
+        CheckHandshake(manager, initialHomePeer, 17, "Rowan", Key, 1);
         manager.State.Should().Be(ConnectionState.World);
         manager.IsRedirecting.Should().BeFalse();
         manager.IsVisiting.Should().BeFalse();
@@ -132,7 +194,7 @@ public sealed class WorldTransferTests
         using var destination = Listen();
         List<int> received = [];
         manager.OnLocationChanged += (x, _) => received.Add(x);
-        Redirect(manager, (IPEndPoint)destination.LocalEndpoint, ConnectionState.World);
+        Redirect(manager, (IPEndPoint)destination.LocalEndpoint, ConnectionState.World, "ArenaRowan", 42, "visit-key", 2);
         manager.IsVisiting.Should().BeTrue();
         manager.IsRedirecting.Should().BeTrue();
         source.Step(true).Should().Be(TravelAction.Wait);
@@ -140,9 +202,11 @@ public sealed class WorldTransferTests
         var queued = 0;
         manager.Client.OnPacketReceived += _ => Interlocked.Increment(ref queued);
         var stream = peer.GetStream();
-        stream.Write([..Frame(manager, new LocationArgs { X = 1 }), ..Frame(manager, new LocationArgs { X = 2 })]);
+        var visitCrypto = new Crypto(2, "visit-key", "ArenaRowan");
+        stream.Write([..Frame(manager, new LocationArgs { X = 1 }, visitCrypto), ..Frame(manager, new LocationArgs { X = 2 }, visitCrypto)]);
         Until(() => Volatile.Read(ref queued) == 2);
         Pump(manager, () => !manager.IsRedirecting);
+        CheckHandshake(manager, peer, 42, "ArenaRowan", "visit-key", 2);
         received.Should().BeEmpty();
         source.Step(true).Should().Be(TravelAction.Replace);
         var next = source.Replacement();
@@ -162,7 +226,7 @@ public sealed class WorldTransferTests
         received.Should().Equal(1, 2);
         Time.Seconds = 45;
         visit.Step(true).Should().Be(TravelAction.Wait);
-        stream.Write(Frame(manager, new MapDataArgs { Width = 1, MapData = new byte[6] }));
+        stream.Write(Frame(manager, new MapDataArgs { Width = 1, MapData = new byte[6] }, visitCrypto));
         var rows = 0;
         manager.OnMapData += _ => rows++;
         Pump(manager, () => rows == 1);
@@ -174,15 +238,17 @@ public sealed class WorldTransferTests
                      new UserIdArgs { Id = 8 }, new MapInfoArgs { Name = "Arena" }, new AttributesArgs(),
                      new MapLoadCompleteArgs(), new MapChangeCompleteArgs()
                  })
-            stream.Write(Frame(manager, args));
+            stream.Write(Frame(manager, args, visitCrypto));
 
         Pump(manager, () => visit.EntryComplete);
         visit.Step(false).Should().Be(TravelAction.Wait);
         visit.Step(true).Should().Be(TravelAction.Resume);
-        Redirect(manager, (IPEndPoint)home.LocalEndpoint, ConnectionState.World);
+        Redirect(manager, (IPEndPoint)home.LocalEndpoint, ConnectionState.World, "Rowan", 93, "home-key1", 3);
+        using var returnedPeer = home.AcceptTcpClient();
         manager.IsVisiting.Should().BeFalse();
         AvatarCapture.CurrentCardName.Should().BeNull();
         Pump(manager, () => !manager.IsRedirecting);
+        CheckHandshake(manager, returnedPeer, 93, "Rowan", "home-key1", 3);
         using var returned = visit.Replacement();
         visit.Dispose();
         returned.Activate();
