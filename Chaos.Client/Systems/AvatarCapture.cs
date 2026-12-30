@@ -51,7 +51,9 @@ public static class AvatarCapture
         return playerName;
     }
 
-    private static string? CurrentCardName =>
+    internal static bool Visiting { get; set; }
+
+    internal static string? CurrentCardName => Visiting ? null :
         ResolveCardName(GlobalSettings.AutoUsername, Collections.WorldState.PlayerName);
 
     public static string BuildPath(string dir, string username) =>

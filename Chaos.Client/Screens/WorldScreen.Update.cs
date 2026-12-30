@@ -4,6 +4,7 @@ using Chaos.Client.Controls.Components;
 using Chaos.Client.Data.Utilities;
 using Chaos.Client.Definitions;
 using Chaos.Client.Models;
+using Chaos.Client.Networking.Definitions;
 using Chaos.Client.Rendering;
 using Chaos.Client.Systems;
 using Chaos.Client.Systems.KeyBinds;
@@ -34,6 +35,31 @@ public sealed partial class WorldScreen
             Game.Screens.Switch(new LobbyLoginScreen(true));
 
             return;
+        }
+
+        if (Travel.Active)
+        {
+            var action = Travel.Step(MapPreloaded);
+
+            if (action == TravelAction.Login)
+            {
+                Game.Connection.CancelRedirect();
+                Game.Connection.Client.Disconnect();
+                Game.Screens.Switch(new LobbyLoginScreen(startMessage: "Could not enter the destination world. Please log in again."));
+
+                return;
+            }
+
+            if (action == TravelAction.Replace)
+            {
+                //Switch unloads the source and clears shared state before the first destination packet.
+                Game.Screens.Switch(new WorldScreen { Travel = Travel.Replacement() });
+
+                return;
+            }
+
+            if (action == TravelAction.Wait)
+                return;
         }
 
         //a frame captured for a bug report during the last Draw: open the window now, after the picture was taken

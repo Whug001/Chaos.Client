@@ -5,6 +5,7 @@ using Chaos.Client.Controls.World.Hud.Panel;
 using Chaos.Client.Controls.World.ViewPort;
 using Chaos.Client.Data;
 using Chaos.Client.Models;
+using Chaos.Client.Rendering;
 using Chaos.Client.Rendering.Fishing;
 using Chaos.Client.Rendering.Models;
 using Chaos.Client.Rendering.Utility;
@@ -55,6 +56,18 @@ public sealed partial class WorldScreen
 
     public void Draw(SpriteBatch spriteBatch, GameTime gameTime)
     {
+        if (Travel.Active)
+        {
+            const string message = "Travelling...";
+            var position = new Vector2((ChaosGame.VIRTUAL_WIDTH - TextRenderer.MeasureWidth(message)) / 2,
+                (ChaosGame.VIRTUAL_HEIGHT - TextRenderer.CHAR_HEIGHT) / 2);
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            TextRenderer.DrawText(spriteBatch, position, message, Color.White, false);
+            spriteBatch.End();
+
+            return;
+        }
+
         //sort once per frame — cached via dirty flag, reused by all draw sub-passes
         var sortedEntities = WorldState.CurrentFrame.SortedEntities;
         var seated = SeatedView.IsOn;

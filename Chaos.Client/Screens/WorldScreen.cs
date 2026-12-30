@@ -28,6 +28,7 @@ using Chaos.Client.Controls.World.Popups.QuestLog;
 using Chaos.Client.Controls.World.Popups.Wheel;
 using Chaos.Client.Controls.World.Popups.WorldList;
 using Chaos.Client.Controls.World.ViewPort;
+using Chaos.Client.Data;
 using Chaos.Client.Data.Repositories;
 using Chaos.Client.Definitions;
 using Chaos.Client.Extensions;
@@ -313,6 +314,7 @@ public sealed partial class WorldScreen : IScreen
     private SelfProfileTextEditorControl SelfProfileTextEditor = null!;
     private Direction? QueuedWalkDirection;
     private bool RedirectInProgress;
+    private WorldTravel Travel = null!;
     private TileClickTracker RightClickTracker;
     private RasterizerState ScissorRasterizerState = null!;
 
@@ -368,6 +370,10 @@ public sealed partial class WorldScreen : IScreen
     public void Initialize(ChaosGame game)
     {
         Game = game;
+        Travel ??= new WorldTravel(Game.Connection, TimeProvider.System);
+        Travel.Activate();
+        DataContext.LocalPlayerSettings.ClearCharacter();
+        ClientSettings.BeginWorld();
 
         //cast mode owns the mouse: nothing — spell or item — can be picked up while a spell is armed
         Game.Dispatcher.DragBlocked = () => CastingSystem.IsTargeting;
@@ -1271,7 +1277,7 @@ public sealed partial class WorldScreen : IScreen
         //persist the quest watch snapshot before ResetAll() clears it
         SaveQuestWatchIfDirty();
 
-        WorldState.ResetAll();
+        Travel.Dispose();
 
         MapRenderer.Dispose();
         TabMapRenderer.Dispose();

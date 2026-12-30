@@ -100,9 +100,10 @@ public sealed partial class WorldScreen
             WorldState.PlayerName = args.Name;
             Game.Window.Title = args.Name;
             UpdateHuds(HudOps.SetPlayerName, args.Name);
-            UpdateHuds(HudOps.SetServerName, Game.Connection.ServerName);
-            DataContext.LocalPlayerSettings.Initialize(args.Name);
-            LoadCharacterSettings(args.Name);
+            UpdateHuds(HudOps.SetServerName, Travel.ServerName);
+            var settingsName = Travel.SettingsName(args.Name);
+            DataContext.LocalPlayerSettings.Initialize(settingsName);
+            LoadCharacterSettings(settingsName);
             LoadPlayerFamilyList();
             LoadPlayerFriendList();
             LoadPlayerMacros();
@@ -768,7 +769,7 @@ public sealed partial class WorldScreen
         BoardResponsePopup.Show(message);
     }
 
-    private void HandleRedirectReceived(RedirectInfo _) => RedirectInProgress = true;
+    private void HandleRedirectReceived(RedirectInfo redirect) => RedirectInProgress = true;
 
     private void HandleBoardListReceived()
     {
@@ -1583,7 +1584,7 @@ public sealed partial class WorldScreen
         if (newState == ConnectionState.Disconnected)
             ResetCraneControls();
 
-        if ((newState == ConnectionState.Disconnected) && !RedirectInProgress)
+        if ((newState == ConnectionState.Disconnected) && !RedirectInProgress && !Travel.Active)
             DisconnectPopup.Show("The connection has been dropped. Do you wish to log on again?");
     }
 

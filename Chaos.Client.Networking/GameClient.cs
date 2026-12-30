@@ -140,7 +140,7 @@ public sealed class GameClient : IDisposable
 
         try
         {
-            await Socket.ConnectAsync(host, port, ct);
+            await Socket.ConnectAsync(host, port, ct).ConfigureAwait(false);
         } catch
         {
             DisposeSocket();
@@ -211,6 +211,10 @@ public sealed class GameClient : IDisposable
             }
 
         ReceiveTask = null;
+
+        //No producer remains. A final packet queued during teardown belongs to the old server.
+        while (InboundQueue.TryDequeue(out var stale))
+            ArrayPool<byte>.Shared.Return(stale.Data);
 
         try
         {
