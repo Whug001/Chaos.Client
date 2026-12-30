@@ -50,13 +50,23 @@ internal sealed class WorldTravel : IDisposable
         //A visited world controls display names, but must never choose a settings path.
         var loginName = Connection.AislingName;
 
-        if (string.IsNullOrWhiteSpace(loginName)
-            || loginName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
-            || loginName.EndsWith('.')
-            || loginName.EndsWith(' '))
-            loginName = "Visitor";
+        return Path.Combine(".visits", IsPlainFileName(loginName) ? loginName : "Visitor");
+    }
 
-        return Path.Combine(".visits", loginName);
+    //Windows rules on every system, so a character keeps the same folder name everywhere.
+    private static bool IsPlainFileName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)
+            || name.Any(char.IsControl)
+            || (name.IndexOfAny(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) >= 0)
+            || name.EndsWith('.')
+            || name.EndsWith(' '))
+            return false;
+
+        var stem = name.Split('.')[0].TrimEnd().ToUpperInvariant();
+
+        return stem is not ("CON" or "PRN" or "AUX" or "NUL")
+               && !((stem.Length == 4) && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsDigit(stem[3]));
     }
 
     private void Redirect(RedirectInfo redirect)
@@ -64,9 +74,14 @@ internal sealed class WorldTravel : IDisposable
         if (redirect.TargetState != ConnectionState.World)
             return;
 
+        LastProgress = Clock.GetTimestamp();
+
+        //Servers that keep redirecting to each other share one deadline.
+        if (!Active)
+            Started = LastProgress;
+
         Active = PendingSwitch = true;
         EntryComplete = false;
-        Started = LastProgress = Clock.GetTimestamp();
     }
 
     private void Complete() => EntryComplete = true;

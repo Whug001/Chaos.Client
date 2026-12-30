@@ -445,6 +445,10 @@ public sealed class LocalPlayerSettingsRepository
     /// </summary>
     public void SaveFamilyList(FamilyList family)
     {
+        //a visited world may not have sent the character yet: there is nowhere to save
+        if (!IsInitialized)
+            return;
+
         var lines = new[]
         {
             family.Mother,
@@ -465,13 +469,22 @@ public sealed class LocalPlayerSettingsRepository
     /// <summary>
     ///     Saves friend names to Friendlist.cfg.
     /// </summary>
-    public void SaveFriendList(List<string> names) => File.WriteAllLines(FriendListPath, names.Take(20));
+    public void SaveFriendList(List<string> names)
+    {
+        if (!IsInitialized)
+            return;
+
+        File.WriteAllLines(FriendListPath, names.Take(20));
+    }
 
     /// <summary>
     ///     Saves macro text to Macro.cfg.
     /// </summary>
     public void SaveMacros(string[] macros)
     {
+        if (!IsInitialized)
+            return;
+
         var lines = new string[10];
 
         for (var i = 0; i < 10; i++)
@@ -484,13 +497,22 @@ public sealed class LocalPlayerSettingsRepository
         File.WriteAllLines(MacroPath, lines);
     }
 
-    public void SaveSkillChants(List<SkillChantEntry> entries) => SaveChantBook(SkillBookPath, entries);
+    public void SaveSkillChants(List<SkillChantEntry> entries)
+    {
+        if (!IsInitialized)
+            return;
+
+        SaveChantBook(SkillBookPath, entries);
+    }
 
     /// <summary>
     ///     Saves spell chant entries to SpellBook.cfg.
     /// </summary>
     public void SaveSpellChants(List<SpellChantEntry> entries)
     {
+        if (!IsInitialized)
+            return;
+
         using var writer = new StreamWriter(SpellBookPath, false, Encoding.UTF8);
         writer.NewLine = "\n";
 

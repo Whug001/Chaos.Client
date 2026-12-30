@@ -9,6 +9,8 @@ using Chaos.Packets;
 using Chaos.Packets.Abstractions;
 using Chaos.Client.Systems;
 using Chaos.Client.Collections;
+using Chaos.Client.Data.Repositories;
+using Chaos.Client.Data.Models;
 using Chaos.Client.Networking;
 using Chaos.Client.Networking.Definitions;
 using Chaos.Networking.Abstractions.Definitions;
@@ -70,6 +72,11 @@ public sealed class WorldTransferTests
     [Arguments("..", "Rowan", "Visitor")]
     [Arguments("Rowan.", "Rowan", "Visitor")]
     [Arguments("Rowan ", "Rowan", "Visitor")]
+    [Arguments("Con", "Rowan", "Visitor")]
+    [Arguments("nul.txt", "Rowan", "Visitor")]
+    [Arguments("LPT1", "Rowan", "Visitor")]
+    [Arguments("Connor", "Rowan", "Connor")]
+    [Arguments("Comet", "Rowan", "Comet")]
     public void Visit_settings_use_a_plain_login_name_or_a_safe_fallback(string loginName, string displayName, string expectedName)
     {
         using var manager = new ConnectionManager();
@@ -296,6 +303,47 @@ public sealed class WorldTransferTests
         typeof(ConnectionManager).GetField("TransferConnect", BindingFlags.Instance | BindingFlags.NonPublic)!
                                  .GetValue(manager).Should().BeNull();
         manager.Client.Connected.Should().BeFalse();
+    }
+
+    [Test]
+    public void Servers_redirecting_to_each_other_share_one_deadline()
+    {
+        using var manager = new ConnectionManager();
+        using var first = Listen();
+        using var second = Listen();
+        var travel = new WorldTravel(manager, Time);
+
+        for (var i = 0; i < 6; i++)
+        {
+            Time.Seconds = i * 22;
+            Redirect(manager, (IPEndPoint)(i % 2 == 0 ? first : second).LocalEndpoint, ConnectionState.World);
+            Pump(manager, () => !manager.IsRedirecting);
+            travel.Step(false).Should().Be(TravelAction.Replace);
+            var next = travel.Replacement();
+            travel.Dispose();
+            travel = next;
+        }
+
+        Time.Seconds = 120;
+        travel.Step(false).Should().Be(TravelAction.Login);
+        travel.Dispose();
+    }
+
+    [Test]
+    public void Saves_do_nothing_before_a_character_is_known()
+    {
+        var settings = new LocalPlayerSettingsRepository();
+
+        Action save = () =>
+        {
+            settings.SaveFamilyList(new FamilyList());
+            settings.SaveFriendList(["Rowan"]);
+            settings.SaveMacros(new string[10]);
+            settings.SaveSkillChants([]);
+            settings.SaveSpellChants([]);
+        };
+
+        save.Should().NotThrow();
     }
 
     [Test]
