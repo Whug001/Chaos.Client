@@ -1452,11 +1452,15 @@ public sealed partial class WorldScreen
             ClientSettings.Save();
         };
 
-        //apply saved volume settings
+        //the sliders show the install-wide values until the character's own file is read, but the mixer stays silent
+        //until then. The server sends the map's music, and anything a map script plays on entry, before it sends the
+        //player, and LoadCharacterSettings, which puts the character's own volume on the mixer, waits for the player.
+        //Playing those at the install-wide volume (or the default 5, with no install-wide file) let a character with
+        //sound turned off hear a burst of it on every login
         MainOptions.SetSoundVolume(ClientSettings.SoundVolume);
         MainOptions.SetMusicVolume(ClientSettings.MusicVolume);
-        Game.SoundSystem.SetSoundVolume(ClientSettings.SoundVolume);
-        Game.SoundSystem.SetMusicVolume(ClientSettings.MusicVolume);
+        Game.SoundSystem.SetSoundVolume(0);
+        Game.SoundSystem.SetMusicVolume(0);
     }
 
     private static void ToggleSubPanel(PrefabPanel panel, PrefabPanel sibling1, PrefabPanel sibling2)
