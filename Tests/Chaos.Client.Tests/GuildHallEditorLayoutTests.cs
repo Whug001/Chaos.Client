@@ -180,4 +180,84 @@ public sealed class GuildHallEditorLayoutTests
 
         await Task.CompletedTask;
     }
+
+    [Test]
+    public async Task Undo_button_sits_between_the_title_and_reset()
+    {
+        (GuildHallEditorControl.PAD + GuildHallEditorControl.TITLE_W).Should()
+                                                                      .BeLessThanOrEqualTo(GuildHallEditorControl.UNDO_X);
+        (GuildHallEditorControl.UNDO_X + GuildHallEditorControl.UNDO_W).Should()
+                                                                       .BeLessThanOrEqualTo(GuildHallEditorControl.RESET_X);
+        (GuildHallEditorControl.RESET_X + GuildHallEditorControl.RESET_W).Should()
+                                                                         .BeLessThanOrEqualTo(GuildHallEditorControl.CHECK_X);
+
+        GuildHallEditorControl.VisibleBounds(GuildHallTab.Floors)
+                              .Should()
+                              .Contain(
+                                  new Rectangle(
+                                      GuildHallEditorControl.UNDO_X,
+                                      GuildHallEditorControl.HEADER_Y,
+                                      GuildHallEditorControl.UNDO_W,
+                                      GuildHallEditorControl.HEADER_H));
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Header_controls_do_not_overlap_on_any_tab()
+    {
+        foreach (var tab in Enum.GetValues<GuildHallTab>())
+        {
+            var header = GuildHallEditorControl.VisibleBounds(tab).Take(4).ToList();
+
+            header.Should().HaveCount(4, $"tab {tab} should show title, Undo, Reset and the check");
+
+            for (var i = 0; i < header.Count; i++)
+                for (var j = i + 1; j < header.Count; j++)
+                    header[i].Intersects(header[j]).Should().BeFalse($"tab {tab}: {header[i]} meets {header[j]}");
+        }
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Titles_fit_the_narrowed_title_in_hall_and_home()
+    {
+        foreach (var isHouse in new[] { false, true })
+        {
+            var title = GuildHallEditorControl.TitleFor(isHouse);
+
+            Chaos.Client.Rendering.TextRenderer.MeasureWidth(title)
+                                                 .Should()
+                                                 .BeLessThanOrEqualTo(GuildHallEditorControl.TITLE_W, title);
+        }
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Undo_and_reset_captions_fit_their_buttons()
+    {
+        Chaos.Client.Rendering.TextRenderer.MeasureWidth("Undo")
+                                             .Should()
+                                             .BeLessThanOrEqualTo(GuildHallEditorControl.UNDO_W);
+        Chaos.Client.Rendering.TextRenderer.MeasureWidth("Reset")
+                                             .Should()
+                                             .BeLessThanOrEqualTo(GuildHallEditorControl.RESET_W);
+        Chaos.Client.Rendering.TextRenderer.MeasureWidth("Sure?")
+                                             .Should()
+                                             .BeLessThanOrEqualTo(GuildHallEditorControl.RESET_W);
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Undo_shows_in_halls_and_homes_while_reset_hides_in_homes()
+    {
+        GuildHallEditorControl.IsUndoVisible(isHouse: false).Should().BeTrue();
+        GuildHallEditorControl.IsUndoVisible(isHouse: true).Should().BeTrue();
+        GuildHallEditorControl.IsResetVisible(isHouse: true).Should().BeFalse();
+
+        await Task.CompletedTask;
+    }
 }

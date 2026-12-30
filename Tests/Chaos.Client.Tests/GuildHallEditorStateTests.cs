@@ -815,4 +815,108 @@ public sealed class GuildHallEditorStateTests
 
         await Task.CompletedTask;
     }
+
+    [Test]
+    public async Task Stroke_ids_run_one_to_255_and_wrap_never_zero()
+    {
+        var state = new GuildHallEditorState();
+
+        state.StrokeId.Should().Be(0);
+
+        for (var press = 1; press <= 260; press++)
+            state.StartStroke().Should().Be((byte)(((press - 1) % 255) + 1), $"press {press}");
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Every_packet_of_one_press_carries_that_stroke_id()
+    {
+        var state = new GuildHallEditorState();
+        state.Open(Open());
+
+        state.StartStroke().Should().Be(1);
+        state.ArgsAt(new Point(5, 6))!.StrokeId.Should().Be(1);
+        state.ArgsAt(new Point(6, 6))!.StrokeId.Should().Be(1);
+
+        state.StartStroke().Should().Be(2);
+        state.ArgsAt(new Point(7, 6))!.StrokeId.Should().Be(2);
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Stroke_ids_flow_in_every_tab()
+    {
+        var state = new GuildHallEditorState();
+        state.Open(Open(prefabs: [Dresser()]));
+
+        state.StartStroke();
+        state.ArgsAt(new Point(5, 6))!.StrokeId.Should().Be(state.StrokeId);
+
+        state.SetTab(GuildHallTab.Walls);
+        state.Select(new GuildHallPick(0, 500, 0, null));
+        state.ArgsAt(new Point(5, 6))!.StrokeId.Should().Be(state.StrokeId);
+
+        state.SetTab(GuildHallTab.Prefabs);
+        state.Select(PrefabPick("FG_3588_11488"));
+        state.ArgsAt(new Point(5, 6))!.StrokeId.Should().Be(state.StrokeId);
+
+        state.SetTab(GuildHallTab.Npcs);
+        state.Select(new GuildHallPick(0, 0, 0, "loom"));
+        state.ArgsAt(new Point(5, 6))!.StrokeId.Should().Be(state.StrokeId);
+
+        state.SetTab(GuildHallTab.Defenses);
+        state.SelectedDefense = "spikeTrap";
+        state.ArgsAt(new Point(5, 6))!.StrokeId.Should().Be(state.StrokeId);
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Rect_packets_carry_the_press_stroke_id()
+    {
+        var state = new GuildHallEditorState();
+        state.Open(Open());
+        state.SetTool(GuildHallTool.Rect);
+        state.StartStroke();
+
+        var args = state.RectArgs(new Point(5, 6), new Point(7, 8))!;
+
+        args.Action.Should().Be(GuildHallEditorAction.Rect);
+        args.StrokeId.Should().Be(state.StrokeId);
+        state.StrokeId.Should().NotBe((byte)0);
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Undo_args_ask_for_an_undo()
+    {
+        var state = new GuildHallEditorState();
+        state.Open(Open());
+
+        var args = state.UndoArgs();
+
+        args.Action.Should().Be(GuildHallEditorAction.Undo);
+        ((byte)GuildHallEditorAction.Undo).Should().Be(17);
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Close_restarts_the_stroke_ids()
+    {
+        var state = new GuildHallEditorState();
+        state.Open(Open());
+        state.StartStroke();
+        state.StartStroke();
+
+        state.Close();
+
+        state.StrokeId.Should().Be(0);
+        state.StartStroke().Should().Be(1);
+
+        await Task.CompletedTask;
+    }
 }
