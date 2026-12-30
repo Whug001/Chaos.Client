@@ -45,6 +45,9 @@ public sealed class UserOptions
 
 
     public ChatLanguage ChatLanguage => (ChatLanguage)ChoiceValue(SettingKey.ChatLanguage);
+
+
+    public KeepTormentOrBlessing KeepTormentOrBlessing => (KeepTormentOrBlessing)ChoiceValue(SettingKey.KeepTormentOrBlessing);
     public bool Value(SettingKey key) => Values.TryGetValue(key, out var v) && v;
 
     public int ChoiceValue(SettingKey key) => ChoiceValues.GetValueOrDefault(key);

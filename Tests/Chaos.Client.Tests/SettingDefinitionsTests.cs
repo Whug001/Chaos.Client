@@ -126,14 +126,17 @@ public class SettingDefinitionsTests
         => SettingDefinitions.ByKey(SettingKey.ChatLanguage).Choices.Should().Equal("Off", "English", "Korean (한국어)");
 
     [Test]
-    public void OnlyChatLanguageHasHelp()
+    public void OnlyChatLanguageAndKeepTormentOrBlessingHaveHelp()
     {
         SettingDefinitions.ByKey(SettingKey.ChatLanguage).Help.Should().Equal(
             "Pick English to read Korean chat in English, or Korean to read English chat in Korean. Translations can be wrong.",
             "영어를 고르면 한국어 채팅을 영어로, 한국어를 고르면 영어 채팅을 한국어로 봅니다. 번역은 틀릴 수 있습니다.");
+        SettingDefinitions.ByKey(SettingKey.KeepTormentOrBlessing).Help.Should().Equal(
+            "Stops the other buff from replacing the one you pick.");
 
         SettingDefinitions.All
-                          .Where(definition => definition.Key != SettingKey.ChatLanguage)
+                          .Where(definition => (definition.Key != SettingKey.ChatLanguage)
+                                               && (definition.Key != SettingKey.KeepTormentOrBlessing))
                           .Should()
                           .OnlyContain(definition => definition.Help == null);
     }

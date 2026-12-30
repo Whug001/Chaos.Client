@@ -142,7 +142,8 @@ public enum SettingKey
     CinemaLowerMusic,
     FrameRate,
     ShowCustomChatBubbles,
-    PlainLooks
+    PlainLooks,
+    KeepTormentOrBlessing
 }
 
 /// <summary>
@@ -547,6 +548,20 @@ public static class SettingDefinitions
             Get: () => ClientSettings.ToggleGroupHighlight,
             Set: v => ClientSettings.ToggleGroupHighlight = v,
             Span: SettingSpan.Full),
+        //same round-trip as the chat dropdowns: the index travels in OptionToggleArgs.Value on
+        //UserOption.KeepTormentOrBlessing (34) and comes back in UserOptionsArgs.KeepTormentOrBlessing.
+        //Choices order MUST match KeepTormentOrBlessing (Either, Torment, Blessing).
+        new(
+            SettingKey.KeepTormentOrBlessing,
+            "Keep Torment or Blessing",
+            SettingSection.Interaction,
+            SettingCategory.ServerOption,
+            UserOption.KeepTormentOrBlessing,
+            Span: SettingSpan.Full,
+            Choices: ["Either", "Torment", "Blessing"],
+            GetChoice: () => WorldState.UserOptions.ChoiceValue(SettingKey.KeepTormentOrBlessing),
+            SetChoice: i => WorldState.UserOptions.SelectChoice(SettingKey.KeepTormentOrBlessing, i),
+            Help: ["Stops the other buff from replacing the one you pick."]),
 
         //── Hotbars ──
         //four bars, each shown, turned on its side and sized on its own; one switch for all their backings, like the
