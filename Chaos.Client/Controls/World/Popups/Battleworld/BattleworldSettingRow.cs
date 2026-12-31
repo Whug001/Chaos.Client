@@ -31,7 +31,7 @@ public sealed class BattleworldSettingRow
 
     private BattleworldSetting? Setting;
 
-    public BattleworldSettingRow(UIPanel group, int left, int top, int slot, BattleworldLobbyControl owner)
+    public BattleworldSettingRow(UIPanel group, int left, int top, Action<string, string> sendSettingText)
     {
         Label = new UILabel
         {
@@ -44,16 +44,16 @@ public sealed class BattleworldSettingRow
         };
         group.AddChild(Label);
 
-        BoolButton = new CustomButton("True", 92) { X = left + 176, Y = top };
+        BoolButton = new CustomButton("On", 92) { X = left + 176, Y = top };
         BoolButton.Clicked += () =>
         {
             if (Setting is { } setting)
-                owner.SendSettingText(setting.Key, BattleworldLobbyState.FlipBoolean(setting.CurrentValue));
+                sendSettingText(setting.Key, BattleworldLobbyState.FlipBoolean(setting.CurrentValue));
         };
         group.AddChild(BoolButton);
 
         PrevButton = new CustomButton("<", 28) { X = left + 176, Y = top };
-        PrevButton.Clicked += () => Step(owner, -1);
+        PrevButton.Clicked += () => Step(sendSettingText, -1);
         group.AddChild(PrevButton);
 
         ValueLabel = new UILabel
@@ -69,7 +69,7 @@ public sealed class BattleworldSettingRow
         group.AddChild(ValueLabel);
 
         NextButton = new CustomButton(">", 28) { X = left + 412, Y = top };
-        NextButton.Clicked += () => Step(owner, 1);
+        NextButton.Clicked += () => Step(sendSettingText, 1);
         group.AddChild(NextButton);
 
         Box = new CustomTextBox
@@ -90,7 +90,7 @@ public sealed class BattleworldSettingRow
         ApplyButton.Clicked += () =>
         {
             if (Setting is { } setting)
-                owner.SendSettingText(setting.Key, Box.Text);
+                sendSettingText(setting.Key, Box.Text);
         };
         group.AddChild(ApplyButton);
     }
@@ -103,11 +103,15 @@ public sealed class BattleworldSettingRow
 
     public string BoxText => Box.Text;
 
-    private void Step(BattleworldLobbyControl owner, int direction)
+    private void Step(Action<string, string> sendSettingText, int direction)
     {
         if ((Setting is { } setting) && (BattleworldLobbyState.NextAllowedValue(setting, direction) is { } value))
-            owner.SendSettingText(setting.Key, value);
+            sendSettingText(setting.Key, value);
     }
+
+    /// <summary>Which choice controls show: a truncated allowed list is typed, a complete one is stepped through.</summary>
+    internal static (bool Steppers, bool ValueLabel, bool Box) ChoiceControls(bool hasAllowedValues, uint omitted)
+        => omitted > 0 ? (false, false, true) : (hasAllowedValues, true, false);
 
     /// <summary>Shows a setting with its kind's control. A null setting hides the row. A focused box keeps its half-typed text.</summary>
     public void Bind(BattleworldSetting? setting, bool canEdit, bool pending)
@@ -138,17 +142,19 @@ public sealed class BattleworldSettingRow
             case BattleworldSettingKind.Boolean:
                 BoolButton.Visible = true;
                 BoolButton.Enabled = canEdit && !pending;
-                BoolButton.Caption = setting.CurrentValue.Equals("true", StringComparison.OrdinalIgnoreCase) ? "True" : "False";
+                BoolButton.Caption = BattleworldLobbyState.BooleanCaption(setting.CurrentValue);
                 break;
             case BattleworldSettingKind.Choice:
-                PrevButton.Visible = setting.AllowedValues.Items.Count > 0;
-                NextButton.Visible = setting.AllowedValues.Items.Count > 0;
-                ValueLabel.Visible = true;
+            {
+                var (steppers, valueLabel, box) = ChoiceControls(setting.AllowedValues.Items.Count > 0, setting.AllowedValues.Omitted);
+                PrevButton.Visible = steppers;
+                NextButton.Visible = steppers;
+                ValueLabel.Visible = valueLabel;
                 ValueLabel.Text = setting.CurrentValue;
                 PrevButton.Enabled = canEdit && !pending;
                 NextButton.Enabled = canEdit && !pending;
 
-                if (setting.AllowedValues.Omitted > 0)
+                if (box)
                 {
                     Box.Visible = true;
                     ApplyButton.Visible = true;
@@ -156,6 +162,7 @@ public sealed class BattleworldSettingRow
                 }
 
                 break;
+            }
             default:
                 Box.Visible = true;
                 ApplyButton.Visible = true;

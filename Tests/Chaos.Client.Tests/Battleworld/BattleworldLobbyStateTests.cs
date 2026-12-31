@@ -64,7 +64,7 @@ public class BattleworldLobbyStateTests
     {
         var state = StateWith(Snapshot(room: Room()));
         state.SelectGame("ft");
-        state.Page("game", 0, 2, BattleworldLobbyLayout.LIST_ROWS);
+        state.Page("game", 0, 2, 7);
         state.DraftRoomInvite = "Mara";
         state.SetSettingDraft(state.Snapshot!.MyRoom!.Settings.Items[0], "7");
 
@@ -462,6 +462,104 @@ public class BattleworldLobbyStateTests
         BattleworldLobbyState.NextAllowedValue(choice, -1).Should().Be("Free");
         BattleworldLobbyState.FlipBoolean("true").Should().Be("false");
         BattleworldLobbyState.FlipBoolean("false").Should().Be("true");
+
+        await Task.CompletedTask;
+    }
+
+    private static BattleworldRecords RecordsWithFilters(int filterCount, BattleworldRecordsType type = BattleworldRecordsType.MyStatistics)
+        => new()
+        {
+            Type = type,
+            Page = 0,
+            PageCount = 1,
+            Title = "Records",
+            Headers = List("Value"),
+            Rows = List(new BattleworldRecordRow { Cells = List("1") }),
+            Filters = new BattleworldList<BattleworldRecordsFilter>
+            {
+                Items = Enumerable.Range(0, filterCount)
+                                  .Select(i => new BattleworldRecordsFilter { GameKey = $"g{i}", Label = $"Filter {i}" })
+                                  .ToList()
+            }
+        };
+
+    [Test]
+    public async Task Choosing_a_records_filter_resets_the_filter_scroll()
+    {
+        var state = StateWith(Snapshot());
+        state.ApplyRecords(RecordsWithFilters(12));
+        state.Page("filter", 1, 12, 4);
+        state.Page("filter", 1, 12, 4);
+        state.RecordsFilterFirst.Should().Be(8);
+
+        state.TrySelectRecordsFilter(new BattleworldRecordsFilter { GameKey = "g9", Label = "Filter 9" }, 1000, out _).Should().BeTrue();
+        state.RecordsFilterFirst.Should().Be(0, "the new page's filters start at the first page");
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Records_arrival_clamps_the_filter_scroll()
+    {
+        var state = StateWith(Snapshot());
+        state.ApplyRecords(RecordsWithFilters(12));
+        state.Page("filter", 1, 12, 4);
+        state.Page("filter", 1, 12, 4);
+        state.RecordsFilterFirst.Should().Be(8);
+
+        state.ApplyRecords(RecordsWithFilters(5));
+        state.RecordsFilterFirst.Should().Be(1, "five filters show four at a time, so the last page starts at the second filter");
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Snapshot_arrival_clamps_the_records_filter_scroll()
+    {
+        var state = StateWith(Snapshot());
+        state.ApplyRecords(RecordsWithFilters(6));
+        state.Page("filter", 1, 20, 4);
+        state.RecordsFilterFirst.Should().Be(4);
+
+        state.ApplySnapshot(Snapshot(sequence: 2), "You", 2000).Should().BeTrue();
+        state.RecordsFilterFirst.Should().Be(2, "six filters show four at a time");
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Setting_scroll_clamps_to_the_shown_page()
+    {
+        var state = StateWith(Snapshot(room: Room()));
+        state.Page("setting", 1, 10, 2);
+        state.SettingFirst.Should().Be(2);
+
+        state.ClampSettingFirst(3, 2);
+        state.SettingFirst.Should().Be(1, "three settings showing two at a time start no later than the second");
+
+        state.ClampSettingFirst(0, 2);
+        state.SettingFirst.Should().Be(0);
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Boolean_settings_read_on_and_off()
+    {
+        BattleworldLobbyState.BooleanCaption("true").Should().Be("On");
+        BattleworldLobbyState.BooleanCaption("false").Should().Be("Off");
+        BattleworldLobbyState.BooleanCaption("anything else").Should().Be("Off");
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Tick_with_nothing_pending_changes_nothing()
+    {
+        var state = StateWith(Snapshot());
+
+        state.Tick(999999).Should().BeFalse();
+        state.HasNotice.Should().BeFalse();
 
         await Task.CompletedTask;
     }

@@ -23,14 +23,12 @@ public sealed partial class WorldScreen
     private void WireBattleworld()
     {
         Game.Connection.OnBattleworldDisplay += HandleBattleworldDisplay;
-        Game.Connection.OnMapChangePending += ResetBattleworld;
         Game.Connection.StateChanged += HandleBattleworldStateChanged;
     }
 
     private void UnwireBattleworld()
     {
         Game.Connection.OnBattleworldDisplay -= HandleBattleworldDisplay;
-        Game.Connection.OnMapChangePending -= ResetBattleworld;
         Game.Connection.StateChanged -= HandleBattleworldStateChanged;
 
         if (BattleworldWindow is not null)
@@ -43,7 +41,10 @@ public sealed partial class WorldScreen
             ResetBattleworld();
     }
 
-    /// <summary>Closes the window and forgets everything: a map server change or a disconnect ends the lobby session.</summary>
+    /// <summary>
+    ///     Closes the window and forgets everything. Only a disconnect or login ends the session (which also covers
+    ///     the trip to and from Unora): an ordinary map change, even inside Battleworld, keeps the lobby state.
+    /// </summary>
     private void ResetBattleworld()
     {
         BattleworldState.Reset();
@@ -83,7 +84,14 @@ public sealed partial class WorldScreen
                     var window = EnsureBattleworldWindow();
 
                     if (BattleworldState.ApplySnapshot(snapshot, Game.Connection.AislingName, BattleworldNowMs()))
-                        window.Refresh();
+                    {
+                        //in a match or watching one the window covers the screen, so it hides itself (the state
+                        //is kept; the player may open it again)
+                        if (snapshot.Activity.Type is BattleworldActivityType.Match or BattleworldActivityType.Watching)
+                            window.Hide();
+                        else
+                            window.Refresh();
+                    }
                 }
 
                 return;

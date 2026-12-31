@@ -179,6 +179,9 @@ public sealed class BattleworldLobbyState
             ? SelectedPartyMember
             : party.FirstOrDefault()?.Name;
 
+        if (CurrentRecords is { } heldRecords)
+            ClampRecordsFilterFirst(heldRecords.Filters.Items.Count);
+
         GameFirst = ClampFirst(GameFirst, snapshot.Games.Items.Count);
         RoomFirst = ClampFirst(RoomFirst, snapshot.OpenRooms.Items.Count);
         WatchFirst = ClampFirst(WatchFirst, snapshot.WatchableMatches.Items.Count);
@@ -211,6 +214,9 @@ public sealed class BattleworldLobbyState
     /// <summary>Expires pending actions older than <see cref="PENDING_TIMEOUT_MS" />. Returns true when anything expired (the notice line changed).</summary>
     public bool Tick(long nowMs)
     {
+        if (Pending.Count == 0)
+            return false;
+
         var expired = Pending.Where(p => (nowMs - p.Value.SentMs) > PENDING_TIMEOUT_MS)
                              .Select(p => p.Key)
                              .ToList();
@@ -270,19 +276,19 @@ public sealed class BattleworldLobbyState
     public void SelectGame(string? key)
     {
         SelectedGameKey = key;
-        GameFirst = EnsureVisible(GameFirst, Snapshot?.Games.Items.Select(g => g.Key).ToList() ?? [], BattleworldLobbyLayout.LIST_ROWS, v => v.Equals(key, StringComparison.Ordinal));
+        GameFirst = EnsureVisible(GameFirst, Snapshot?.Games.Items.Select(g => g.Key).ToList() ?? [], BattleworldLobbyLayout.PlayRows(0), v => v.Equals(key, StringComparison.Ordinal));
     }
 
     public void SelectRoom(Guid? id)
     {
         SelectedRoomId = id;
-        RoomFirst = EnsureVisible(RoomFirst, Snapshot?.OpenRooms.Items.Select(r => (object)r.Id).ToList() ?? [], BattleworldLobbyLayout.LIST_ROWS, v => v.Equals(id));
+        RoomFirst = EnsureVisible(RoomFirst, Snapshot?.OpenRooms.Items.Select(r => (object)r.Id).ToList() ?? [], BattleworldLobbyLayout.RoomsRows(0), v => v.Equals(id));
     }
 
     public void SelectWatch(Guid? id)
     {
         SelectedWatchId = id;
-        WatchFirst = EnsureVisible(WatchFirst, Snapshot?.WatchableMatches.Items.Select(m => (object)m.Id).ToList() ?? [], BattleworldLobbyLayout.LIST_ROWS, v => v.Equals(id));
+        WatchFirst = EnsureVisible(WatchFirst, Snapshot?.WatchableMatches.Items.Select(m => (object)m.Id).ToList() ?? [], BattleworldLobbyLayout.WatchRows(0), v => v.Equals(id));
     }
 
     public void SelectRoomMember(string? name)
@@ -327,6 +333,13 @@ public sealed class BattleworldLobbyState
             case "setting": SettingFirst = next; break;
             case "filter": RecordsFilterFirst = next; break;
         }
+    }
+
+    /// <summary>Keeps the setting scroll inside the page actually shown (fewer rows show when invitations are up).</summary>
+    public void ClampSettingFirst(int count, int pageSize)
+    {
+        var maxFirst = Math.Max(0, count - Math.Max(1, pageSize));
+        SettingFirst = Math.Clamp(SettingFirst, 0, maxFirst);
     }
 
     /// <summary>The first shown row adjusted so <paramref name="first" /> still shows the selection after a snapshot.</summary>
@@ -891,6 +904,9 @@ public sealed class BattleworldLobbyState
     {
         RecordsByType[records.Type] = records;
 
+        if (records.Type == RecordsTab)
+            ClampRecordsFilterFirst(records.Filters.Items.Count);
+
         if (RecordsRequests.TryGetValue(records.Type, out var request))
             RecordsRequests[records.Type] = request with { HasData = true };
         else
@@ -932,6 +948,7 @@ public sealed class BattleworldLobbyState
     public bool TrySelectRecordsFilter(BattleworldRecordsFilter filter, long nowMs, out BattleworldActionArgs args)
     {
         args = null!;
+        RecordsFilterFirst = 0;
         RecordsRequests[RecordsTab] = new RecordsRequest(filter.GameKey, filter.SeasonKey, false);
         return TryRecordsPage(RecordsTab, 0, filter.GameKey, filter.SeasonKey, nowMs, out args);
     }
@@ -1002,9 +1019,19 @@ public sealed class BattleworldLobbyState
         return values[next];
     }
 
+    private void ClampRecordsFilterFirst(int filterCount)
+    {
+        var pageSize = BattleworldLobbyLayout.RECORD_FILTER_BUTTONS;
+        RecordsFilterFirst = Math.Clamp(RecordsFilterFirst, 0, Math.Max(0, filterCount - pageSize));
+    }
+
     /// <summary>True for the invariant boolean spelling the contract uses.</summary>
     public static string FlipBoolean(string current)
         => current.Equals("true", StringComparison.OrdinalIgnoreCase) ? "false" : "true";
+
+    /// <summary>How a boolean setting reads in the window.</summary>
+    public static string BooleanCaption(string current)
+        => current.Equals("true", StringComparison.OrdinalIgnoreCase) ? "On" : "Off";
 }
 
 

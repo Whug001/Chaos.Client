@@ -1,5 +1,6 @@
 ﻿#region
 using Chaos.Client.Controls.Components;
+using Chaos.Client.Data;
 using Chaos.Client.Utilities;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -49,6 +50,27 @@ public sealed class CustomButton : UIPanel
 
     public string Caption { get => Label.Text; set => Label.Text = value; }
 
+    /// <summary>Resizes the button, rebuilding its frame at the new width. The team buttons resize as the team count changes.</summary>
+    public void SetWidth(int width)
+    {
+        if ((width == Width) || (width <= 0))
+            return;
+
+        Width = width;
+        Label.Width = width;
+
+        var oldFrame = Frame;
+        var oldDim = FrameDim;
+        Frame = BuildFrame(width, HEIGHT, false);
+        FrameDim = BuildFrame(width, HEIGHT, true);
+
+        if (Background == oldFrame)
+            Background = Frame;
+
+        oldFrame?.Dispose();
+        oldDim?.Dispose();
+    }
+
 
     /// <summary>Shows the caption in gold, for the current pick in a group of buttons (the bug report categories).</summary>
     public bool Selected { get; set; }
@@ -76,6 +98,15 @@ public sealed class CustomButton : UIPanel
         if (!Visible)
             return;
 
+        //the frame is built in the constructor when the game data is already loaded; a button built
+        //before that (or headless) builds it on first draw instead of failing to construct
+        if (Frame is null)
+        {
+            Frame = BuildFrame(Width, HEIGHT, false);
+            FrameDim = BuildFrame(Width, HEIGHT, true);
+            Background = Frame;
+        }
+
         var bg = Enabled && !Pressed ? Frame : FrameDim;
 
         if (Background != bg)
@@ -101,8 +132,11 @@ public sealed class CustomButton : UIPanel
 
     private static Color Dim(Color c) => new((byte)(c.R / 2), (byte)(c.G / 2), (byte)(c.B / 2), c.A);
 
-    private static Texture2D BuildFrame(int w, int h, bool dim)
+    private static Texture2D? BuildFrame(int w, int h, bool dim)
     {
+        if (DataContext.UserControls is null)
+            return null;
+
         using var snapshot = DialogFrame.BuildRecessedImage(FillColor, w, h);
 
         if (!dim)

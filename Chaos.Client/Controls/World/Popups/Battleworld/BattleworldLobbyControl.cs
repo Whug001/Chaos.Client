@@ -59,8 +59,10 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     private readonly UIPanel RecordsGroup;
     private readonly UIPanel[] TabGroups;
 
-    private long NowMs;
+    private readonly long ClockStartTick = Environment.TickCount64;
     private long LastClockSecond = -1;
+    private UIPanel? VisibleGroup;
+    private Guid? JoinPasswordRoomId;
     private int _shownInvitations;
     private int _roomMembersShown = BattleworldLobbyLayout.MEMBER_ROWS;
     private UIPanel _roomLowerGroup = null!;
@@ -83,12 +85,11 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
         ActivityLabel = Caption(string.Empty, BattleworldLobbyLayout.LEFT, BattleworldLobbyLayout.STATUS_TOP + 5, BattleworldLobbyLayout.STATUS_WIDTH);
 
-        var activityX = BattleworldLobbyLayout.LEFT + BattleworldLobbyLayout.STATUS_WIDTH + GAP;
-        ActivityButton = AddButton(string.Empty, BattleworldLobbyLayout.ACTIVITY_BUTTON_WIDTH, activityX, BattleworldLobbyLayout.STATUS_TOP, OnActivityClicked);
+        ActivityButton = AddButton(string.Empty, BattleworldLobbyLayout.ACTIVITY_BUTTON_WIDTH, BattleworldLobbyLayout.ACTIVITY_BUTTON_X, BattleworldLobbyLayout.STATUS_TOP, OnActivityClicked);
         ReturnButton = AddButton(
             "Return to Unora",
             BattleworldLobbyLayout.RETURN_BUTTON_WIDTH,
-            activityX + BattleworldLobbyLayout.ACTIVITY_BUTTON_WIDTH + GAP,
+            BattleworldLobbyLayout.RETURN_BUTTON_X,
             BattleworldLobbyLayout.STATUS_TOP,
             OnReturnClicked);
 
@@ -150,8 +151,13 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     /// <summary>Raised with every action the window sends, sequence already assigned by the state.</summary>
     public event Action<BattleworldActionArgs>? ActionRequested;
 
-    /// <summary>The window's clock in milliseconds, accumulated from game time; the state counts its clocks from it.</summary>
-    public long CurrentMs => NowMs;
+    /// <summary>
+    ///     The window's clock in milliseconds from a wall clock, so it keeps counting while the window is hidden
+    ///     (the framework never updates invisible children); the state counts its clocks from it.
+    /// </summary>
+    public long CurrentMs => Environment.TickCount64 - ClockStartTick;
+
+    private long NowMs => CurrentMs;
 
     /// <summary>Shows the window over its current state.</summary>
     public void ShowLobby()
@@ -188,10 +194,15 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     public override void Update(GameTime gameTime)
     {
-        NowMs += (long)gameTime.ElapsedGameTime.TotalMilliseconds;
+        base.Update(gameTime);
 
         if (!Visible)
+        {
+            //the clock is a wall clock, so pending actions still expire on time while hidden; the next
+            //Refresh (on reopen or the next snapshot) shows the outcome
+            State.Tick(NowMs);
             return;
+        }
 
         SyncDraftsFromBoxes();
 
@@ -281,10 +292,13 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         return (prev, next, label);
     }
 
-    private static void GroupHeaders(UIPanel group, int top, IReadOnlyList<(string Header, int X, int Width)> columns)
+    private static void GroupHeaders(UIPanel group, int top, IReadOnlyList<int> widths, params string[] headers)
     {
-        foreach (var (header, x, width) in columns)
-            GroupCaption(group, header, BattleworldLobbyLayout.LEFT + x + 4, top, width - 8, color: LegendColors.Gold);
+        for (var i = 0; i < headers.Length; i++)
+        {
+            var width = i < widths.Count ? widths[i] : 0;
+            GroupCaption(group, headers[i], BattleworldLobbyLayout.LEFT + BattleworldLobbyLayout.ColumnLeft(widths, i) + 4, top, Math.Max(0, width - 8), color: LegendColors.Gold);
+        }
     }
 
     private static void ApplyButton(CustomButton button, string caption, bool enabled, bool pending)
@@ -362,6 +376,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     private CustomButton _playPrevButton = null!;
     private CustomButton _playNextButton = null!;
     private UILabel _playPageLabel = null!;
+    private int _playRowsShown = BattleworldLobbyLayout.PlayRows(0);
 
     private UIPanel BuildPlayGroup(out CustomTextBox createPasswordBox, out CustomButton accessButton)
     {
@@ -369,10 +384,9 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         const int headerTop = 0;
         const int rowsTop = headerTop + BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
 
-        GroupHeaders(group, headerTop,
-                     [("Game", 0, 240), ("Players", 240, 100), ("Queued", 340, 110), ("Playing", 450, 118)]);
+        GroupHeaders(group, headerTop, BattleworldLobbyLayout.PlayColumns, "Game", "Players", "Queued", "Playing");
 
-        var rows = GroupRows(group, BattleworldLobbyLayout.LIST_ROWS, rowsTop, 4, slot =>
+        var rows = GroupRows(group, BattleworldLobbyLayout.PlayRows(0), rowsTop, 4, slot =>
         {
             var games = State.Snapshot?.Games.Items ?? [];
 
@@ -384,14 +398,14 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         });
         GameRows = rows;
         for (var i = 0; i < rows.Length; i++)
-            rows[i].SetWidths([240, 100, 110, 118]);
+            rows[i].SetWidths(BattleworldLobbyLayout.PlayColumns);
 
         _playEmptyLabel = GroupCaption(group, "No games listed. Battleworld is quiet right now.", BattleworldLobbyLayout.LEFT, rowsTop + 40, BattleworldLobbyLayout.INNER_WIDTH, HorizontalAlignment.Center, LegendColors.Gray);
 
-        var pagerTop = rowsTop + (BattleworldLobbyLayout.LIST_ROWS * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
+        var pagerTop = rowsTop + (_playRowsShown * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
         (_playPrevButton, _playNextButton, _playPageLabel) = GroupPager(group, pagerTop, dir =>
         {
-            State.Page("game", dir, State.Snapshot?.Games.Items.Count ?? 0, BattleworldLobbyLayout.LIST_ROWS);
+            State.Page("game", dir, State.Snapshot?.Games.Items.Count ?? 0, _playRowsShown);
             Refresh();
         });
 
@@ -460,16 +474,17 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     private CustomButton _roomPrevButton = null!;
     private CustomButton _roomNextButton = null!;
     private UILabel _roomPageLabel = null!;
+    private UILabel _joinCodeLabel = null!;
+    private int _roomsRowsShown = BattleworldLobbyLayout.RoomsRows(0);
 
     private UIPanel BuildRoomsGroup(out CustomTextBox joinPasswordBox, out CustomTextBox joinCodeBox, out CustomTextBox joinCodePasswordBox)
     {
         var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
         const int rowsTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
 
-        GroupHeaders(group, 0,
-                     [("Game", 0, 180), ("Host", 180, 180), ("Players", 360, 100), ("Access", 460, 108)]);
+        GroupHeaders(group, 0, BattleworldLobbyLayout.RoomsColumns, "Game", "Host", "Players", "Access");
 
-        var rows = GroupRows(group, BattleworldLobbyLayout.LIST_ROWS, rowsTop, 4, slot =>
+        var rows = GroupRows(group, BattleworldLobbyLayout.RoomsRows(0), rowsTop, 4, slot =>
         {
             var rooms = State.Snapshot?.OpenRooms.Items ?? [];
 
@@ -481,14 +496,14 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         });
         RoomRows = rows;
         for (var i = 0; i < rows.Length; i++)
-            rows[i].SetWidths([180, 180, 100, 108]);
+            rows[i].SetWidths(BattleworldLobbyLayout.RoomsColumns);
 
         _roomEmptyLabel = GroupCaption(group, "No open rooms. Create one from Play.", BattleworldLobbyLayout.LEFT, rowsTop + 40, BattleworldLobbyLayout.INNER_WIDTH, HorizontalAlignment.Center, LegendColors.Gray);
 
-        var pagerTop = rowsTop + (BattleworldLobbyLayout.LIST_ROWS * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
+        var pagerTop = rowsTop + (_roomsRowsShown * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
         (_roomPrevButton, _roomNextButton, _roomPageLabel) = GroupPager(group, pagerTop, dir =>
         {
-            State.Page("room", dir, State.Snapshot?.OpenRooms.Items.Count ?? 0, BattleworldLobbyLayout.LIST_ROWS);
+            State.Page("room", dir, State.Snapshot?.OpenRooms.Items.Count ?? 0, _roomsRowsShown);
             Refresh();
         });
 
@@ -498,7 +513,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         _roomJoinButton = GroupButton(group, "Join Room", 110, BattleworldLobbyLayout.LEFT + 238, joinTop, OnJoinRoomClicked);
 
         var codeTop = joinTop + BOX_HEIGHT + 10;
-        GroupCaption(group, "Code", BattleworldLobbyLayout.LEFT, codeTop + 5, 40);
+        _joinCodeLabel = GroupCaption(group, "Code", BattleworldLobbyLayout.LEFT, codeTop + 5, 40);
         joinCodeBox = GroupBox(group, "Room code", BattleworldLobbyLayout.LEFT + 46, codeTop, 130);
         joinCodePasswordBox = GroupBox(group, "Password (if any)", BattleworldLobbyLayout.LEFT + 182, codeTop, 160, masked: true);
         _joinByCodeButton = GroupButton(group, "Join by Code", 118, BattleworldLobbyLayout.LEFT + 348, codeTop, OnJoinByCodeClicked);
@@ -548,12 +563,14 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     private UILabel _roomMembersOmittedLabel = null!;
     private CustomButton _memberPrevButton = null!;
     private CustomButton _memberNextButton = null!;
-    private readonly CustomButton[] TeamButtons = new CustomButton[9];
+    private readonly CustomButton[] TeamButtons = new CustomButton[BattleworldLobbyLayout.MAX_TEAM_BUTTONS];
     private UILabel _teamCaption = null!;
     private readonly BattleworldSettingRow[] SettingRows = new BattleworldSettingRow[BattleworldLobbyLayout.SETTING_ROWS];
     private CustomButton _settingPrevButton = null!;
     private CustomButton _settingNextButton = null!;
     private UILabel _settingOmittedLabel = null!;
+    private UILabel _memberPageLabel = null!;
+    private UILabel _settingPageLabel = null!;
 
     private UIPanel BuildRoomGroup(out CustomTextBox inviteBox)
     {
@@ -568,7 +585,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         });
 
         var membersTop = 24;
-        GroupHeaders(group, membersTop, [("Player", 0, 200), ("Team", 200, 100), ("Ready", 300, 100), ("", 400, 168)]);
+        GroupHeaders(group, membersTop, BattleworldLobbyLayout.MemberColumns, "Player", "Team", "Ready", "");
 
         var rows = GroupRows(group, BattleworldLobbyLayout.MEMBER_ROWS, membersTop + BattleworldLobbyLayout.LIST_HEADER_HEIGHT, 4, slot =>
         {
@@ -582,17 +599,19 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         });
         MemberRows = rows;
         for (var i = 0; i < rows.Length; i++)
-            rows[i].SetWidths([200, 100, 100, 168]);
+            rows[i].SetWidths(BattleworldLobbyLayout.MemberColumns);
 
         var memberPagerTop = membersTop + BattleworldLobbyLayout.LIST_HEADER_HEIGHT + (BattleworldLobbyLayout.MEMBER_ROWS * BattleworldLobbyLayout.ROW_HEIGHT) + 2;
-        (_memberPrevButton, _memberNextButton, var memberPageLabel) = GroupPager(group, memberPagerTop, dir =>
+        (_memberPrevButton, _memberNextButton, _memberPageLabel) = GroupPager(group, memberPagerTop, dir =>
         {
             State.Page("member", dir, State.Snapshot?.MyRoom?.Members.Items.Count ?? 0, _roomMembersShown);
             Refresh();
         });
         _memberPrevButton.X = left + BattleworldLobbyLayout.INNER_WIDTH - 62;
         _memberNextButton.X = left + BattleworldLobbyLayout.INNER_WIDTH - 28;
-        memberPageLabel.Visible = false;
+        _memberPageLabel.X = left + 210;
+        _memberPageLabel.Width = 150;
+        _memberPageLabel.HorizontalAlignment = HorizontalAlignment.Right;
         _roomMembersOmittedLabel = GroupCaption(group, string.Empty, left + 420, memberPagerTop + 5, 110, color: LegendColors.Gray);
 
         var teamTop = memberPagerTop + BattleworldLobbyLayout.PAGER_HEIGHT + 2;
@@ -603,7 +622,8 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         for (var i = 0; i < TeamButtons.Length; i++)
         {
             var team = i - 1;
-            TeamButtons[i] = GroupButton(_roomLowerGroup, i == 0 ? "Auto" : $"Team {i}", 58, left + 48 + (i * 62), teamTop, () =>
+            //positions and widths are set in RefreshRoom from the room's team count; created hidden at the two-team size
+            TeamButtons[i] = GroupButton(_roomLowerGroup, i == 0 ? "Auto" : $"Team {i}", BattleworldLobbyLayout.TeamButtonWidth(2), BattleworldLobbyLayout.TeamButtonX(i, 2), teamTop, () =>
             {
                 if (Send(State.TryChooseTeam(team, NowMs, out var args), args))
                     Refresh();
@@ -613,18 +633,20 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
         var settingsTop = teamTop + BOX_HEIGHT + 8;
         GroupCaption(_roomLowerGroup, "Settings", left, settingsTop, 200, color: LegendColors.Gold);
-        (_settingPrevButton, _settingNextButton, var settingPageLabel) = GroupPager(_roomLowerGroup, settingsTop - 4, dir =>
+        (_settingPrevButton, _settingNextButton, _settingPageLabel) = GroupPager(_roomLowerGroup, settingsTop - 4, dir =>
         {
-            State.Page("setting", dir, State.Snapshot?.MyRoom?.Settings.Items.Count ?? 0, BattleworldLobbyLayout.SETTING_ROWS);
+            State.Page("setting", dir, State.Snapshot?.MyRoom?.Settings.Items.Count ?? 0, BattleworldLobbyLayout.SettingsShown(_shownInvitations));
             Refresh();
         });
         _settingPrevButton.X = left + BattleworldLobbyLayout.INNER_WIDTH - 62;
         _settingNextButton.X = left + BattleworldLobbyLayout.INNER_WIDTH - 28;
-        settingPageLabel.Visible = false;
+        _settingPageLabel.X = left + BattleworldLobbyLayout.INNER_WIDTH - 62 - 156;
+        _settingPageLabel.Width = 150;
+        _settingPageLabel.HorizontalAlignment = HorizontalAlignment.Right;
 
         for (var i = 0; i < SettingRows.Length; i++)
         {
-            var row = new BattleworldSettingRow(_roomLowerGroup, left, settingsTop + BattleworldLobbyLayout.LIST_HEADER_HEIGHT + (i * 24), i, this);
+            var row = new BattleworldSettingRow(_roomLowerGroup, left, settingsTop + BattleworldLobbyLayout.LIST_HEADER_HEIGHT + (i * 24), SendSettingText);
             SettingRows[i] = row;
         }
 
@@ -674,6 +696,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     private CustomButton _partyPrevButton = null!;
     private CustomButton _partyNextButton = null!;
     private UILabel _partyPageLabel = null!;
+    private int _partyRowsShown = BattleworldLobbyLayout.PartyRows(0);
 
     private UIPanel BuildPartyGroup(out CustomTextBox inviteBox)
     {
@@ -681,9 +704,9 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         const int left = BattleworldLobbyLayout.LEFT;
         const int rowsTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
 
-        GroupHeaders(group, 0, [("Player", 0, 260), ("", 260, 308)]);
+        GroupHeaders(group, 0, BattleworldLobbyLayout.PartyColumns, "Player", "");
 
-        var rows = GroupRows(group, BattleworldLobbyLayout.MEMBER_ROWS, rowsTop, 2, slot =>
+        var rows = GroupRows(group, BattleworldLobbyLayout.PartyRows(0), rowsTop, 2, slot =>
         {
             var members = State.Snapshot?.MyParty?.Members.Items ?? [];
 
@@ -695,14 +718,14 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         });
         PartyRows = rows;
         for (var i = 0; i < rows.Length; i++)
-            rows[i].SetWidths([260, 308]);
+            rows[i].SetWidths(BattleworldLobbyLayout.PartyColumns);
 
         _partyEmptyLabel = GroupCaption(group, "No party yet. Invite a player by name to start one.", left, rowsTop + 40, BattleworldLobbyLayout.INNER_WIDTH, HorizontalAlignment.Center, LegendColors.Gray);
 
-        var pagerTop = rowsTop + (BattleworldLobbyLayout.MEMBER_ROWS * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
+        var pagerTop = rowsTop + (_partyRowsShown * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
         (_partyPrevButton, _partyNextButton, _partyPageLabel) = GroupPager(group, pagerTop, dir =>
         {
-            State.Page("party", dir, State.Snapshot?.MyParty?.Members.Items.Count ?? 0, BattleworldLobbyLayout.MEMBER_ROWS);
+            State.Page("party", dir, State.Snapshot?.MyParty?.Members.Items.Count ?? 0, _partyRowsShown);
             Refresh();
         });
 
@@ -743,6 +766,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     private CustomButton _watchPrevButton = null!;
     private CustomButton _watchNextButton = null!;
     private UILabel _watchPageLabel = null!;
+    private int _watchRowsShown = BattleworldLobbyLayout.WatchRows(0);
 
     private UIPanel BuildWatchGroup()
     {
@@ -750,9 +774,9 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         const int left = BattleworldLobbyLayout.LEFT;
         const int rowsTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
 
-        GroupHeaders(group, 0, [("Game", 0, 220), ("Players", 220, 120), ("Running", 340, 228)]);
+        GroupHeaders(group, 0, BattleworldLobbyLayout.WatchColumns, "Game", "Players", "Running");
 
-        var rows = GroupRows(group, BattleworldLobbyLayout.LIST_ROWS, rowsTop, 3, slot =>
+        var rows = GroupRows(group, BattleworldLobbyLayout.WatchRows(0), rowsTop, 3, slot =>
         {
             var matches = State.Snapshot?.WatchableMatches.Items ?? [];
 
@@ -764,14 +788,14 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         });
         WatchRows = rows;
         for (var i = 0; i < rows.Length; i++)
-            rows[i].SetWidths([220, 120, 228]);
+            rows[i].SetWidths(BattleworldLobbyLayout.WatchColumns);
 
         _watchEmptyLabel = GroupCaption(group, "No matches are open to watch right now.", left, rowsTop + 40, BattleworldLobbyLayout.INNER_WIDTH, HorizontalAlignment.Center, LegendColors.Gray);
 
-        var pagerTop = rowsTop + (BattleworldLobbyLayout.LIST_ROWS * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
+        var pagerTop = rowsTop + (_watchRowsShown * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
         (_watchPrevButton, _watchNextButton, _watchPageLabel) = GroupPager(group, pagerTop, dir =>
         {
-            State.Page("watch", dir, State.Snapshot?.WatchableMatches.Items.Count ?? 0, BattleworldLobbyLayout.LIST_ROWS);
+            State.Page("watch", dir, State.Snapshot?.WatchableMatches.Items.Count ?? 0, _watchRowsShown);
             Refresh();
         });
 
@@ -796,6 +820,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     private CustomButton _resultPrevButton = null!;
     private CustomButton _resultNextButton = null!;
     private UILabel _resultPageLabel = null!;
+    private int _resultsRowsShown = BattleworldLobbyLayout.ResultsRows(0);
 
     private UIPanel BuildResultsGroup()
     {
@@ -804,20 +829,20 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
         _resultHeaderLabel = GroupCaption(group, string.Empty, left, 0, BattleworldLobbyLayout.INNER_WIDTH, color: LegendColors.Gold);
 
-        const int rowsTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT + 4;
-        GroupHeaders(group, BattleworldLobbyLayout.LIST_HEADER_HEIGHT, [("Place", 0, 90), ("Player", 90, 260), ("Score", 350, 120), ("", 470, 98)]);
+        const int rowsTop = BattleworldLobbyLayout.RESULT_ROWS_TOP;
+        GroupHeaders(group, BattleworldLobbyLayout.RESULT_HEADER_TOP, BattleworldLobbyLayout.ResultsColumns, "Place", "Player", "Score", "");
 
-        var rows = GroupRows(group, BattleworldLobbyLayout.RESULT_ROWS, rowsTop, 4, _ => { });
+        var rows = GroupRows(group, BattleworldLobbyLayout.ResultsRows(0), rowsTop, 4, _ => { });
         ResultRows = rows;
         for (var i = 0; i < rows.Length; i++)
-            rows[i].SetWidths([90, 260, 120, 98]);
+            rows[i].SetWidths(BattleworldLobbyLayout.ResultsColumns);
 
         _resultEmptyLabel = GroupCaption(group, "No result yet. Finish a match and it will show here.", left, rowsTop + 40, BattleworldLobbyLayout.INNER_WIDTH, HorizontalAlignment.Center, LegendColors.Gray);
 
-        var pagerTop = rowsTop + (BattleworldLobbyLayout.RESULT_ROWS * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
+        var pagerTop = rowsTop + (_resultsRowsShown * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
         (_resultPrevButton, _resultNextButton, _resultPageLabel) = GroupPager(group, pagerTop, dir =>
         {
-            State.Page("result", dir, State.Snapshot?.LastResult?.Rows.Items.Count ?? 0, BattleworldLobbyLayout.RESULT_ROWS);
+            State.Page("result", dir, State.Snapshot?.LastResult?.Rows.Items.Count ?? 0, _resultsRowsShown);
             Refresh();
         });
 
@@ -831,7 +856,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     //--- Records ---
 
     private readonly CustomButton[] RecordsTabButtons = new CustomButton[4];
-    private readonly CustomButton[] RecordsFilterButtons = new CustomButton[4];
+    private readonly CustomButton[] RecordsFilterButtons = new CustomButton[BattleworldLobbyLayout.RECORD_FILTER_BUTTONS];
     private BattleworldRow[] RecordRows = Array.Empty<BattleworldRow>();
     private readonly UILabel[] RecordHeaderLabels = new UILabel[BattleworldProtocol.MAX_COLUMNS];
     private UILabel _recordsTitleLabel = null!;
@@ -842,6 +867,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     private UILabel _recordsPageLabel = null!;
     private CustomButton _recordsFilterPrevButton = null!;
     private CustomButton _recordsFilterNextButton = null!;
+    private int _recordsRowsShown = BattleworldLobbyLayout.RecordsRows(0);
 
     private static readonly BattleworldRecordsType[] RecordsTypes =
     [
@@ -872,7 +898,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
         _recordsTitleLabel = GroupCaption(group, string.Empty, left, 30, BattleworldLobbyLayout.INNER_WIDTH, color: LegendColors.Gold);
 
-        var filterTop = 52;
+        const int filterTop = BattleworldLobbyLayout.RECORD_FILTER_TOP;
         _recordsFilterPrevButton = GroupButton(group, "<", SMALL_BUTTON, left, filterTop, () =>
         {
             State.Page("filter", -1, State.CurrentRecords?.Filters.Items.Count ?? 0, RecordsFilterButtons.Length);
@@ -887,7 +913,8 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         for (var i = 0; i < RecordsFilterButtons.Length; i++)
         {
             var slot = i;
-            RecordsFilterButtons[i] = GroupButton(group, string.Empty, 124, left + 66 + (i * 130), filterTop, () =>
+            var (filterX, filterY) = BattleworldLobbyLayout.RecordFilterButtonPos(i, filterTop);
+            RecordsFilterButtons[i] = GroupButton(group, string.Empty, BattleworldLobbyLayout.RECORD_FILTER_BUTTON_WIDTH, filterX, filterY, () =>
             {
                 var filters = State.CurrentRecords?.Filters.Items ?? [];
 
@@ -897,17 +924,17 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
             RecordsFilterButtons[i].Visible = false;
         }
 
-        const int headerTop = 84;
+        const int headerTop = BattleworldLobbyLayout.RECORDS_HEADER_TOP;
         for (var i = 0; i < RecordHeaderLabels.Length; i++)
             RecordHeaderLabels[i] = GroupCaption(group, string.Empty, left, headerTop, 100, color: LegendColors.Gold);
 
         var rowsTop = headerTop + BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
-        var rows = GroupRows(group, BattleworldLobbyLayout.RECORD_ROWS, rowsTop, BattleworldProtocol.MAX_COLUMNS, _ => { });
+        var rows = GroupRows(group, BattleworldLobbyLayout.RecordsRows(0), rowsTop, BattleworldProtocol.MAX_COLUMNS, _ => { });
         RecordRows = rows;
 
         _recordsEmptyLabel = GroupCaption(group, "Nothing recorded here yet.", left, rowsTop + 40, BattleworldLobbyLayout.INNER_WIDTH, HorizontalAlignment.Center, LegendColors.Gray);
 
-        var pagerTop = rowsTop + (BattleworldLobbyLayout.RECORD_ROWS * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
+        var pagerTop = rowsTop + (_recordsRowsShown * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
         (_recordsPrevButton, _recordsNextButton, _recordsPageLabel) = GroupPager(group, pagerTop, dir =>
             Send(State.TryRecordsTurn(dir, NowMs, out var a), a));
 
@@ -937,46 +964,94 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         var contentTop = BattleworldLobbyLayout.ContentTop(shownInvitations);
 
         foreach (var group in TabGroups)
-        {
             group.Y = contentTop;
-            group.Visible = false;
+
+        var desiredGroup = State.SelectedTab switch
+        {
+            BattleworldTab.Rooms when State.InRoom => RoomGroup,
+            BattleworldTab.Rooms => RoomsGroup,
+            BattleworldTab.Party => PartyGroup,
+            BattleworldTab.Watch => WatchGroup,
+            BattleworldTab.Results => ResultsGroup,
+            BattleworldTab.Records => RecordsGroup,
+            _ => PlayGroup
+        };
+
+        //only the group that actually changes is hidden or shown: hiding a panel resets interaction
+        //state down its tree, which would destroy the focus (and caret) of a box the viewer is typing in
+        if (VisibleGroup != desiredGroup)
+        {
+            foreach (var group in TabGroups)
+                if (group != desiredGroup)
+                    group.Visible = false;
+
+            desiredGroup.Visible = true;
+            VisibleGroup = desiredGroup;
         }
 
         switch (State.SelectedTab)
         {
             case BattleworldTab.Play:
-                PlayGroup.Visible = true;
                 RefreshPlay();
                 break;
             case BattleworldTab.Rooms:
                 if (State.InRoom)
-                {
-                    RoomGroup.Visible = true;
                     RefreshRoom();
-                } else
-                {
-                    RoomsGroup.Visible = true;
+                else
                     RefreshRooms();
-                }
 
                 break;
             case BattleworldTab.Party:
-                PartyGroup.Visible = true;
                 RefreshParty();
                 break;
             case BattleworldTab.Watch:
-                WatchGroup.Visible = true;
                 RefreshWatch();
                 break;
             case BattleworldTab.Results:
-                ResultsGroup.Visible = true;
                 RefreshResults();
                 break;
             case BattleworldTab.Records:
-                RecordsGroup.Visible = true;
                 RefreshRecords();
                 break;
         }
+
+        ClearFocusFromHiddenBoxes();
+    }
+
+    /// <summary>
+    ///     A refresh that removes the focused box (its room is gone, its page paged away) moves focus away
+    ///     cleanly instead of leaving the dispatcher routing keys at a box nobody can see. A box that stays
+    ///     keeps its focus, caret and selection: nothing on this path hides it.
+    /// </summary>
+    private void ClearFocusFromHiddenBoxes()
+    {
+        foreach (var box in AllTextBoxes(this))
+            if (box.IsFocused && !IsEffectivelyVisible(box))
+                box.IsFocused = false;
+    }
+
+    private static IEnumerable<CustomTextBox> AllTextBoxes(UIElement root)
+    {
+        if (root is UIPanel panel)
+        {
+            foreach (var child in panel.Children)
+            {
+                if (child is CustomTextBox box)
+                    yield return box;
+
+                foreach (var nested in AllTextBoxes(child))
+                    yield return nested;
+            }
+        }
+    }
+
+    private static bool IsEffectivelyVisible(UIElement element)
+    {
+        for (UIElement? current = element; current is not null; current = current.Parent)
+            if (!current.Visible)
+                return false;
+
+        return true;
     }
 
     private void RefreshHeader()
@@ -1051,31 +1126,40 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         return shown;
     }
 
-    private static (int First, int Pages, int Page) PageWindow(int first, int count, int pageSize)
-    {
-        var pages = Math.Max(1, (count + pageSize - 1) / pageSize);
-        var maxFirst = Math.Max(0, count - pageSize);
-        var clamped = Math.Clamp(first, 0, maxFirst);
-        return (clamped, pages, pageSize == 0 ? 0 : clamped / pageSize);
-    }
-
     private static void FillPager(CustomButton prev, CustomButton next, UILabel label, int first, int count, int pageSize)
     {
-        var (clamped, pages, page) = PageWindow(first, count, pageSize);
-        prev.Enabled = clamped > 0;
-        next.Enabled = (clamped + pageSize) < count;
-        label.Text = pages > 1 ? $"Page {page + 1} of {pages}" : string.Empty;
+        var pager = BattleworldLobbyLayout.Pager(first, count, pageSize);
+        prev.Visible = pager.Visible;
+        next.Visible = pager.Visible;
+        prev.Enabled = pager.PrevEnabled;
+        next.Enabled = pager.NextEnabled;
+        label.Text = pager.Pages > 1 ? $"Page {pager.Page + 1} of {pager.Pages}" : string.Empty;
     }
 
     private void RefreshPlay()
     {
+        _playRowsShown = BattleworldLobbyLayout.PlayRows(_shownInvitations);
+
+        var pagerTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT + (_playRowsShown * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
+        _playPrevButton.Y = pagerTop;
+        _playNextButton.Y = pagerTop;
+        _playPageLabel.Y = pagerTop + 5;
+        _playDetailLabel.Y = pagerTop + BattleworldLobbyLayout.PAGER_HEIGHT + 4;
+
+        var buttonsTop = pagerTop + BattleworldLobbyLayout.PAGER_HEIGHT + 36;
+        _playQuickButton.Y = buttonsTop;
+        _playAccessButton.Y = buttonsTop;
+        _playCreatePasswordBox.Y = buttonsTop;
+        _playCreateButton.Y = buttonsTop;
+        _playOmittedLabel.Y = buttonsTop + BOX_HEIGHT + 6;
+
         var games = State.Snapshot?.Games.Items ?? [];
         _playEmptyLabel.Visible = games.Count == 0;
 
         for (var i = 0; i < GameRows.Length; i++)
         {
             var index = State.GameFirst + i;
-            GameRows[i].Visible = index < games.Count;
+            GameRows[i].Visible = (i < _playRowsShown) && (index < games.Count);
 
             if (!GameRows[i].Visible)
                 continue;
@@ -1089,7 +1173,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
             GameRows[i].Selected = game.Key.Equals(State.SelectedGameKey, StringComparison.Ordinal);
         }
 
-        FillPager(_playPrevButton, _playNextButton, _playPageLabel, State.GameFirst, games.Count, GameRows.Length);
+        FillPager(_playPrevButton, _playNextButton, _playPageLabel, State.GameFirst, games.Count, _playRowsShown);
         _playDetailLabel.Text = State.SelectedGame?.Description ?? string.Empty;
         _playOmittedLabel.Text = State.Snapshot is { } snap && snap.Games.Omitted > 0 ? $"More games are not listed (+{snap.Games.Omitted})." : string.Empty;
 
@@ -1114,13 +1198,40 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private void RefreshRooms()
     {
+        //a password typed for one room must never be sent to another: the box belongs to the room
+        //it was typed for, whoever selected that room (a click, or the snapshot's keep-or-first)
+        if (JoinPasswordRoomId != State.SelectedRoomId)
+        {
+            _roomJoinPasswordBox.Text = string.Empty;
+            JoinPasswordRoomId = State.SelectedRoomId;
+        }
+
+        _roomsRowsShown = BattleworldLobbyLayout.RoomsRows(_shownInvitations);
+
+        var pagerTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT + (_roomsRowsShown * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
+        _roomPrevButton.Y = pagerTop;
+        _roomNextButton.Y = pagerTop;
+        _roomPageLabel.Y = pagerTop + 5;
+
+        var joinTop = pagerTop + BattleworldLobbyLayout.PAGER_HEIGHT + 8;
+        _roomPasswordLabel.Y = joinTop + 5;
+        _roomJoinPasswordBox.Y = joinTop;
+        _roomJoinButton.Y = joinTop;
+
+        var codeTop = joinTop + BOX_HEIGHT + 10;
+        _joinCodeLabel.Y = codeTop + 5;
+        _joinCodeBox.Y = codeTop;
+        _joinCodePasswordBox.Y = codeTop;
+        _joinByCodeButton.Y = codeTop;
+        _roomOmittedLabel.Y = codeTop + BOX_HEIGHT + 6;
+
         var rooms = State.Snapshot?.OpenRooms.Items ?? [];
         _roomEmptyLabel.Visible = rooms.Count == 0;
 
         for (var i = 0; i < RoomRows.Length; i++)
         {
             var index = State.RoomFirst + i;
-            RoomRows[i].Visible = index < rooms.Count;
+            RoomRows[i].Visible = (i < _roomsRowsShown) && (index < rooms.Count);
 
             if (!RoomRows[i].Visible)
                 continue;
@@ -1134,7 +1245,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
             RoomRows[i].Selected = room.Id == State.SelectedRoomId;
         }
 
-        FillPager(_roomPrevButton, _roomNextButton, _roomPageLabel, State.RoomFirst, rooms.Count, RoomRows.Length);
+        FillPager(_roomPrevButton, _roomNextButton, _roomPageLabel, State.RoomFirst, rooms.Count, _roomsRowsShown);
 
         var needsPassword = State.SelectedRoom?.Access == BattleworldRoomAccess.Password;
         _roomPasswordLabel.Visible = needsPassword;
@@ -1161,8 +1272,9 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         _roomCopyButton.Enabled = true;
 
         //the invitations push the content down; the room page gives up member and setting rows (their pagers still reach them) so its buttons stay inside the frame
-        _roomMembersShown = _shownInvitations switch { 0 => 4, 1 => 4, 2 => 3, _ => 2 };
-        var settingsShown = _shownInvitations == 0 ? BattleworldLobbyLayout.SETTING_ROWS : 2;
+        _roomMembersShown = BattleworldLobbyLayout.MembersShown(_shownInvitations);
+        var settingsShown = BattleworldLobbyLayout.SettingsShown(_shownInvitations);
+        State.ClampSettingFirst(room.Settings.Items.Count, settingsShown);
         _roomLowerGroup.Y = -((BattleworldLobbyLayout.MEMBER_ROWS - _roomMembersShown) * BattleworldLobbyLayout.ROW_HEIGHT);
         _roomActionsGroup.Y = -((BattleworldLobbyLayout.SETTING_ROWS - settingsShown) * 24);
 
@@ -1182,23 +1294,31 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
             MemberRows[i].Set(
                 ((member.IsHost ? "* " : string.Empty) + member.Name + (mine ? " (you)" : string.Empty), colour),
                 (member.Team is { } team ? $"Team {team + 1}" : "Auto", colour),
-                (countdown is null ? "-" : member.Ready ? "Ready" : "Not ready", member.Ready && countdown is not null ? LegendColors.SpringGreen : colour),
+                (countdown is null ? string.Empty : member.Ready ? "Ready" : "Not ready", member.Ready && countdown is not null ? LegendColors.SpringGreen : colour),
                 (member.IsHost ? "Host" : string.Empty, LegendColors.Gold));
             MemberRows[i].Selected = member.Name.Equals(State.SelectedRoomMember, StringComparison.OrdinalIgnoreCase);
         }
 
-        FillPager(_memberPrevButton, _memberNextButton, _roomMembersOmittedLabel, State.MemberFirst, members.Count, _roomMembersShown);
-        if (room.Members.Omitted > 0)
-            _roomMembersOmittedLabel.Text = $"+{room.Members.Omitted} more";
+        FillPager(_memberPrevButton, _memberNextButton, _memberPageLabel, State.MemberFirst, members.Count, _roomMembersShown);
+        _roomMembersOmittedLabel.Text = room.Members.Omitted > 0 ? $"+{room.Members.Omitted} more" : string.Empty;
 
         var teamCount = room.TeamCount;
         _teamCaption.Visible = teamCount > 0;
         _teamCaption.Text = "Team";
 
+        var teamButtonWidth = BattleworldLobbyLayout.TeamButtonWidth(teamCount);
+
         for (var i = 0; i < TeamButtons.Length; i++)
         {
             var team = i - 1;
             TeamButtons[i].Visible = State.CanChooseTeam && (team < teamCount);
+
+            if (TeamButtons[i].Visible)
+            {
+                TeamButtons[i].SetWidth(teamButtonWidth);
+                TeamButtons[i].X = BattleworldLobbyLayout.TeamButtonX(i, teamCount);
+            }
+
             TeamButtons[i].Selected = State.MyTeam == team;
             TeamButtons[i].Enabled = TeamButtons[i].Visible && !State.IsPending(BattleworldActionType.ChooseTeam);
         }
@@ -1216,7 +1336,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
                 SettingRows[i].ShowDraft(State, setting);
         }
 
-        FillPager(_settingPrevButton, _settingNextButton, _settingOmittedLabel, State.SettingFirst, settings.Count, SettingRows.Length);
+        FillPager(_settingPrevButton, _settingNextButton, _settingPageLabel, State.SettingFirst, settings.Count, settingsShown);
         _settingOmittedLabel.Text = room.Settings.Omitted > 0 ? $"+{room.Settings.Omitted} more settings" : string.Empty;
 
         ApplyButton(_roomInviteButton, "Invite", State.CanInviteToRoom(_roomInviteBox.Text), State.IsPending(BattleworldActionType.InviteToRoom));
@@ -1233,6 +1353,23 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private void RefreshParty()
     {
+        _partyRowsShown = BattleworldLobbyLayout.PartyRows(_shownInvitations);
+
+        var pagerTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT + (_partyRowsShown * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
+        _partyPrevButton.Y = pagerTop;
+        _partyNextButton.Y = pagerTop;
+        _partyPageLabel.Y = pagerTop + 5;
+
+        var inviteTop = pagerTop + BattleworldLobbyLayout.PAGER_HEIGHT + 10;
+        _partyInviteBox.Y = inviteTop;
+        _partyInviteButton.Y = inviteTop;
+
+        var buttonsTop = inviteTop + BOX_HEIGHT + 10;
+        _partyKickButton.Y = buttonsTop;
+        _partyLeaderButton.Y = buttonsTop;
+        _partyLeaveButton.Y = buttonsTop;
+        _partyOmittedLabel.Y = buttonsTop + BOX_HEIGHT + 6;
+
         var party = State.Snapshot?.MyParty;
         var members = party?.Members.Items ?? [];
         _partyEmptyLabel.Visible = party is null;
@@ -1240,7 +1377,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         for (var i = 0; i < PartyRows.Length; i++)
         {
             var index = State.PartyFirst + i;
-            PartyRows[i].Visible = index < members.Count;
+            PartyRows[i].Visible = (i < _partyRowsShown) && (index < members.Count);
 
             if (!PartyRows[i].Visible)
                 continue;
@@ -1255,7 +1392,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
             PartyRows[i].Selected = member.Name.Equals(State.SelectedPartyMember, StringComparison.OrdinalIgnoreCase);
         }
 
-        FillPager(_partyPrevButton, _partyNextButton, _partyPageLabel, State.PartyFirst, members.Count, PartyRows.Length);
+        FillPager(_partyPrevButton, _partyNextButton, _partyPageLabel, State.PartyFirst, members.Count, _partyRowsShown);
         ApplyButton(_partyInviteButton, "Invite", State.CanPartyInvite(_partyInviteBox.Text), State.IsPending(BattleworldActionType.PartyInvite));
         ApplyButton(_partyKickButton, "Kick", State.CanKickSelectedPartyMember, State.IsPending(BattleworldActionType.PartyKick));
         ApplyButton(_partyLeaderButton, "Make leader", State.CanMakeSelectedLeader, State.IsPending(BattleworldActionType.PartyMakeLeader));
@@ -1265,13 +1402,24 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private void RefreshWatch()
     {
+        _watchRowsShown = BattleworldLobbyLayout.WatchRows(_shownInvitations);
+
+        var pagerTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT + (_watchRowsShown * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
+        _watchPrevButton.Y = pagerTop;
+        _watchNextButton.Y = pagerTop;
+        _watchPageLabel.Y = pagerTop + 5;
+
+        var buttonsTop = pagerTop + BattleworldLobbyLayout.PAGER_HEIGHT + 10;
+        _watchButton.Y = buttonsTop;
+        _watchOmittedLabel.Y = buttonsTop + BOX_HEIGHT + 6;
+
         var matches = State.Snapshot?.WatchableMatches.Items ?? [];
         _watchEmptyLabel.Visible = matches.Count == 0;
 
         for (var i = 0; i < WatchRows.Length; i++)
         {
             var index = State.WatchFirst + i;
-            WatchRows[i].Visible = index < matches.Count;
+            WatchRows[i].Visible = (i < _watchRowsShown) && (index < matches.Count);
 
             if (!WatchRows[i].Visible)
                 continue;
@@ -1284,13 +1432,24 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
             WatchRows[i].Selected = match.Id == State.SelectedWatchId;
         }
 
-        FillPager(_watchPrevButton, _watchNextButton, _watchPageLabel, State.WatchFirst, matches.Count, WatchRows.Length);
+        FillPager(_watchPrevButton, _watchNextButton, _watchPageLabel, State.WatchFirst, matches.Count, _watchRowsShown);
         ApplyButton(_watchButton, "Watch", State.CanWatchSelected, State.IsPending(BattleworldActionType.Watch));
         _watchOmittedLabel.Text = State.Snapshot is { } snap && snap.WatchableMatches.Omitted > 0 ? $"More matches are not listed (+{snap.WatchableMatches.Omitted})." : string.Empty;
     }
 
     private void RefreshResults()
     {
+        _resultsRowsShown = BattleworldLobbyLayout.ResultsRows(_shownInvitations);
+
+        var pagerTop = BattleworldLobbyLayout.RESULT_ROWS_TOP + (_resultsRowsShown * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
+        _resultPrevButton.Y = pagerTop;
+        _resultNextButton.Y = pagerTop;
+        _resultPageLabel.Y = pagerTop + 5;
+
+        var buttonsTop = pagerTop + BattleworldLobbyLayout.PAGER_HEIGHT + 10;
+        _rematchButton.Y = buttonsTop;
+        _resultOmittedLabel.Y = buttonsTop + BOX_HEIGHT + 6;
+
         var result = State.Snapshot?.LastResult;
 
         if (result is null)
@@ -1311,7 +1470,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         for (var i = 0; i < ResultRows.Length; i++)
         {
             var index = State.ResultFirst + i;
-            ResultRows[i].Visible = index < rows.Count;
+            ResultRows[i].Visible = (i < _resultsRowsShown) && (index < rows.Count);
 
             if (!ResultRows[i].Visible)
                 continue;
@@ -1325,13 +1484,21 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
                 (row.Winner ? "Winner" : string.Empty, LegendColors.Gold));
         }
 
-        FillPager(_resultPrevButton, _resultNextButton, _resultPageLabel, State.ResultFirst, rows.Count, ResultRows.Length);
+        FillPager(_resultPrevButton, _resultNextButton, _resultPageLabel, State.ResultFirst, rows.Count, _resultsRowsShown);
         ApplyButton(_rematchButton, "Rematch", State.CanRematch, State.IsPending(BattleworldActionType.Rematch));
         _resultOmittedLabel.Text = result is not null && result.Rows.Omitted > 0 ? $"+{result.Rows.Omitted} more places." : string.Empty;
     }
 
     private void RefreshRecords()
     {
+        _recordsRowsShown = BattleworldLobbyLayout.RecordsRows(_shownInvitations);
+
+        var pagerTop = BattleworldLobbyLayout.RECORDS_HEADER_TOP + BattleworldLobbyLayout.LIST_HEADER_HEIGHT + (_recordsRowsShown * BattleworldLobbyLayout.ROW_HEIGHT) + 4;
+        _recordsPrevButton.Y = pagerTop;
+        _recordsNextButton.Y = pagerTop;
+        _recordsPageLabel.Y = pagerTop + 5;
+        _recordsOmittedLabel.Y = pagerTop + BattleworldLobbyLayout.PAGER_HEIGHT + 4;
+
         for (var i = 0; i < RecordsTabButtons.Length; i++)
         {
             RecordsTabButtons[i].Selected = RecordsTypes[i] == State.RecordsTab;
@@ -1362,6 +1529,9 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
             RecordsFilterButtons[i].Enabled = !State.IsPending(BattleworldActionType.RecordsPage);
         }
 
+        var filterPagerVisible = filters.Count > RecordsFilterButtons.Length;
+        _recordsFilterPrevButton.Visible = filterPagerVisible;
+        _recordsFilterNextButton.Visible = filterPagerVisible;
         _recordsFilterPrevButton.Enabled = State.RecordsFilterFirst > 0;
         _recordsFilterNextButton.Enabled = (State.RecordsFilterFirst + RecordsFilterButtons.Length) < filters.Count;
 
@@ -1387,7 +1557,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
         for (var i = 0; i < RecordRows.Length; i++)
         {
-            RecordRows[i].Visible = i < dataRows.Count;
+            RecordRows[i].Visible = (i < _recordsRowsShown) && (i < dataRows.Count);
 
             if (!RecordRows[i].Visible)
                 continue;
@@ -1402,6 +1572,9 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         }
 
         var pending = State.IsPending(BattleworldActionType.RecordsPage);
+        var recordsPagerVisible = (records?.PageCount ?? 0) > 1;
+        _recordsPrevButton.Visible = recordsPagerVisible;
+        _recordsNextButton.Visible = recordsPagerVisible;
         _recordsPrevButton.Enabled = !pending && (records?.Page > 0);
         _recordsNextButton.Enabled = !pending && (records is not null) && (records.PageCount > 0) && (records.Page + 1 < records.PageCount);
         _recordsPageLabel.Text = records is null || records.PageCount == 0
