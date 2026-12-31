@@ -36,6 +36,9 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     private readonly UILabel ActivityLabel;
     private readonly CustomButton ActivityButton;
     private readonly CustomButton ReturnButton;
+    //the palette's reds are too dark to read on the window's brown
+    private static readonly Color RefusedColor = new(255, 120, 96);
+
     private readonly UILabel NoticeLabel;
 
     //invitations (pooled rows under the notice)
@@ -1127,7 +1130,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         NoticeLabel.Text = State.HasNotice && !string.IsNullOrEmpty(State.NoticeText)
             ? State.NoticeText
             : (State.CanReturnToUnora ? string.Empty : State.ReturnReason);
-        NoticeLabel.ForegroundColor = State.NoticeSuccess == false ? LegendColors.Scarlet : LegendColors.SpringGreen;
+        NoticeLabel.ForegroundColor = State.NoticeSuccess == false ? RefusedColor : LegendColors.SpringGreen;
 
         if (!State.HasNotice && !State.CanReturnToUnora && !string.IsNullOrEmpty(State.ReturnReason))
             NoticeLabel.ForegroundColor = LegendColors.Gray;

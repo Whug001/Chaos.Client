@@ -793,5 +793,19 @@ public class BattleworldLobbyStateTests
 
         await Task.CompletedTask;
     }
-}
 
+    [Test]
+    [Arguments(BattleworldActivityType.ReadyCheck, BattleworldActivityType.Match, false)]
+    [Arguments(BattleworldActivityType.None, BattleworldActivityType.Watching, false)]
+    [Arguments(BattleworldActivityType.Match, BattleworldActivityType.None, false)]
+    [Arguments(BattleworldActivityType.Watching, BattleworldActivityType.None, true)]
+    public async Task A_notice_about_getting_into_or_out_of_a_match_ends_with_it(BattleworldActivityType before, BattleworldActivityType after, bool stays)
+    {
+        var state = StateWith(Snapshot(sequence: 1, activity: before));
+        state.ApplyNotice(new BattleworldNotice { Success = true, ActionSequence = 0, Text = "Being processed." }).Should().BeTrue();
+        state.ApplySnapshot(Snapshot(sequence: 2, activity: after), "You", 2000).Should().BeTrue();
+        state.HasNotice.Should().Be(stays, "only \"You stopped watching\" is still news afterwards");
+
+        await Task.CompletedTask;
+    }
+}

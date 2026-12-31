@@ -231,8 +231,12 @@ public sealed class BattleworldLobbyState
 
         //a notice from before the activity change belongs to what the viewer was doing then; one that
         //arrived with or after the change (after the previous snapshot) answers for the new activity
-        if (hadPrev && (prevActivity != snapshot.Activity.Type) && NoticeSuccess.HasValue
-            && ((int)(NoticeSnapshotSequence - prevSequence) < 0))
+        //("ready", "admission is being processed" and "departure is being processed" are over once it happened)
+        var activity = snapshot.Activity.Type;
+        var settled = activity is BattleworldActivityType.Match or BattleworldActivityType.Watching || (prevActivity == BattleworldActivityType.Match);
+
+        if (hadPrev && (prevActivity != activity) && NoticeSuccess.HasValue
+            && (settled || ((int)(NoticeSnapshotSequence - prevSequence) < 0)))
         {
             NoticeText = string.Empty;
             NoticeSuccess = null;
