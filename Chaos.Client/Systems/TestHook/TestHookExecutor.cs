@@ -76,6 +76,12 @@ public sealed class TestHookExecutor(ITestHookHost host)
                 yield return true;
                 break;
 
+            case FoundCommand found:
+                var foundError = host.ApplyFound(found.Kind, found.Slot);
+                reply.TrySetResult(foundError is null ? Ok(null) : Error(foundError));
+                yield return true;
+                break;
+
             case ZoneOffCommand:
                 var clearError = host.ApplyZone(null);
                 reply.TrySetResult(clearError is null ? Ok(null) : Error(clearError));

@@ -35,6 +35,10 @@ public sealed partial class WorldScreen
 
     private void HandleMapInfo(MapInfoArgs args)
     {
+        //a new map ends any chest-find flight mid-air; its start tile point belongs to the old map
+        if (args.MapId != CurrentMapId)
+            ClearChestFinds();
+
         //before anything else: a different map id drops the old map's banner posts, a refresh keeps them
         WorldState.TownBannerPosts.OnMapInfo(args.MapId);
 

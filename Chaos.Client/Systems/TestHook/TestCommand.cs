@@ -1,5 +1,6 @@
 #if DEBUG
 using System.Globalization;
+using Chaos.DarkAges.Definitions;
 
 namespace Chaos.Client.Systems.TestHook;
 
@@ -22,6 +23,8 @@ public sealed record ZoneOffCommand : TestCommand;
 public sealed record BattleworldCommand(string Page) : TestCommand;
 public sealed record ScoreboardCommand : TestCommand;
 public sealed record ScoreboardOffCommand : TestCommand;
+/// <summary>Plays the chest-find flight for an occupied skill/spell slot, starting from the tile below the player, so it can be photographed.</summary>
+public sealed record FoundCommand(BattleworldFoundKind Kind, int Slot) : TestCommand;
 
 public static class TestCommandParser
 {
@@ -91,6 +94,19 @@ public static class TestCommandParser
                     return true;
                 }
                 return Fail("usage: scoreboard [off]", out error);
+            }
+            case "found":
+            {
+                BattleworldFoundKind? kind = args.Length == 2
+                    ? args[0].Equals("skill", StringComparison.OrdinalIgnoreCase) ? BattleworldFoundKind.Skill
+                    : args[0].Equals("spell", StringComparison.OrdinalIgnoreCase) ? BattleworldFoundKind.Spell
+                    : null
+                    : null;
+                if (kind is null || !int.TryParse(args[1], out var slot) || slot is < 1 or > byte.MaxValue)
+                    return Fail("usage: found skill|spell <slot>", out error);
+
+                command = new FoundCommand(kind.Value, slot);
+                return true;
             }
             case "ping": command = new PingCommand(); return true;
             case "panels": command = new PanelsCommand(); return true;

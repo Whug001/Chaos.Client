@@ -60,6 +60,13 @@ public class PanelSlot : UIButton
     /// </summary>
     public bool IsPageSwap { get; init; }
 
+    /// <summary>
+    ///     While true the icon (and its cooldown tint) is not drawn, but the slot still works exactly as before:
+    ///     use, drag, hover and tooltip all keep reading <see cref="NormalTexture" />. The chest-find flight sets
+    ///     this on landing approach and always clears it when the flight ends, lands or is cancelled.
+    /// </summary>
+    public bool IconHidden { get; set; }
+
     public int MaxDurability { get; set; }
 
     /// <summary>
@@ -96,37 +103,17 @@ public class PanelSlot : UIButton
         if (!Visible)
             return;
 
+        if (IconHidden)
+        {
+            if (IsDropTarget)
+                DrawDropTargetBorders(spriteBatch);
+            return;
+        }
+
         base.Draw(spriteBatch);
 
         if (IsDropTarget)
-        {
-            DrawBorder(
-                spriteBatch,
-                new Rectangle(
-                    ScreenX,
-                    ScreenY,
-                    Width,
-                    Height),
-                Color.Black);
-
-            DrawBorder(
-                spriteBatch,
-                new Rectangle(
-                    ScreenX + 1,
-                    ScreenY + 1,
-                    Width - 2,
-                    Height - 2),
-                Color.Black);
-
-            DrawBorder(
-                spriteBatch,
-                new Rectangle(
-                    ScreenX + 2,
-                    ScreenY + 2,
-                    Width - 4,
-                    Height - 4),
-                Color.Black);
-        }
+            DrawDropTargetBorders(spriteBatch);
 
         //icon rendering with cooldown overlay
         var icon = NormalTexture;
@@ -171,6 +158,36 @@ public class PanelSlot : UIButton
                 Color.White);
 
         DrawCooldownNumber(spriteBatch, icon);
+    }
+
+    private void DrawDropTargetBorders(SpriteBatch spriteBatch)
+    {
+        DrawBorder(
+            spriteBatch,
+            new Rectangle(
+                ScreenX,
+                ScreenY,
+                Width,
+                Height),
+            Color.Black);
+
+        DrawBorder(
+            spriteBatch,
+            new Rectangle(
+                ScreenX + 1,
+                ScreenY + 1,
+                Width - 2,
+                Height - 2),
+            Color.Black);
+
+        DrawBorder(
+            spriteBatch,
+            new Rectangle(
+                ScreenX + 2,
+                ScreenY + 2,
+                Width - 4,
+                Height - 4),
+            Color.Black);
     }
 
     /// <summary>
