@@ -13,8 +13,8 @@ namespace Chaos.Client.Networking;
 public sealed partial class ConnectionManager
 {
     /// <summary>
-    ///     Fired when a Battleworld display packet is received: snapshot, open, close, notice, scoreboard or
-    ///     records. Malformed packets decode as <see cref="BattleworldDisplayType.Invalid" /> and never fire.
+    ///     Fired when a Battleworld display packet is received: snapshot, open, close, notice, scoreboard,
+    ///     records or a chest find. Malformed packets decode as <see cref="BattleworldDisplayType.Invalid" /> and never fire.
     /// </summary>
     public event Action<BattleworldDisplayArgs>? OnBattleworldDisplay;
 

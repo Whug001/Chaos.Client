@@ -1,4 +1,5 @@
 #region
+using Chaos.Client.Collections;
 using Chaos.Client.Controls.World;
 using Chaos.Client.Controls.World.Popups.Battleworld;
 using Chaos.Client.Networking;
@@ -28,6 +29,12 @@ public sealed partial class WorldScreen
         Game.Connection.OnBattleworldDisplay += HandleBattleworldDisplay;
         Game.Connection.StateChanged += HandleBattleworldStateChanged;
         Game.Connection.OnRedirectReceived += HandleBattleworldRedirect;
+        WorldState.Inventory.SlotChanged += OnChestFindItemSlotChanged;
+        WorldState.Inventory.Cleared += OnChestFindInventoryCleared;
+        WorldState.SkillBook.SlotChanged += OnChestFindSkillSlotChanged;
+        WorldState.SkillBook.Cleared += OnChestFindSkillBookCleared;
+        WorldState.SpellBook.SlotChanged += OnChestFindSpellSlotChanged;
+        WorldState.SpellBook.Cleared += OnChestFindSpellBookCleared;
     }
 
     private void UnwireBattleworld()
@@ -35,6 +42,12 @@ public sealed partial class WorldScreen
         Game.Connection.OnBattleworldDisplay -= HandleBattleworldDisplay;
         Game.Connection.StateChanged -= HandleBattleworldStateChanged;
         Game.Connection.OnRedirectReceived -= HandleBattleworldRedirect;
+        WorldState.Inventory.SlotChanged -= OnChestFindItemSlotChanged;
+        WorldState.Inventory.Cleared -= OnChestFindInventoryCleared;
+        WorldState.SkillBook.SlotChanged -= OnChestFindSkillSlotChanged;
+        WorldState.SkillBook.Cleared -= OnChestFindSkillBookCleared;
+        WorldState.SpellBook.SlotChanged -= OnChestFindSpellSlotChanged;
+        WorldState.SpellBook.Cleared -= OnChestFindSpellBookCleared;
 
         if (BattleworldWindow is not null)
             BattleworldWindow.ActionRequested -= SendBattleworldAction;
@@ -63,6 +76,7 @@ public sealed partial class WorldScreen
         BattleworldMatchHiding.Reset();
         BattleworldWindow?.ResetAndHide();
         ClearBattleworldScoreboard();
+        ClearChestFinds();
     }
 
     private long BattleworldNowMs() => BattleworldWindow?.CurrentMs ?? 0;
@@ -155,6 +169,9 @@ public sealed partial class WorldScreen
                 return;
             case BattleworldDisplayType.Scoreboard:
                 HandleBattleworldScoreboard(args);
+                return;
+            case BattleworldDisplayType.Found:
+                HandleBattleworldFound(args);
                 return;
         }
     }

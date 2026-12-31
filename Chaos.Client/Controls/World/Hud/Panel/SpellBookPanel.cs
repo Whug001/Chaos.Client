@@ -92,6 +92,7 @@ public sealed class SpellBookPanel : PanelBase
 
             slot.NormalTexture?.Dispose();
             slot.NormalTexture = null;
+            slot.IconHidden = false;
             slot.ClearCooldownTextures();
             slot.CooldownPercent = 0;
             slot.CooldownSecondsRemaining = 0;
@@ -131,6 +132,7 @@ public sealed class SpellBookPanel : PanelBase
         {
             control.NormalTexture?.Dispose();
             control.NormalTexture = null;
+            control.IconHidden = false;
             control.SlotName = null;
             control.CooldownPercent = 0;
             control.CooldownSecondsRemaining = 0;

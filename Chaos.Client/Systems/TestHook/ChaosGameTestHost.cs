@@ -75,6 +75,12 @@ public sealed class ChaosGameTestHost(ChaosGame game) : ITestHookHost
         return show ? world.ShowSampleBattleworldScoreboard() : ClearScoreboard(world);
     }
 
+    public string? ApplyFound(Chaos.DarkAges.Definitions.BattleworldFoundKind kind, int slot)
+    {
+        if (game.Screens.ActiveScreen is not WorldScreen { Root: { } } world) return "found requires a world screen";
+        return world.PlayChestFindForTest(kind, slot);
+    }
+
     private static string? ClearScoreboard(WorldScreen world)
     {
         world.ClearBattleworldScoreboard();

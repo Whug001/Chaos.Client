@@ -1,5 +1,6 @@
 #if DEBUG
 using Chaos.Client;
+using Chaos.DarkAges.Definitions;
 
 namespace Chaos.Client.Systems.TestHook;
 
@@ -15,5 +16,6 @@ public interface ITestHookHost
     string? ApplyZone(ZoneCommand? command) => "zone requires a world screen";
     string? ApplyBattleworldSample(string page) => "battleworld requires a world screen";
     string? ApplyScoreboard(bool show) => "scoreboard requires a world screen";
+    string? ApplyFound(BattleworldFoundKind kind, int slot) => "found requires a world screen";
 }
 #endif
