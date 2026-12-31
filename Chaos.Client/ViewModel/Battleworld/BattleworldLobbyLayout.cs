@@ -21,7 +21,7 @@ public static class BattleworldLobbyLayout
 
     public const int TITLE_TOP = 8;
     public const int STATUS_TOP = 28;
-    public const int STATUS_WIDTH = 372;
+    public const int STATUS_WIDTH = 304;
     public const int ACTIVITY_BUTTON_WIDTH = 120;
     public const int RETURN_BUTTON_WIDTH = 132;
     public const int BUTTON_GAP = 6;

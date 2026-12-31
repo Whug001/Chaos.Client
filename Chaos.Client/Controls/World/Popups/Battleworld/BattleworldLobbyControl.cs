@@ -365,7 +365,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildPlayGroup(out CustomTextBox createPasswordBox, out CustomButton accessButton)
     {
-        var group = new UIPanel();
+        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
         const int headerTop = 0;
         const int rowsTop = headerTop + BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
 
@@ -463,7 +463,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildRoomsGroup(out CustomTextBox joinPasswordBox, out CustomTextBox joinCodeBox, out CustomTextBox joinCodePasswordBox)
     {
-        var group = new UIPanel();
+        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
         const int rowsTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
 
         GroupHeaders(group, 0,
@@ -557,7 +557,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildRoomGroup(out CustomTextBox inviteBox)
     {
-        var group = new UIPanel();
+        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
         const int left = BattleworldLobbyLayout.LEFT;
 
         _roomCodeLabel = GroupCaption(group, string.Empty, left, 0, 430, color: LegendColors.Gold);
@@ -596,7 +596,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         _roomMembersOmittedLabel = GroupCaption(group, string.Empty, left + 420, memberPagerTop + 5, 110, color: LegendColors.Gray);
 
         var teamTop = memberPagerTop + BattleworldLobbyLayout.PAGER_HEIGHT + 2;
-        _roomLowerGroup = new UIPanel();
+        _roomLowerGroup = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
         group.AddChild(_roomLowerGroup);
         _teamCaption = GroupCaption(_roomLowerGroup, "Team", left, teamTop + 5, 44);
 
@@ -630,7 +630,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
         _settingOmittedLabel = GroupCaption(_roomLowerGroup, string.Empty, left, settingsTop + BattleworldLobbyLayout.LIST_HEADER_HEIGHT + (BattleworldLobbyLayout.SETTING_ROWS * 24), BattleworldLobbyLayout.INNER_WIDTH, color: LegendColors.Gray);
 
-        _roomActionsGroup = new UIPanel();
+        _roomActionsGroup = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
         _roomLowerGroup.AddChild(_roomActionsGroup);
 
         var inviteTop = settingsTop + BattleworldLobbyLayout.LIST_HEADER_HEIGHT + (BattleworldLobbyLayout.SETTING_ROWS * 24) + 14;
@@ -677,7 +677,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildPartyGroup(out CustomTextBox inviteBox)
     {
-        var group = new UIPanel();
+        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
         const int left = BattleworldLobbyLayout.LEFT;
         const int rowsTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
 
@@ -746,7 +746,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildWatchGroup()
     {
-        var group = new UIPanel();
+        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
         const int left = BattleworldLobbyLayout.LEFT;
         const int rowsTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
 
@@ -799,7 +799,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildResultsGroup()
     {
-        var group = new UIPanel();
+        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
         const int left = BattleworldLobbyLayout.LEFT;
 
         _resultHeaderLabel = GroupCaption(group, string.Empty, left, 0, BattleworldLobbyLayout.INNER_WIDTH, color: LegendColors.Gold);
@@ -855,7 +855,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildRecordsGroup()
     {
-        var group = new UIPanel();
+        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
         const int left = BattleworldLobbyLayout.LEFT;
 
         for (var i = 0; i < RecordsTabButtons.Length; i++)
@@ -1370,7 +1370,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         var widths = new int[BattleworldProtocol.MAX_COLUMNS];
 
         for (var i = 0; i < widths.Length; i++)
-            widths[i] = i * columnWidth;
+            widths[i] = columnWidth;
 
         for (var i = 0; i < RecordHeaderLabels.Length; i++)
         {

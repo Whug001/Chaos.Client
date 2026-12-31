@@ -68,8 +68,13 @@ public sealed class BattleworldRow : UIPanel
     /// <summary>Sets per-column widths (the records table sizes its columns to the headers it was sent).</summary>
     public void SetWidths(IReadOnlyList<int> widths)
     {
+        var x = 0;
+
         for (var i = 0; i < ColumnX.Length; i++)
-            ColumnX[i] = i < widths.Count ? widths[i] : WidthPx;
+        {
+            ColumnX[i] = i < widths.Count ? x : WidthPx;
+            x += i < widths.Count ? widths[i] : 0;
+        }
 
         LayoutColumns();
     }
