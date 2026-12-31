@@ -143,7 +143,7 @@ public sealed class ChestFindFlight
         }
 
         if (targetValid)
-            HandleTarget(target, local);
+            HandleTarget(target, local, dtSeconds);
 
         SampleAt(local, out var position, out var scale, out var phase);
         Position = position;
@@ -230,20 +230,22 @@ public sealed class ChestFindFlight
         phase = HasLanded ? ChestFlyPhase.Landing : ChestFlyPhase.Flying;
     }
 
-    private void HandleTarget(ChestFlyPoint newTarget, float local)
+    private void HandleTarget(ChestFlyPoint newTarget, float local, float dtSeconds)
     {
+        //the slide starts on schedule inside this frame, however long the frame was, but never before the last one ended
+        var slideStart = Math.Max(PopSeconds + HangSeconds, local - dtSeconds);
         if (!HasTarget)
         {
             Target = newTarget;
             HasTarget = true;
             if (!_segmentStarted && local >= PopSeconds + HangSeconds)
-                BeginSegment(HangEnd(), local, RemainingFly(local));
+                BeginSegment(HangEnd(), slideStart, RemainingFly(slideStart));
             return;
         }
         if (Target == newTarget)
         {
             if (!_segmentStarted && local >= PopSeconds + HangSeconds)
-                BeginSegment(HangEnd(), PopSeconds + HangSeconds, FlySeconds);
+                BeginSegment(HangEnd(), slideStart, RemainingFly(slideStart));
             return;
         }
         if (!HasLanded && _segmentStarted && local >= _segmentStart && local < SegmentEnd)
@@ -257,7 +259,7 @@ public sealed class ChestFindFlight
         }
         Target = newTarget;
         if (!_segmentStarted && local >= PopSeconds + HangSeconds)
-            BeginSegment(HangEnd(), local, RemainingFly(local));
+            BeginSegment(HangEnd(), slideStart, RemainingFly(slideStart));
     }
 
     private void BeginSegment(ChestFlyPoint from, float startLocal, float duration)
@@ -310,21 +312,33 @@ public sealed class ChestFindFlight
 /// <summary>Which HUD page holds a slot, and which tab button stands for a book when its page is not shown.</summary>
 public static class ChestFlyTargeting
 {
-    /// <summary>Index into <c>IWorldHud.InventoryTabButtons</c> (the same mapping both HUD layouts use): skills 1, spells 2.</summary>
+    /// <summary>Index into <c>IWorldHud.InventoryTabButtons</c> (the same mapping both HUD layouts use): items 0, skills 1, spells 2.</summary>
     public static int TabButtonIndex(BattleworldFoundKind kind)
-        => kind == BattleworldFoundKind.Skill ? 1 : 2;
+        => kind switch
+        {
+            BattleworldFoundKind.Item => 0,
+            BattleworldFoundKind.Skill => 1,
+            _ => 2
+        };
 
     public static HudTab TabForKind(BattleworldFoundKind kind)
-        => kind == BattleworldFoundKind.Skill ? HudTab.Skills : HudTab.Spells;
+        => kind switch
+        {
+            BattleworldFoundKind.Item => HudTab.Inventory,
+            BattleworldFoundKind.Skill => HudTab.Skills,
+            _ => HudTab.Spells
+        };
 
     /// <summary>
     ///     The tab whose panel shows <paramref name="slot"/>: page 1 slots 1–36, page 2 slots 37–72, and the world
-    ///     abilities page (the Tools tab) from 73 on. Null for slot zero.
+    ///     abilities page (the Tools tab) from 73 on. Items have the one bag page. Null for slot zero.
     /// </summary>
     public static HudTab? PageTabFor(BattleworldFoundKind kind, byte slot)
     {
         if (slot == 0)
             return null;
+        if (kind == BattleworldFoundKind.Item)
+            return HudTab.Inventory;
         if (slot <= 36)
             return kind == BattleworldFoundKind.Skill ? HudTab.Skills : HudTab.Spells;
         if (slot <= 72)

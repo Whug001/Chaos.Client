@@ -182,12 +182,18 @@ public sealed class ChestFindTests
     [Arguments(BattleworldFoundKind.Spell, (byte)1, HudTab.Spells)]
     [Arguments(BattleworldFoundKind.Spell, (byte)72, HudTab.SpellsAlt)]
     [Arguments(BattleworldFoundKind.Spell, (byte)73, HudTab.Tools)]
+    [Arguments(BattleworldFoundKind.Item, (byte)1, HudTab.Inventory)]
+    [Arguments(BattleworldFoundKind.Item, (byte)59, HudTab.Inventory)]
     public void Targeting_KnowsThePageOfASlot(BattleworldFoundKind kind, byte slot, HudTab tab)
     {
         ChestFlyTargeting.PageTabFor(kind, slot).Should().Be(tab);
         ChestFlyTargeting.IsExactSlotVisible(kind, slot, tab).Should().BeTrue();
-        ChestFlyTargeting.IsExactSlotVisible(kind, slot, HudTab.Inventory).Should().BeFalse();
+        ChestFlyTargeting.IsExactSlotVisible(kind, slot, HudTab.Chat).Should().BeFalse();
     }
+
+    [Test]
+    public void Targeting_KnowsTheTabButtonOfEveryKind()
+        => Enum.GetValues<BattleworldFoundKind>().Select(ChestFlyTargeting.TabButtonIndex).Should().Equal(1, 2, 0);
     #endregion
 
     #region Overlay
@@ -304,6 +310,41 @@ public sealed class ChestFindTests
         stage.Overlay.HasFlight(BattleworldFoundKind.Spell, 2).Should().BeTrue();
         stage.Overlay.Visible.Should().BeTrue();
         stage.Slot(2, BattleworldFoundKind.Spell).IconHidden.Should().BeTrue();
+    }
+
+    [Test]
+    public void Overlay_AGrowingStack_StaysVisibleWhileAnotherOneFliesIn()
+    {
+        var stage = new Stage();
+        stage.Overlay.KeepsIconProvider = (_, _) => true;
+        stage.Overlay.Spawn(BattleworldFoundKind.Item, 4, Chest);
+
+        for (var i = 0; i < 60; i++)
+        {
+            stage.Run(Frame);
+            stage.Slot(4, BattleworldFoundKind.Item).IconHidden.Should().BeFalse("the player already had this stack");
+        }
+
+        stage.Run(1);
+        stage.Sounds.Should().Be(1);
+        stage.AssertNothingHidden("it landed");
+    }
+
+    [Test]
+    public void Overlay_ABagSlotThatOnlyGrows_KeepsBothFlights_AndAnEmptiedOneEndsThem()
+    {
+        var stage = new Stage();
+        stage.Overlay.Spawn(BattleworldFoundKind.Item, 4, Chest);
+        stage.Overlay.KeepsIconProvider = (_, _) => true;
+        stage.Overlay.CancelIfReplaced(BattleworldFoundKind.Item, 4);
+        stage.Overlay.Spawn(BattleworldFoundKind.Item, 4, Chest);
+        stage.Overlay.ActiveCount.Should().Be(2, "two flasks of one chest both fly");
+
+        stage.Occupied = false;
+        stage.Overlay.CancelIfReplaced(BattleworldFoundKind.Item, 5);
+        stage.Overlay.ActiveCount.Should().Be(2, "another slot changed");
+        stage.Overlay.CancelIfReplaced(BattleworldFoundKind.Item, 4);
+        stage.AssertNothingHidden("the slot is empty");
     }
 
     [Test]

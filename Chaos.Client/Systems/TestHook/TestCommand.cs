@@ -100,10 +100,11 @@ public static class TestCommandParser
                 BattleworldFoundKind? kind = args.Length == 2
                     ? args[0].Equals("skill", StringComparison.OrdinalIgnoreCase) ? BattleworldFoundKind.Skill
                     : args[0].Equals("spell", StringComparison.OrdinalIgnoreCase) ? BattleworldFoundKind.Spell
+                    : args[0].Equals("item", StringComparison.OrdinalIgnoreCase) ? BattleworldFoundKind.Item
                     : null
                     : null;
                 if (kind is null || !int.TryParse(args[1], out var slot) || slot is < 1 or > byte.MaxValue)
-                    return Fail("usage: found skill|spell <slot>", out error);
+                    return Fail("usage: found skill|spell|item <slot>", out error);
 
                 command = new FoundCommand(kind.Value, slot);
                 return true;

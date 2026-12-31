@@ -29,6 +29,8 @@ public sealed partial class WorldScreen
         Game.Connection.OnBattleworldDisplay += HandleBattleworldDisplay;
         Game.Connection.StateChanged += HandleBattleworldStateChanged;
         Game.Connection.OnRedirectReceived += HandleBattleworldRedirect;
+        WorldState.Inventory.SlotChanged += OnChestFindItemSlotChanged;
+        WorldState.Inventory.Cleared += OnChestFindInventoryCleared;
         WorldState.SkillBook.SlotChanged += OnChestFindSkillSlotChanged;
         WorldState.SkillBook.Cleared += OnChestFindSkillBookCleared;
         WorldState.SpellBook.SlotChanged += OnChestFindSpellSlotChanged;
@@ -40,6 +42,8 @@ public sealed partial class WorldScreen
         Game.Connection.OnBattleworldDisplay -= HandleBattleworldDisplay;
         Game.Connection.StateChanged -= HandleBattleworldStateChanged;
         Game.Connection.OnRedirectReceived -= HandleBattleworldRedirect;
+        WorldState.Inventory.SlotChanged -= OnChestFindItemSlotChanged;
+        WorldState.Inventory.Cleared -= OnChestFindInventoryCleared;
         WorldState.SkillBook.SlotChanged -= OnChestFindSkillSlotChanged;
         WorldState.SkillBook.Cleared -= OnChestFindSkillBookCleared;
         WorldState.SpellBook.SlotChanged -= OnChestFindSpellSlotChanged;

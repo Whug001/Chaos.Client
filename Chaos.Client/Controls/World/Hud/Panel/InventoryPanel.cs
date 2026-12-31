@@ -78,6 +78,7 @@ public sealed class InventoryPanel : PanelBase
         {
             slot.NormalTexture?.Dispose();
             slot.NormalTexture = null;
+            slot.IconHidden = false;
             slot.SlotName = null;
             slot.CurrentDurability = 0;
             slot.MaxDurability = 0;
@@ -115,6 +116,7 @@ public sealed class InventoryPanel : PanelBase
         {
             control.NormalTexture?.Dispose();
             control.NormalTexture = null;
+            control.IconHidden = false;
             control.SlotName = null;
             control.CooldownPercent = 0;
             control.CurrentDurability = 0;

@@ -15,7 +15,7 @@ namespace Chaos.Client.Controls.World;
 public readonly record struct ChestFlyTarget(ChestFlyPoint Centre, float Width, float Height, PanelSlot? SlotControl);
 
 /// <summary>
-///     The chest-find flight overlay: one lightweight panel over the HUD that pops each new skill/spell icon out
+///     The chest-find flight overlay: one lightweight panel over the HUD that pops each new skill, spell or item icon out
 ///     of its chest and slides it into its panel slot (or onto its tab button). It is never hit-testable, so it
 ///     cannot take a click, hover or key from anything underneath. Flights come from a fixed pool: spawning
 ///     reuses entries and updates allocate nothing. Timing, path and scale live in <see cref="ChestFindFlight" />.
@@ -32,6 +32,7 @@ public sealed class ChestFindOverlayControl : UIPanel
 
     private static readonly Color SkillGlow = new(255, 196, 64);
     private static readonly Color SpellGlow = new(150, 120, 255);
+    private static readonly Color ItemGlow = new(120, 225, 140);
     private static readonly Color FlashGold = new(255, 210, 80);
 
     private sealed class Entry
@@ -39,6 +40,7 @@ public sealed class ChestFindOverlayControl : UIPanel
         internal readonly ChestFindFlight Flight = new();
         internal bool Active;
         internal PanelSlot? HiddenSlot;
+        internal bool KeepsIcon;
         internal Texture2D? Icon;
         internal float TargetWidth = ICON_SIZE;
         internal float TargetHeight = ICON_SIZE;
@@ -72,6 +74,11 @@ public sealed class ChestFindOverlayControl : UIPanel
     public Func<BattleworldFoundKind, byte, bool>? OccupiedProvider { get; set; }
     /// <summary>The shared cached icon for a find's slot, or null to fly without an icon.</summary>
     public Func<BattleworldFoundKind, byte, Texture2D?>? IconProvider { get; set; }
+    /// <summary>
+    ///     True when the slot already showed this item before the find joined it (a stack that grew): the icon then stays
+    ///     drawn while another one flies in. Asked once, at the spawn.
+    /// </summary>
+    public Func<BattleworldFoundKind, byte, bool>? KeepsIconProvider { get; set; }
     /// <summary>True when every flight must end now (the player died); checked each update.</summary>
     public Func<bool>? CancelAllProvider { get; set; }
     /// <summary>Played once per landing.</summary>
@@ -133,6 +140,7 @@ public sealed class ChestFindOverlayControl : UIPanel
         entry.Flight.Reset(kind, slot, start, _groupCount);
         entry.Icon = IconProvider?.Invoke(kind, slot);
         entry.HiddenSlot = null;
+        entry.KeepsIcon = KeepsIconProvider?.Invoke(kind, slot) == true;
         entry.TargetWidth = ICON_SIZE;
         entry.TargetHeight = ICON_SIZE;
         entry.Active = true;
@@ -180,7 +188,26 @@ public sealed class ChestFindOverlayControl : UIPanel
         Visible = any;
     }
 
-    /// <summary>Cancels every flight of one book (the book was cleared).</summary>
+    /// <summary>
+    ///     Cancels the flight for one slot only when that slot no longer shows what is flying to it. A bag slot also changes
+    ///     when its stack grows or its durability moves, and neither ends a flight.
+    /// </summary>
+    public void CancelIfReplaced(BattleworldFoundKind kind, byte slot)
+    {
+        for (var i = 0; i < _entries.Length; i++)
+        {
+            var entry = _entries[i];
+            if (!entry.Active || entry.Flight.Kind != kind || entry.Flight.Slot != slot)
+                continue;
+            if (OccupiedProvider?.Invoke(kind, slot) == false || !ReferenceEquals(IconProvider?.Invoke(kind, slot), entry.Icon))
+            {
+                CancelIf(kind, slot);
+                return;
+            }
+        }
+    }
+
+    /// <summary>Cancels every flight of one book or the bag (it was cleared).</summary>
     public void CancelKind(BattleworldFoundKind kind)
     {
         var any = false;
@@ -254,7 +281,9 @@ public sealed class ChestFindOverlayControl : UIPanel
                 entry.TargetWidth = resolved.Width;
                 entry.TargetHeight = resolved.Height;
             }
-            ApplyHidden(entry, target);
+            //once landed the icon belongs to its slot again, while the flash ring still plays
+            if (!flight.HasLanded)
+                ApplyHidden(entry, target);
 
             var landedNow = flight.Advance(dt, target?.Centre ?? default, target is not null);
             if (landedNow)
@@ -348,7 +377,7 @@ public sealed class ChestFindOverlayControl : UIPanel
 
     private static void ApplyHidden(Entry entry, ChestFlyTarget? target)
     {
-        var slotControl = target?.SlotControl;
+        var slotControl = entry.KeepsIcon ? null : target?.SlotControl;
         if (entry.HiddenSlot == slotControl)
         {
             if (slotControl is not null)
@@ -377,7 +406,12 @@ public sealed class ChestFindOverlayControl : UIPanel
     }
 
     private static Color GlowColorFor(BattleworldFoundKind kind)
-        => kind == BattleworldFoundKind.Skill ? SkillGlow : SpellGlow;
+        => kind switch
+        {
+            BattleworldFoundKind.Item => ItemGlow,
+            BattleworldFoundKind.Skill => SkillGlow,
+            _ => SpellGlow
+        };
 
     private static Rectangle Centred(ChestFlyPoint centre, float width, float height)
         => new((int)(centre.X - width / 2f), (int)(centre.Y - height / 2f), (int)(width + 0.5f), (int)(height + 0.5f));

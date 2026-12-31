@@ -13,7 +13,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace Chaos.Client.Screens;
 
 /// <summary>
-///     Chest finds: a new skill or spell from a Battle Royale chest flies out of the chest into its panel slot.
+///     Chest finds: a new skill, spell or item from a Battle Royale chest flies out of the chest into its panel slot.
 ///     The server sends the panel packet first and a Found display right after it; this partial turns the packet
 ///     into a flight on the <see cref="ChestFindOverlayControl" /> under Root. The overlay never switches the
 ///     player's tab: an exact slot when its page is showing, its tab button otherwise.
@@ -34,6 +34,7 @@ public sealed partial class WorldScreen
         overlay.TargetResolver = ResolveChestFindTarget;
         overlay.OccupiedProvider = IsChestFindSlotOccupied;
         overlay.IconProvider = GetChestFindIcon;
+        overlay.KeepsIconProvider = IsChestFindStackGrowing;
         overlay.CancelAllProvider = () => WorldState.GetPlayerEntity()?.IsDead == true;
         overlay.LandedSound = () => Game.SoundSystem.PlaySound(ChestFindLandingSound);
         Root!.AddChild(overlay);
@@ -53,13 +54,13 @@ public sealed partial class WorldScreen
         EnsureChestFinds().Spawn(found.Kind, found.Slot, start);
     }
 
-    /// <summary>Test-hook entry (<c>found skill|spell &lt;slot&gt;</c>): flies an occupied slot's icon from the tile below the player.</summary>
+    /// <summary>Test-hook entry (<c>found skill|spell|item &lt;slot&gt;</c>): flies an occupied slot's icon from the tile below the player.</summary>
     public string? PlayChestFindForTest(BattleworldFoundKind kind, int slot)
     {
         if (Root is null)
             return "found requires a world screen";
         if (slot is < 1 or > byte.MaxValue || !IsChestFindSlotOccupied(kind, (byte)slot))
-            return $"found: no {(kind == BattleworldFoundKind.Skill ? "skill" : "spell")} in slot {slot}";
+            return $"found: no {kind.ToString().ToLowerInvariant()} in slot {slot}";
         var player = WorldState.GetPlayerEntity();
         if (player is null)
             return "found requires a player";
@@ -130,6 +131,7 @@ public sealed partial class WorldScreen
         var page3 = slot > 72;
         return (kind, page3, page2) switch
         {
+            (BattleworldFoundKind.Item, _, _) => WorldHud.Inventory,
             (BattleworldFoundKind.Skill, true, _) => WorldHud.Tools.WorldSkills,
             (BattleworldFoundKind.Skill, _, true) => WorldHud.SkillBookAlt,
             (BattleworldFoundKind.Skill, _, _) => WorldHud.SkillBook,
@@ -147,8 +149,14 @@ public sealed partial class WorldScreen
         return true;
     }
 
+    //the panel packet has already raised the count, so more than one means the stack was there before this find
+    private static bool IsChestFindStackGrowing(BattleworldFoundKind kind, byte slot)
+        => kind == BattleworldFoundKind.Item && WorldState.Inventory.GetSlot(slot) is { Stackable: true, Count: > 1 };
+
     private static bool IsChestFindSlotOccupied(BattleworldFoundKind kind, byte slot)
     {
+        if (kind == BattleworldFoundKind.Item)
+            return WorldState.Inventory.GetSlot(slot).IsOccupied;
         if (kind == BattleworldFoundKind.Skill)
         {
             var skill = WorldState.SkillBook.GetSlot(slot);
@@ -162,6 +170,11 @@ public sealed partial class WorldScreen
     {
         if (UiRenderer.Instance is not { } renderer)
             return null;
+        if (kind == BattleworldFoundKind.Item)
+        {
+            var item = WorldState.Inventory.GetSlot(slot);
+            return renderer.GetItemIcon(item.Sprite, item.Color);
+        }
         if (kind == BattleworldFoundKind.Skill)
         {
             var skill = WorldState.SkillBook.GetSlot(slot);
@@ -173,6 +186,8 @@ public sealed partial class WorldScreen
 
     private void OnChestFindSkillSlotChanged(byte slot) => ChestFinds?.CancelIf(BattleworldFoundKind.Skill, slot);
     private void OnChestFindSpellSlotChanged(byte slot) => ChestFinds?.CancelIf(BattleworldFoundKind.Spell, slot);
+    private void OnChestFindItemSlotChanged(byte slot) => ChestFinds?.CancelIfReplaced(BattleworldFoundKind.Item, slot);
+    private void OnChestFindInventoryCleared() => ChestFinds?.CancelKind(BattleworldFoundKind.Item);
     private void OnChestFindSkillBookCleared() => ChestFinds?.CancelKind(BattleworldFoundKind.Skill);
     private void OnChestFindSpellBookCleared() => ChestFinds?.CancelKind(BattleworldFoundKind.Spell);
 }
