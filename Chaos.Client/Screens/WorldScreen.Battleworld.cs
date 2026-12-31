@@ -1,5 +1,7 @@
 #region
+using Chaos.Client.Controls.World;
 using Chaos.Client.Controls.World.Popups.Battleworld;
+using Chaos.Client.Networking;
 using Chaos.Client.Networking.Definitions;
 using Chaos.Client.ViewModel.Battleworld;
 using Chaos.DarkAges.Definitions;
@@ -12,24 +14,27 @@ namespace Chaos.Client.Screens;
 /// <summary>
 ///     The native Battleworld lobby window: built on first use, opened and fed by BattleworldDisplay packets
 ///     (Snapshot, Open, Close, Notice, Records). The state is plain and graphics-free; the window binds it.
-///     The Scoreboard case is a stub for the in-match overlay task (bw-4k), which fills it in on merge.
+///     These handlers also drive the match scoreboard overlay (WorldScreen.BattleworldScoreboard.cs).
 /// </summary>
 public sealed partial class WorldScreen
 {
     //built on first use, then shown again; the state outlives the window so snapshots landing while it is closed still count
     private readonly BattleworldLobbyState BattleworldState = new();
+    private readonly BattleworldMatchHiding BattleworldMatchHiding = new();
     private BattleworldLobbyControl? BattleworldWindow;
 
     private void WireBattleworld()
     {
         Game.Connection.OnBattleworldDisplay += HandleBattleworldDisplay;
         Game.Connection.StateChanged += HandleBattleworldStateChanged;
+        Game.Connection.OnRedirectReceived += HandleBattleworldRedirect;
     }
 
     private void UnwireBattleworld()
     {
         Game.Connection.OnBattleworldDisplay -= HandleBattleworldDisplay;
         Game.Connection.StateChanged -= HandleBattleworldStateChanged;
+        Game.Connection.OnRedirectReceived -= HandleBattleworldRedirect;
 
         if (BattleworldWindow is not null)
             BattleworldWindow.ActionRequested -= SendBattleworldAction;
@@ -37,18 +42,27 @@ public sealed partial class WorldScreen
 
     private void HandleBattleworldStateChanged(ConnectionState oldState, ConnectionState newState)
     {
-        if (newState is ConnectionState.Disconnected or ConnectionState.Login)
+        if (BattleworldScoreboardLifecycle.ShouldForgetOnStateChange(newState))
+            ResetBattleworld();
+    }
+
+    //a trip between Unora and Battleworld goes from world to world: it is never Disconnected or Login on the way
+    private void HandleBattleworldRedirect(RedirectInfo _)
+    {
+        if (BattleworldScoreboardLifecycle.ShouldForgetOnRedirect())
             ResetBattleworld();
     }
 
     /// <summary>
-    ///     Closes the window and forgets everything. Only a disconnect or login ends the session (which also covers
-    ///     the trip to and from Unora): an ordinary map change, even inside Battleworld, keeps the lobby state.
+    ///     Closes the window and forgets everything. A disconnect, a login or a redirect to another server ends
+    ///     the session (its snapshot serials start again): an ordinary map change, even inside Battleworld, keeps the lobby state.
     /// </summary>
     private void ResetBattleworld()
     {
         BattleworldState.Reset();
+        BattleworldMatchHiding.Reset();
         BattleworldWindow?.ResetAndHide();
+        ClearBattleworldScoreboard();
     }
 
     private long BattleworldNowMs() => BattleworldWindow?.CurrentMs ?? 0;
@@ -85,12 +99,18 @@ public sealed partial class WorldScreen
 
                     if (BattleworldState.ApplySnapshot(snapshot, Game.Connection.AislingName, BattleworldNowMs()))
                     {
-                        //in a match or watching one the window covers the screen, so it hides itself (the state
-                        //is kept; the player may open it again)
-                        if (snapshot.Activity.Type is BattleworldActivityType.Match or BattleworldActivityType.Watching)
-                            window.Hide();
-                        else
-                            window.Refresh();
+                        switch (BattleworldMatchHiding.OnActivity(snapshot.Activity.Type, window.Visible))
+                        {
+                            case BattleworldMatchHiding.Step.Hide:
+                                window.Hide();
+                                break;
+                            case BattleworldMatchHiding.Step.Show:
+                                window.ShowLobby();
+                                break;
+                            default:
+                                window.Refresh();
+                                break;
+                        }
                     }
                 }
 
@@ -126,15 +146,9 @@ public sealed partial class WorldScreen
 
                 return;
             case BattleworldDisplayType.Scoreboard:
-                //bw-4k: the in-match scoreboard overlay fills this call in on merge.
                 HandleBattleworldScoreboard(args);
                 return;
         }
-    }
-
-    private void HandleBattleworldScoreboard(BattleworldDisplayArgs args)
-    {
-        //intentionally empty: the scoreboard overlay belongs to bw-4k
     }
 
 #if DEBUG

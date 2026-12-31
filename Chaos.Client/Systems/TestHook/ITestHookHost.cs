@@ -14,5 +14,6 @@ public interface ITestHookHost
     void RequestScreenshot(string path, Action<string?> onDone);
     string? ApplyZone(ZoneCommand? command) => "zone requires a world screen";
     string? ApplyBattleworldSample(string page) => "battleworld requires a world screen";
+    string? ApplyScoreboard(bool show) => "scoreboard requires a world screen";
 }
 #endif

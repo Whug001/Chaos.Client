@@ -101,6 +101,41 @@ public class ZoneRenderingGeometryTests
     }
 
     [Test]
+    public void HazeBoundsCoverEveryTileWhoseDiamondMeetsTheViewport_AndCropTheRest()
+    {
+        var boundary = ZoneBoundary.Build(32, 32, 8, 64, 64);
+        var viewport = new Rectangle(0, 0, 96, 64);
+
+        foreach (var (centreX, centreY, zoom) in new[] { (32, 32, 1f), (4, 6, 1f), (60, 58, 1f), (32, 32, 2f), (12, 40, 0.5f) })
+        {
+            var camera = new Camera(viewport.Width, viewport.Height)
+            {
+                Position = Camera.TileToWorld(centreX, centreY, 64) + new Vector2(28, 14),
+                Zoom = zoom
+            };
+            var (minX, minY, maxX, maxY) = ZoneRenderer.VisibleHazeBounds(camera, boundary);
+            minX.Should().BeGreaterThanOrEqualTo(0);
+            minY.Should().BeGreaterThanOrEqualTo(0);
+            maxX.Should().BeLessThan(64);
+            maxY.Should().BeLessThan(64);
+            var boundsArea = (maxX - minX + 1) * (maxY - minY + 1);
+            boundsArea.Should().BeLessThan(64 * 64, "the haze loop must not walk the whole map");
+
+            for (var y = 0; y < 64; y++)
+            for (var x = 0; x < 64; x++)
+            {
+                var origin = ZoneRenderer.Project(camera, viewport, Camera.TileToWorld(x, y, 64));
+                var far = origin + new Vector2(56, 28) * zoom;
+                var meetsViewport = Math.Min(origin.X, far.X) < viewport.Right && Math.Max(origin.X, far.X) > viewport.Left
+                                     && Math.Min(origin.Y, far.Y) < viewport.Bottom && Math.Max(origin.Y, far.Y) > viewport.Top;
+                if (meetsViewport)
+                    (x >= minX && x <= maxX && y >= minY && y <= maxY).Should().BeTrue(
+                        $"tile {x},{y} meets the viewport at zoom {zoom} from {centreX},{centreY}");
+            }
+        }
+    }
+
+    [Test]
     public void UnsafeHazeCoversTheViewportWhenThePerimeterIsEntirelyOffscreen()
     {
         var zone = ZoneBoundary.Build(0, 0, 0, 64, 64);

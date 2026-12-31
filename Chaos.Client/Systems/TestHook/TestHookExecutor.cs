@@ -64,6 +64,18 @@ public sealed class TestHookExecutor(ITestHookHost host)
                 yield return true;
                 break;
 
+            case ScoreboardCommand:
+                var scoreboardError = host.ApplyScoreboard(true);
+                reply.TrySetResult(scoreboardError is null ? Ok(null) : Error(scoreboardError));
+                yield return true;
+                break;
+
+            case ScoreboardOffCommand:
+                var scoreboardClearError = host.ApplyScoreboard(false);
+                reply.TrySetResult(scoreboardClearError is null ? Ok(null) : Error(scoreboardClearError));
+                yield return true;
+                break;
+
             case ZoneOffCommand:
                 var clearError = host.ApplyZone(null);
                 reply.TrySetResult(clearError is null ? Ok(null) : Error(clearError));

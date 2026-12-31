@@ -1,4 +1,5 @@
 #if DEBUG
+using Chaos.Client.Rendering;
 using Chaos.Client.Systems.TestHook;
 using FluentAssertions;
 
@@ -10,13 +11,30 @@ public class TestCommandParserTests
     public void Zone_ParsesTilesOptionalPreviewAndSeconds()
     {
         TestCommandParser.TryParse("zone 32 31 20", out var command, out _).Should().BeTrue();
-        command.Should().Be(new ZoneCommand(32, 31, 20, null, 0));
+        command.Should().Be(new ZoneCommand(32, 31, 20, null, 60000));
         TestCommandParser.TryParse("zone -2 31 20 10", out command, out _).Should().BeTrue();
-        command.Should().Be(new ZoneCommand(-2, 31, 20, 10, 0));
+        command.Should().Be(new ZoneCommand(-2, 31, 20, 10, 60000));
         TestCommandParser.TryParse("zone 32 31 20 0 5.5", out command, out _).Should().BeTrue();
         command.Should().Be(new ZoneCommand(32, 31, 20, 0, 5500));
         TestCommandParser.TryParse(" ZONE OFF ", out command, out _).Should().BeTrue();
         command.Should().Be(new ZoneOffCommand());
+    }
+
+    [Test]
+    public void Zone_WithoutTime_DoesNotBlinkAtTheUrgentRate()
+    {
+        TestCommandParser.TryParse("zone 32 31 20 10", out var parsed, out _).Should().BeTrue();
+        var zone = (ZoneCommand)parsed!;
+        zone.MillisecondsUntilShrink.Should().BeGreaterThan(ZoneRenderer.PREVIEW_URGENT_MILLISECONDS);
+
+        var state = new ZoneState();
+        state.SetMap(64, 64);
+        state.Set(zone.CenterX, zone.CenterY, zone.Radius, zone.NextRadius, zone.MillisecondsUntilShrink);
+        state.PreviewBlinkHz.Should().Be(ZoneRenderer.PREVIEW_BLINK_HZ);
+
+        //an explicit zero still means expiring now, and blinks urgent
+        TestCommandParser.TryParse("zone 32 31 20 10 0", out parsed, out _).Should().BeTrue();
+        ((ZoneCommand)parsed!).MillisecondsUntilShrink.Should().Be(0);
     }
 
     [Test]
@@ -37,6 +55,18 @@ public class TestCommandParserTests
         TestCommandParser.TryParse(line, out var command, out var error).Should().BeFalse();
         command.Should().BeNull();
         error.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Test]
+    public void Scoreboard_ParsesShowAndOff()
+    {
+        TestCommandParser.TryParse("scoreboard", out var command, out _).Should().BeTrue();
+        command.Should().Be(new ScoreboardCommand());
+        TestCommandParser.TryParse(" SCOREBOARD OFF ", out command, out _).Should().BeTrue();
+        command.Should().Be(new ScoreboardOffCommand());
+        TestCommandParser.TryParse("scoreboard on", out command, out var error).Should().BeFalse();
+        command.Should().BeNull();
+        error.Should().Contain("usage: scoreboard");
     }
 
     [Test]
