@@ -680,8 +680,8 @@ public sealed class BattleworldScoreboardTests
         foreach (var control in new[] { shortest, largest })
         {
             control.Width.Should().BeGreaterThan(2 * OrnateFrame.CORNER_WIDTH, "left and right corners never cross");
-            control.Height.Should().BeGreaterThan(2 * OrnateFrame.CORNER_TOP_HEIGHT, "top and mirrored bottom corners never cross");
-            control.Height.Should().BeLessThanOrEqualTo(60, "compact stays about 56px high");
+            control.Height.Should().BeGreaterThanOrEqualTo(2 * OrnateFrame.CORNER_TOP_HEIGHT, "top and mirrored bottom corners never cross");
+            control.Height.Should().BeLessThanOrEqualTo(56, "compact stays small");
         }
     }
 

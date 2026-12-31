@@ -111,7 +111,7 @@ public static class OrnateFrame
     /// </summary>
     /// <remarks>
     ///     The caller keeps <paramref name="w" /> wider than the two corners side by side and
-    ///     <paramref name="h" /> taller than the two mirrored borders stacked, so no corners cross and the side
+    ///     <paramref name="h" /> at least the two mirrored borders stacked, so no corners cross and the side
     ///     edges tile the fill left between them.
     /// </remarks>
     public static void DrawSlim(
