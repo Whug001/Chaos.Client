@@ -1344,7 +1344,8 @@ public sealed partial class WorldScreen
         var viewport = WorldHud.ViewportBounds;
         Camera.Resize(viewport.Width, viewport.Height);
         UpdateCameraOffset(viewport);
-        SystemMessagePane.SetViewportBounds(viewport);
+        BattleworldMiniMap?.SetViewportBounds(viewport);
+        DockSystemMessages();
         WorldList.SetViewportBounds(viewport);
         BoardList.SetViewportBounds(viewport);
         ArticleList.SetViewportBounds(viewport);

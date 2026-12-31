@@ -206,7 +206,7 @@ public sealed partial class WorldScreen
     private Rectangle KartMapBox => new(Camera.ViewportWidth - KART_MARGIN - KART_MAP_WIDTH, KART_MARGIN, KART_MAP_WIDTH, KART_MAP_HEIGHT);
 
     /// <summary>A round-ish dot: two crossed rectangles with a dark edge.</summary>
-    private static void DrawKartDot(SpriteBatch batch, Vector2 at, int radius, Color color)
+    internal static void DrawKartDot(SpriteBatch batch, Vector2 at, int radius, Color color)
     {
         var x = (int)Math.Round(at.X);
         var y = (int)Math.Round(at.Y);

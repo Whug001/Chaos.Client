@@ -83,6 +83,7 @@ public sealed partial class WorldScreen
         ClearZone();
         AmbientEffects.Zone.State.SetMap(args.Width, args.Height);
         PendingZone = pendingZone;
+        ClearBattleworldMiniMap();
         TownMapControl.Hide();
 
         //pins from the old map would sit on the new map's image until the server's next list arrives
@@ -312,6 +313,8 @@ public sealed partial class WorldScreen
 
         if (MapFile is null)
             return;
+
+        PaintBattleworldMiniMap();
 
         if (!MapPreloaded)
         {

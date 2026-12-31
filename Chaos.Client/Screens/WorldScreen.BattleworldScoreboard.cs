@@ -25,6 +25,7 @@ public sealed partial class WorldScreen
             BattleworldScoreboard?.Clear();
             //match over: no find may still be flying out of its chest
             ClearChestFinds();
+            ClearBattleworldMiniMap();
 
             return;
         }

@@ -77,6 +77,7 @@ public sealed partial class WorldScreen
         BattleworldWindow?.ResetAndHide();
         ClearBattleworldScoreboard();
         ClearChestFinds();
+        ClearBattleworldMiniMap();
     }
 
     private long BattleworldNowMs() => BattleworldWindow?.CurrentMs ?? 0;
@@ -172,6 +173,9 @@ public sealed partial class WorldScreen
                 return;
             case BattleworldDisplayType.Found:
                 HandleBattleworldFound(args);
+                return;
+            case BattleworldDisplayType.MiniMap:
+                HandleBattleworldMiniMap(args);
                 return;
         }
     }
