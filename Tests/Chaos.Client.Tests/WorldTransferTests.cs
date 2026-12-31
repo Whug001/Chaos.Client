@@ -13,7 +13,9 @@ using Chaos.Client.Data.Repositories;
 using Chaos.Client.Data.Models;
 using Chaos.Client.Networking;
 using Chaos.Client.Networking.Definitions;
+using Chaos.IO.Memory;
 using Chaos.Networking.Abstractions.Definitions;
+using Chaos.Networking.Converters.Client;
 using Chaos.Networking.Entities.Client;
 using Chaos.Networking.Entities.Server;
 using FluentAssertions;
@@ -137,7 +139,8 @@ public sealed class WorldTransferTests
             return done();
         });
 
-    private static void CheckHandshake(ConnectionManager manager, TcpClient peer, uint id, string name, string key, byte seed)
+    private static void CheckHandshake(ConnectionManager manager, TcpClient peer, uint id, string name, string key, byte seed,
+                                         ClientFlags expectedFlags = ClientFlags.BattleworldPanel)
     {
         peer.ReceiveTimeout = 5000;
         var stream = peer.GetStream();
@@ -158,6 +161,11 @@ public sealed class WorldTransferTests
         args.Name.Should().Be(name);
         args.Key.Should().Be(key);
         args.Seed.Should().Be(seed);
+        args.Flags.Should().Be(expectedFlags);
+        //exact payload: opcode, seed, string8 key, string8 name, big-endian id, trailing flags byte only when nonzero
+        var enc = Encoding.GetEncoding(949);
+        length.Should().Be(1 + 1 + (1 + enc.GetByteCount(key)) + (1 + enc.GetByteCount(name)) + 4
+                           + (expectedFlags == ClientFlags.None ? 0 : 1));
     }
 
     private static void Redirect(ConnectionManager manager, IPEndPoint target, ConnectionState source, string name = "Rowan",
@@ -372,5 +380,135 @@ public sealed class WorldTransferTests
 
         Time.Seconds = streaming ? 120 : 30;
         visit.Step(false).Should().Be(TravelAction.Login);
+    }
+
+    [Test]
+    public void Login_AdvertisesWorldTransferAndBattleworldPanel()
+    {
+        using var manager = new ConnectionManager();
+        using var login = Listen();
+        manager.Client.Connect("127.0.0.1", ((IPEndPoint)login.LocalEndpoint).Port);
+        using var peer = login.AcceptTcpClient();
+        manager.Client.Crypto = new Crypto(1, Key, "Rowan");
+        typeof(ConnectionManager).GetProperty(nameof(manager.State))!.SetValue(manager, ConnectionState.Login);
+
+        manager.Login("Rowan", "password", 11, 22);
+
+        peer.ReceiveTimeout = 5000;
+        var stream = peer.GetStream();
+        Span<byte> header = stackalloc byte[3];
+        stream.ReadExactly(header);
+        header[0].Should().Be(0xAA);
+        var length = (header[1] << 8) + header[2];
+        var bytes = new byte[length + 3];
+        header.CopyTo(bytes);
+        stream.ReadExactly(bytes.AsSpan(3));
+        bytes[3].Should().Be((byte)ClientOpCode.Login);
+        //opcode, sequence, string8 name, string8 password, 14-byte client-info block, platform byte, flags byte,
+        //plus the 8 bytes client encryption appends (hash tail and key bytes)
+        length.Should().Be(1 + (1 + 5) + (1 + 8) + 14 + 1 + 1 + 9);
+
+        //the serializer does not decrypt (the receive loop does), so decrypt as the login server would:
+        //framing is signature, length, opcode, sequence, then the encrypted buffer
+        var payload = bytes.AsSpan(5);
+        new Crypto(1, Key, "Rowan").ServerDecrypt(ref payload, (byte)ClientOpCode.Login, bytes[4]);
+        payload.Length.Should().Be(31);
+
+        var reader = new SpanReader(Encoding.GetEncoding(949), payload);
+        var args = new LoginConverter().Deserialize(ref reader);
+        reader.Remaining.Should().Be(0);
+        args.Name.Should().Be("Rowan");
+        args.Password.Should().Be("password");
+        args.ClientId1.Should().Be(11);
+        args.ClientId2.Should().Be(22);
+        args.Platform.Should().Be(ClientPlatform.Pc);
+        args.Flags.Should().Be(ClientFlags.WorldTransfer | ClientFlags.BattleworldPanel);
+        ((byte)args.Flags).Should().Be(3);
+    }
+
+    [Test]
+    public void LoginConverter_WritesPlatformThenFlagsAsTrailingBytes()
+    {
+        var writer = new SpanWriter(Encoding.GetEncoding(949), usePooling: false);
+        new LoginConverter().Serialize(ref writer, new LoginArgs
+        {
+            Name = "Rowan",
+            Password = "password",
+            ClientId1 = 11,
+            ClientId2 = 22,
+            IsValid = true,
+            Platform = ClientPlatform.Pc,
+            Flags = ClientFlags.WorldTransfer | ClientFlags.BattleworldPanel
+        });
+
+        var bytes = writer.ToSpan().ToArray();
+        //string8 name, string8 password, 14-byte client-info block, platform, flags
+        bytes.Length.Should().Be((1 + 5) + (1 + 8) + 14 + 1 + 1);
+        bytes[^2].Should().Be((byte)ClientPlatform.Pc);
+        bytes[^1].Should().Be(3);
+    }
+
+    [Test]
+    public void RedirectAck_ExactBytes_PanelAppendsOneByte_LegacyKeepsExactLength()
+    {
+        var enc = Encoding.GetEncoding(949);
+
+        byte[] Serialize(ClientFlags flags)
+        {
+            var writer = new SpanWriter(enc, usePooling: false);
+            new ClientRedirectedConverter().Serialize(ref writer, new ClientRedirectedArgs
+            {
+                Seed = 1,
+                Key = Key,
+                Name = "Rowan",
+                Id = 17,
+                Flags = flags
+            });
+            return writer.ToSpan().ToArray();
+        }
+
+        var panel = Serialize(ClientFlags.BattleworldPanel);
+        panel.Should().Equal(
+            new byte[] { 1, 9 }.Concat(Encoding.ASCII.GetBytes(Key))
+                                .Concat(new byte[] { 5 })
+                                .Concat(Encoding.ASCII.GetBytes("Rowan"))
+                                .Concat(new byte[] { 0, 0, 0, 17, 2 })
+                                .ToArray());
+
+        var legacy = Serialize(ClientFlags.None);
+        legacy.Should().Equal(panel[..^1]);
+    }
+
+    [Test]
+    public void RedirectAcks_ReAdvertiseBattleworldPanelOnEveryWorldHop_AndNotToLogin()
+    {
+        using var manager = new ConnectionManager();
+        using var home = Listen();
+        using var arena = Listen();
+
+        //local login redirect into the home world
+        Redirect(manager, (IPEndPoint)home.LocalEndpoint, ConnectionState.Login);
+        using var homePeer = home.AcceptTcpClient();
+        CheckHandshake(manager, homePeer, 17, "Rowan", Key, 1);
+        manager.State.Should().Be(ConnectionState.World);
+
+        //world to world: home (Unora) to the visiting world
+        Redirect(manager, (IPEndPoint)arena.LocalEndpoint, ConnectionState.World, "ArenaRowan", 42, "visit-key", 2);
+        using var arenaPeer = arena.AcceptTcpClient();
+        Pump(manager, () => !manager.IsRedirecting);
+        CheckHandshake(manager, arenaPeer, 42, "ArenaRowan", "visit-key", 2);
+
+        //and back again: the panel bit must survive the return hop too
+        Redirect(manager, (IPEndPoint)home.LocalEndpoint, ConnectionState.World, "Rowan", 93, "home-key1", 3);
+        using var returnedPeer = home.AcceptTcpClient();
+        Pump(manager, () => !manager.IsRedirecting);
+        CheckHandshake(manager, returnedPeer, 93, "Rowan", "home-key1", 3);
+
+        //a redirect back to login is not a world acknowledgement: legacy bytes, no trailing flags
+        using var login = Listen();
+        Redirect(manager, (IPEndPoint)login.LocalEndpoint, ConnectionState.World, "Login", 55, "login-key", 4);
+        using var loginPeer = login.AcceptTcpClient();
+        CheckHandshake(manager, loginPeer, 55, "Login", "login-key", 4, ClientFlags.None);
+        manager.State.Should().Be(ConnectionState.Login);
     }
 }

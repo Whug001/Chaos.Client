@@ -970,6 +970,7 @@ public sealed partial class WorldScreen : IScreen
         WireMounts();
         WireGuildHallEditor();
         WireHallBattle();
+        WireBattleworldScoreboard();
         WireEffects();
         WireCrane();
         WireTurkeyShoot();
@@ -1248,6 +1249,7 @@ public sealed partial class WorldScreen : IScreen
         UnwireMounts();
         UnwireGuildHallEditor();
         UnwireHallBattle();
+        UnwireBattleworldScoreboard();
         UnwireEffects();
         UnwireCrane();
         UnwireTurkeyShoot();

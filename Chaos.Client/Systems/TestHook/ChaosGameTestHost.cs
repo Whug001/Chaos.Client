@@ -63,6 +63,18 @@ public sealed class ChaosGameTestHost(ChaosGame game) : ITestHookHost
         return null;
     }
 
+    public string? ApplyScoreboard(bool show)
+    {
+        if (game.Screens.ActiveScreen is not WorldScreen { Root: { } } world) return "scoreboard requires a world screen";
+        return show ? world.ShowSampleBattleworldScoreboard() : ClearScoreboard(world);
+    }
+
+    private static string? ClearScoreboard(WorldScreen world)
+    {
+        world.ClearBattleworldScoreboard();
+        return null;
+    }
+
     public IReadOnlyDictionary<string, object?> GetBaseState()
     {
         var world = game.Screens.ActiveScreen as WorldScreen;

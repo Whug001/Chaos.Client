@@ -66,6 +66,13 @@ public sealed class ZoneRenderer : IDisposable
         return u >= 0 && u < 1 && v >= 0 && v < 1;
     }
 
+    /// <summary>
+    ///     Tile range the haze pass may touch: the camera's visible bounds (with its margin), clamped to this map.
+    ///     Walking every unsafe tile on a large map just to cull it here cost a projection per offscreen tile.
+    /// </summary>
+    internal static (int MinX, int MinY, int MaxX, int MaxY) VisibleHazeBounds(Camera camera, ZoneBoundary boundary)
+        => camera.GetVisibleTileBounds(boundary.Width, boundary.Height);
+
     internal static Vector2 Project(Camera camera, Rectangle viewport, Vector2 world)
         => camera.WorldToScreen(world) + viewport.Location.ToVector2();
 
@@ -78,9 +85,12 @@ public sealed class ZoneRenderer : IDisposable
         Diamond ??= AmbientTextures.Create(device, 56, 28, static (x, y) => HazePixel(x, y) ? Color.White : Color.Transparent);
         Glow ??= AmbientTextures.VerticalAlpha(device, 1, 32, (0, 0), (0.5f, 1), (1, 0));
 
-        foreach (var tile in current.UnsafeTiles)
+        var (minX, minY, maxX, maxY) = VisibleHazeBounds(camera, current);
+        for (var y = minY; y <= maxY; y++)
+        for (var x = minX; x <= maxX; x++)
         {
-            var position = Project(camera, viewport, Camera.TileToWorld(tile.X, tile.Y, current.Height));
+            if (ZoneBoundary.Contains(x, y, current.CenterX, current.CenterY, current.Radius)) continue;
+            var position = Project(camera, viewport, Camera.TileToWorld(x, y, current.Height));
             if (!Visible(viewport, position, position + new Vector2(56, 28) * camera.Zoom, 0)) continue;
             batch.Draw(Diamond, position, null, Tint(VIOLET, HAZE_ALPHA), 0, Vector2.Zero, camera.Zoom, SpriteEffects.None, 0);
         }

@@ -18,6 +18,7 @@ public class TestHookExecutorTests
         public Action<string?>? PendingShot;
         public ZoneCommand? Zone;
         public bool ZoneApplied;
+        public bool? ScoreboardShown;
 
         public bool TryResolveKey(string name, out BufferedInputEvent down, out BufferedInputEvent up)
         {
@@ -33,6 +34,7 @@ public class TestHookExecutorTests
         public IReadOnlyDictionary<string, object?> GetBaseState() => new Dictionary<string, object?> { ["loggedIn"] = Root is not null };
         public void RequestScreenshot(string path, Action<string?> onDone) => PendingShot = onDone;
         public string? ApplyZone(ZoneCommand? command) { Zone = command; ZoneApplied = true; return null; }
+        public string? ApplyScoreboard(bool show) { ScoreboardShown = show; return null; }
     }
 
     [Before(Test)]
@@ -58,6 +60,22 @@ public class TestHookExecutorTests
         executor.Tick();
         (await off).Should().Contain("\"ok\":true");
         host.Zone.Should().BeNull();
+    }
+
+    [Test]
+    public async Task Scoreboard_AppliesOnTheGameThread_AndOffClearsThroughTheHost()
+    {
+        var host = new FakeHost();
+        var executor = new TestHookExecutor(host);
+        var show = Run(executor, "scoreboard");
+        host.ScoreboardShown.Should().BeNull();
+        executor.Tick();
+        (await show).Should().Contain("\"ok\":true");
+        host.ScoreboardShown.Should().BeTrue();
+        var off = Run(executor, "scoreboard off");
+        executor.Tick();
+        (await off).Should().Contain("\"ok\":true");
+        host.ScoreboardShown.Should().BeFalse();
     }
 
     [Test]

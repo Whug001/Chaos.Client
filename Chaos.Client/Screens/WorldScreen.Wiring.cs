@@ -1355,6 +1355,7 @@ public sealed partial class WorldScreen
         VotePanel.SetViewportBounds(viewport);
         GroupVitals.SetViewportBounds(viewport);
         RaidVitals.SetViewportBounds(viewport);
+        BattleworldScoreboard?.SetViewportBounds(viewport);
 
         FollowPlayerCamera();
 

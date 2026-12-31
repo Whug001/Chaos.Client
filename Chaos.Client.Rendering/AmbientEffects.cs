@@ -125,8 +125,8 @@ public sealed class AmbientEffects : IDisposable
         Vector2 worldOrigin,
         SamplerState samplerState,
         RasterizerState rasterizerState,
-        Matrix? transformMatrix = null,
-        Camera? camera = null)
+        Camera camera,
+        Matrix? transformMatrix = null)
     {
         foreach (var (_, overlay) in Overlays)
         {
@@ -138,7 +138,7 @@ public sealed class AmbientEffects : IDisposable
             spriteBatch.End();
         }
 
-        if (Zone.IsActive && camera is not null)
+        if (Zone.IsActive)
         {
             spriteBatch.Begin(blendState: BlendState.NonPremultiplied, samplerState: samplerState,
                 rasterizerState: rasterizerState, transformMatrix: transformMatrix);

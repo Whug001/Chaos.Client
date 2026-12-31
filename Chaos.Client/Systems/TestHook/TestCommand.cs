@@ -18,6 +18,8 @@ public sealed record StateCommand(string? Filter) : TestCommand;
 public sealed record WaitFramesCommand(int Frames) : TestCommand;
 public sealed record ZoneCommand(int CenterX, int CenterY, int Radius, int? NextRadius, double MillisecondsUntilShrink) : TestCommand;
 public sealed record ZoneOffCommand : TestCommand;
+public sealed record ScoreboardCommand : TestCommand;
+public sealed record ScoreboardOffCommand : TestCommand;
 
 public static class TestCommandParser
 {
@@ -58,12 +60,27 @@ public static class TestCommandParser
                         return Fail("nextRadius must be non-negative and smaller than radius", out error);
                     nextRadius = next;
                 }
-                double seconds = 0;
+                //no time given means "show me the preview", not "expiring now": 0 would blink at the urgent rate
+                double seconds = 60;
                 if (args.Length == 5 && (!double.TryParse(args[4], NumberStyles.Float, CultureInfo.InvariantCulture, out seconds)
                     || !double.IsFinite(seconds) || seconds < 0 || seconds > TimeSpan.MaxValue.TotalSeconds))
                     return Fail("secondsUntilShrink must be a finite non-negative duration", out error);
                 command = new ZoneCommand(cx, cy, radius, nextRadius, seconds * 1000);
                 return true;
+            }
+            case "scoreboard":
+            {
+                if (args.Length == 0)
+                {
+                    command = new ScoreboardCommand();
+                    return true;
+                }
+                if (args.Length == 1 && args[0].Equals("off", StringComparison.OrdinalIgnoreCase))
+                {
+                    command = new ScoreboardOffCommand();
+                    return true;
+                }
+                return Fail("usage: scoreboard [off]", out error);
             }
             case "ping": command = new PingCommand(); return true;
             case "panels": command = new PanelsCommand(); return true;
