@@ -183,7 +183,7 @@ public sealed class BattleworldScoreboardTests
 
         control.Width.Should().BeLessThanOrEqualTo(220, "compact is no wider than the slim frame needs");
         control.Bounds.X.Should().BeGreaterThan(SmallViewport.X + (SmallViewport.Width / 2), "compact must not reach the middle of the view");
-        control.Height.Should().Be(56, "compact is the two slim borders and a sliver of fill between them");
+        control.Height.Should().Be(48, "compact is just the two slim borders");
         AssertClearOfPlayerTileAndChat(control, SmallViewport);
     }
 
@@ -667,7 +667,7 @@ public sealed class BattleworldScoreboardTests
 
         shortest.Width.Should().Be(TextRenderer.MeasureWidth("5 left") + 4 + (2 * OrnateFrame.CORNER_WIDTH),
             "the shortest lines size the panel, corner band included");
-        shortest.Height.Should().Be(56);
+        shortest.Height.Should().Be(48);
 
         var (largestBoard, own) = NumberedBoard(8, playersLeft: 5);
         largestBoard.Headline = new string('A', 60);
@@ -675,7 +675,7 @@ public sealed class BattleworldScoreboardTests
         var largest = ShownControl(BigViewport, largestBoard, own);
 
         largest.Width.Should().Be(220, "the longest lines stop at the compact maximum");
-        largest.Height.Should().Be(56);
+        largest.Height.Should().Be(48);
 
         foreach (var control in new[] { shortest, largest })
         {

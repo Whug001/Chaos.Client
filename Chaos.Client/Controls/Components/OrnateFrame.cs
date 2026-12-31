@@ -134,12 +134,12 @@ public static class OrnateFrame
                 w - (CORNER_WIDTH * 2),
                 EdgeTop.Height);
 
-            //the bottom border is the top border mirrored: each tile flips in place, anchored at its bottom row
+            //the bottom border is the top border mirrored, flush with the panel's last row
             TileTexture(
                 spriteBatch,
                 EdgeTop,
                 x + CORNER_WIDTH,
-                y + h - BORDER_SLIM_HEIGHT,
+                y + h - EdgeTop.Height,
                 w - (CORNER_WIDTH * 2),
                 EdgeTop.Height,
                 SpriteEffects.FlipVertically);
@@ -185,7 +185,7 @@ public static class OrnateFrame
         AtlasHelper.Draw(
             spriteBatch,
             texture,
-            new Vector2(destX, destBottomY),
+            new Vector2(destX, destBottomY - texture.Height),
             null,
             Color.White,
             0f,
@@ -309,12 +309,11 @@ public static class OrnateFrame
                             Color.White);
                 } else
                 {
-                    //a flipped tile hangs below its anchor: anchor at the cell's bottom row so the mirror
-                    //lands exactly where the unflipped tile was drawn
+                    //the flip mirrors the picture inside its own cell, so the position stays the top left corner
                     AtlasHelper.Draw(
                         spriteBatch,
                         texture,
-                        new Vector2(x + tx, y + ty + drawH),
+                        new Vector2(x + tx, y + ty),
                         full ? null : new Rectangle(0, 0, drawW, drawH),
                         Color.White,
                         0f,

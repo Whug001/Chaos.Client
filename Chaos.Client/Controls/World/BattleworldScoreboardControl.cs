@@ -37,7 +37,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
     ///     Compact height: the slim frame's two mirrored borders with a sliver of fill between them, so the top
     ///     and bottom corners never cross.
     /// </summary>
-    internal const int CompactHeight = (2 * OrnateFrame.CORNER_TOP_HEIGHT) + 8;
+    internal const int CompactHeight = OrnateFrame.CORNER_TOP_HEIGHT + OrnateFrame.BORDER_SLIM_HEIGHT;
 
     private const int COMPACT_MIN_WIDTH = (2 * OrnateFrame.CORNER_WIDTH) + 4;
     private const int EXPANDED_MIN_WIDTH = 180;
@@ -51,11 +51,11 @@ public sealed class BattleworldScoreboardControl : UIPanel
     private const int ROWS_TOP = 43;
     private const int FOOTER_STRIP_GAP = 2;
 
-    /// <summary>Each compact line is centred in its slim border strip, clear of the corner ornaments beside it.</summary>
-    private const int COMPACT_LINE1_Y = (OrnateFrame.CORNER_TOP_HEIGHT - TextRenderer.CHAR_HEIGHT) / 2;
+    /// <summary>The two compact lines sit together in the middle of the slim frame, between the corner ornaments.</summary>
+    private const int COMPACT_LINE_PITCH = TextRenderer.CHAR_HEIGHT + 3;
 
-    private const int COMPACT_LINE2_Y = CompactHeight - OrnateFrame.BORDER_SLIM_HEIGHT
-        + ((OrnateFrame.BORDER_SLIM_HEIGHT - TextRenderer.CHAR_HEIGHT) / 2);
+    private const int COMPACT_LINE1_Y = (CompactHeight - COMPACT_LINE_PITCH - TextRenderer.CHAR_HEIGHT) / 2;
+    private const int COMPACT_LINE2_Y = COMPACT_LINE1_Y + COMPACT_LINE_PITCH;
 
     /// <summary>Row text starts past the own-row marker's column, like the poll's picked-option marker.</summary>
     private const int ROW_TEXT_X = PAD + 7;
