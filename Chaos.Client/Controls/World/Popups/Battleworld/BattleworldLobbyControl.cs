@@ -312,10 +312,32 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         if (!ok || (args is null))
             return false;
 
+        //the packet writer refuses text the game's encoding cannot carry, so answer here instead of failing in it
+        if (!Fits(args.Name) || !Fits(args.Text))
+        {
+            State.ApplyNotice(new BattleworldNotice { Success = false, ActionSequence = args.Sequence, Text = "That text is too long or has characters the game cannot use." });
+            Refresh();
+            return false;
+        }
+
         ActionRequested?.Invoke(args);
         Refresh();
         return true;
     }
+
+    private static bool Fits(string? text)
+    {
+        if (text is null)
+            return true;
+
+        var bytes = PacketEncoding.GetBytes(text);
+        return (bytes.Length <= BattleworldProtocol.MAX_VALUE_BYTES) && (PacketEncoding.GetString(bytes) == text);
+    }
+
+    /// <summary>After an answer: loads the records list the player switched to meanwhile.</summary>
+    public void ContinueRecords() => Send(Visible && State.TryContinueRecords(NowMs, out var args) ? args : null);
+
+    private void Send(BattleworldActionArgs? args) => Send(args is not null, args);
 
     private void RequestClose()
     {

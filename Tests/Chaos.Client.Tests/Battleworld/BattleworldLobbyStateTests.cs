@@ -355,6 +355,39 @@ public class BattleworldLobbyStateTests
     }
 
     [Test]
+    public void Statistics_and_leaderboard_start_with_a_game_and_the_other_lists_with_all()
+    {
+        foreach (var (type, key) in new (BattleworldRecordsType, string?)[]
+                 {
+                     (BattleworldRecordsType.MyStatistics, "ft"), (BattleworldRecordsType.Leaderboard, "ft"),
+                     (BattleworldRecordsType.MatchHistory, null), (BattleworldRecordsType.Seasons, null)
+                 })
+        {
+            var state = StateWith(Snapshot());
+            state.SelectGame("ft");
+            state.TrySelectRecordsTab(type, 1000, out var args).Should().BeTrue();
+            args.Name.Should().Be(key, type.ToString());
+        }
+    }
+
+    [Test]
+    public void A_list_chosen_while_another_loads_is_asked_for_once_after_the_answer()
+    {
+        var state = StateWith(Snapshot());
+        state.SelectTab(BattleworldTab.Records);
+        state.TrySelectRecordsTab(BattleworldRecordsType.MyStatistics, 1000, out var first).Should().BeTrue();
+        state.TrySelectRecordsTab(BattleworldRecordsType.Seasons, 1100, out _).Should().BeFalse("the first list is still loading");
+        state.TryContinueRecords(1200, out _).Should().BeFalse("still loading");
+
+        state.ApplyNotice(new BattleworldNotice { Success = true, ActionSequence = first.Sequence, Text = "" });
+        state.TryContinueRecords(1300, out var second).Should().BeTrue();
+        BattleworldLobbyState.UnpackRecordsPage(second.Number!.Value).Type.Should().Be(BattleworldRecordsType.Seasons);
+
+        state.ApplyNotice(new BattleworldNotice { Success = false, ActionSequence = second.Sequence, Text = "No." });
+        state.TryContinueRecords(1400, out _).Should().BeFalse("a refusal is not asked again");
+    }
+
+    [Test]
     public async Task Clocks_count_locally_between_snapshots()
     {
         var state = StateWith(Snapshot(activity: BattleworldActivityType.Queued, room: Room(readyLeft: 20)), nowMs: 1000);

@@ -930,11 +930,28 @@ public sealed class BattleworldLobbyState
         if (RecordsRequests.TryGetValue(RecordsTab, out var request) && request.HasData)
             return false;
 
+        //my statistics and the leaderboard are always about one game; the other lists start with all of them
+        var firstGame = RecordsTab is BattleworldRecordsType.MyStatistics or BattleworldRecordsType.Leaderboard
+            ? SelectedGameKey ?? Snapshot?.Games.Items.FirstOrDefault()?.Key
+            : null;
+
         return TryRecordsPage(RecordsTab, 0,
-                              RecordsRequests.TryGetValue(RecordsTab, out var r) ? r.GameKey : null,
+                              RecordsRequests.TryGetValue(RecordsTab, out var r) ? r.GameKey ?? firstGame : firstGame,
                               RecordsRequests.TryGetValue(RecordsTab, out var r2) ? r2.SeasonKey : null,
                               nowMs, out args);
     }
+
+    /// <summary>
+    ///     Asks for the shown list when the player switched to it while another list was still loading. Never repeats a
+    ///     request for the same list, so a refusal cannot start a loop.
+    /// </summary>
+    public bool TryContinueRecords(long nowMs, out BattleworldActionArgs args)
+    {
+        args = null!;
+        return (SelectedTab == BattleworldTab.Records) && (RecordsAsked != RecordsTab) && CurrentRecords is null && TryEnsureRecords(nowMs, out args);
+    }
+
+    private BattleworldRecordsType? RecordsAsked;
 
     /// <summary>Switches the records tab, asking for its first page when it holds nothing yet.</summary>
     public bool TrySelectRecordsTab(BattleworldRecordsType type, long nowMs, out BattleworldActionArgs args)
@@ -957,6 +974,7 @@ public sealed class BattleworldLobbyState
     {
         args = null!;
         var packed = PackRecordsPage(page, type);
+        RecordsAsked = type;
 
         args = Begin(BattleworldActionType.RecordsPage, nowMs, a =>
         {

@@ -120,10 +120,6 @@ public sealed partial class WorldScreen
                 var window = EnsureBattleworldWindow();
                 window.ShowLobby();
 
-                //the server asked for the panel; ask for a fresh snapshot when none is held yet
-                if (BattleworldState.Snapshot is null)
-                    SendBattleworldAction(BattleworldState.BuildOpen());
-
                 return;
             }
             case BattleworldDisplayType.Close:
@@ -134,6 +130,7 @@ public sealed partial class WorldScreen
                 {
                     BattleworldState.ApplyNotice(notice);
                     BattleworldWindow?.Refresh();
+                    BattleworldWindow?.ContinueRecords();
                 }
 
                 return;
@@ -142,6 +139,7 @@ public sealed partial class WorldScreen
                 {
                     BattleworldState.ApplyRecords(records);
                     BattleworldWindow?.Refresh();
+                    BattleworldWindow?.ContinueRecords();
                 }
 
                 return;
