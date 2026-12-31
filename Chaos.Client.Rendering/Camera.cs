@@ -13,6 +13,13 @@ public sealed class Camera
 {
     private const int HALF_TILE_WIDTH = 28;
     private const int HALF_TILE_HEIGHT = 14;
+
+    /// <summary>Half a tile's screen width in pixels: one tile east moves the screen 28 px right and 14 px down.</summary>
+    public const float HalfTileWidth = HALF_TILE_WIDTH;
+
+    /// <summary>Half a tile's screen height in pixels.</summary>
+    public const float HalfTileHeight = HALF_TILE_HEIGHT;
+
     private const int TILE_MARGIN = 2;
 
     /// <summary>
