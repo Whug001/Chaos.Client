@@ -234,10 +234,15 @@ public class BattleworldSettingRowTests
         box.OnTextInput(new TextInputEvent { Character = '7' });
         Refresh();
 
-        if (!enter)
+        var dispatcher = new InputDispatcher();
+
+        if (enter)
+            dispatcher.SetExplicitFocus(box);
+        else
             box.IsFocused = false;
 
         row.TryApplyBox().Should().BeTrue();
+        dispatcher.ExplicitFocus.Should().BeNull("a box that was let go must not keep taking the keys");
         sent!.Text.Should().Be("7");
         state.ApplyNotice(new BattleworldNotice { Success = false, ActionSequence = sent.Sequence, Text = "Refused." });
         Refresh();
