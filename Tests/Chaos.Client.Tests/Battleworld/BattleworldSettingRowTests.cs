@@ -3,6 +3,8 @@ using System.Text;
 using Chaos.Client.Controls.Components;
 using Chaos.Client.Controls.Custom;
 using Chaos.Client.Controls.World.Popups.Battleworld;
+using Chaos.Client.Definitions;
+using Chaos.Client.ViewModel.Battleworld;
 using Chaos.DarkAges.Definitions;
 using Chaos.Networking.Entities.Server;
 using FluentAssertions;
@@ -10,6 +12,8 @@ using FluentAssertions;
 
 namespace Chaos.Client.Tests.Battleworld;
 
+//the typing tests focus the shared static text box, so they must not run beside other focus tests
+[NotInParallel]
 public class BattleworldSettingRowTests
 {
     static BattleworldSettingRowTests() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -127,6 +131,85 @@ public class BattleworldSettingRowTests
         AssertNoOverlap(controls);
         AssertInsideWindow(controls);
         row.IsVisible.Should().BeTrue();
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Typing_in_a_setting_box_survives_refreshes_and_apply_sends_it()
+    {
+        var sent = new List<(string Key, string Value)>();
+        var group = new UIPanel();
+        var row = new BattleworldSettingRow(group, 16, 0, (key, value) => sent.Add((key, value)));
+        var setting = new BattleworldSetting { Key = "rounds", Label = "Rounds", Kind = BattleworldSettingKind.Integer, CurrentValue = "3", AllowedValues = List<string>() };
+        var state = new BattleworldLobbyState();
+
+        row.Bind(setting, true, false);
+        row.ShowDraft(state, setting);
+
+        var box = group.Children.OfType<CustomTextBox>().Single();
+        var hides = 0;
+        box.VisibilityChanged += visible =>
+        {
+            if (!visible)
+                hides++;
+        };
+
+        //click the box and type
+        row.ClearBox();
+        box.IsFocused = true;
+        box.OnTextInput(new TextInputEvent { Character = '7' });
+        box.Text.Should().Be("7");
+
+        //snapshots keep arriving while the viewer types
+        for (var i = 0; i < 3; i++)
+        {
+            row.Bind(setting, true, false);
+            row.ShowDraft(state, setting);
+        }
+
+        box.IsFocused.Should().BeTrue("a refresh must not hide and reshow the focused box");
+        hides.Should().Be(0, "the box was never hidden during the refreshes");
+        box.Text.Should().Be("7");
+
+        //clicking Apply takes focus from the box before the click lands; the typed text must survive that too
+        box.IsFocused = false;
+        row.Bind(setting, true, false);
+        row.ShowDraft(state, setting);
+        box.Text.Should().Be("7", "the draft typed before the blur is still in the box");
+
+        var apply = group.Children.OfType<CustomButton>().Single(b => (b.Caption == "Apply") && b.Visible);
+        apply.OnClick(new ClickEvent { Button = MouseButton.Left });
+
+        sent.Should().ContainSingle().Which.Should().Be(("rounds", "7"));
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Enter_in_a_setting_box_applies_it()
+    {
+        var sent = new List<(string Key, string Value)>();
+        var group = new UIPanel();
+        var row = new BattleworldSettingRow(group, 16, 0, (key, value) => sent.Add((key, value)));
+        var setting = new BattleworldSetting { Key = "rounds", Label = "Rounds", Kind = BattleworldSettingKind.Integer, CurrentValue = "3", AllowedValues = List<string>() };
+
+        row.Bind(setting, true, false);
+        var box = group.Children.OfType<CustomTextBox>().Single();
+        row.ClearBox();
+        box.IsFocused = true;
+        box.OnTextInput(new TextInputEvent { Character = '9' });
+
+        row.TryApplyBox().Should().BeTrue();
+        sent.Should().ContainSingle().Which.Should().Be(("rounds", "9"));
+
+        //a guest (or a pending change) has no editable box to apply with Enter
+        sent.Clear();
+        row.Bind(setting, false, false);
+        row.TryApplyBox().Should().BeFalse();
+        row.Bind(setting, true, true);
+        row.TryApplyBox().Should().BeFalse();
+        sent.Should().BeEmpty();
 
         await Task.CompletedTask;
     }
