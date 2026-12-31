@@ -77,6 +77,7 @@ public sealed partial class WorldScreen
             ZIndex = 2
         };
         window.ActionRequested += SendBattleworldAction;
+        window.PlayerClosed += () => BattleworldMatchHiding.NoteExternalHide();
         Root!.AddChild(window);
         BattleworldWindow = window;
 
@@ -118,11 +119,13 @@ public sealed partial class WorldScreen
             case BattleworldDisplayType.Open:
             {
                 var window = EnsureBattleworldWindow();
+                BattleworldMatchHiding.NoteExternalShow();
                 window.ShowLobby();
 
                 return;
             }
             case BattleworldDisplayType.Close:
+                BattleworldMatchHiding.NoteExternalHide();
                 BattleworldWindow?.Hide();
                 return;
             case BattleworldDisplayType.Notice:

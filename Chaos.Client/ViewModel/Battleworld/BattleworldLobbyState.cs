@@ -17,6 +17,15 @@ public enum BattleworldTab
     Records
 }
 
+/// <summary>How the shown records list is doing: not asked for yet, still loading, held, or refused/expired.</summary>
+public enum BattleworldRecordsLoadState
+{
+    NotAsked,
+    Loading,
+    Ready,
+    Failed
+}
+
 /// <summary>The one obvious action for the current activity, shown in the status bar.</summary>
 public enum BattleworldActivityAction
 {
@@ -47,10 +56,14 @@ public sealed class BattleworldLobbyState
     /// <summary>The notice shown when a pending action times out.</summary>
     public const string TIMEOUT_NOTICE = "No answer from Battleworld. Try again.";
 
+    /// <summary>Shown on the records page when a list was refused without a message of its own.</summary>
+    public const string RECORDS_REFUSED_TEXT = "Battleworld could not show these records. Try again.";
+
     private readonly Dictionary<uint, BattleworldPendingAction> Pending = new();
     private readonly Dictionary<string, string> SettingDrafts = new(StringComparer.Ordinal);
     private readonly Dictionary<BattleworldRecordsType, BattleworldRecords> RecordsByType = new();
     private readonly Dictionary<BattleworldRecordsType, RecordsRequest> RecordsRequests = new();
+    private readonly Dictionary<BattleworldRecordsType, string> RecordsFailures = new();
 
     private uint NextSequenceValue = 1;
 
@@ -135,6 +148,9 @@ public sealed class BattleworldLobbyState
         SettingDrafts.Clear();
         RecordsByType.Clear();
         RecordsRequests.Clear();
+        RecordsFailures.Clear();
+        RecordsAsked = null;
+        RecordsTab = BattleworldRecordsType.MyStatistics;
         NextSequenceValue = 1;
         SelectedTab = BattleworldTab.Play;
         SelectedGameKey = null;
@@ -199,11 +215,19 @@ public sealed class BattleworldLobbyState
         return true;
     }
 
-    /// <summary>Shows a notice. A nonzero action sequence frees only its own pending action; a wrong or old one is ignored entirely. Zero is unsolicited and always shows.</summary>
+    /// <summary>Shows a notice. A nonzero action sequence frees only its own pending action; a wrong or old one is ignored entirely. Zero is unsolicited and always shows. A refused records request marks its list failed, so the page says so instead of asking forever.</summary>
     public bool ApplyNotice(BattleworldNotice notice)
     {
-        if ((notice.ActionSequence != 0) && !Pending.Remove(notice.ActionSequence))
-            return false;
+        if (notice.ActionSequence != 0)
+        {
+            if (!Pending.TryGetValue(notice.ActionSequence, out var pending))
+                return false;
+
+            Pending.Remove(notice.ActionSequence);
+
+            if (!notice.Success && (pending.Type == BattleworldActionType.RecordsPage) && (RecordsAsked is { } asked))
+                RecordsFailures[asked] = string.IsNullOrWhiteSpace(notice.Text) ? RECORDS_REFUSED_TEXT : notice.Text;
+        }
 
         NoticeText = notice.Text ?? string.Empty;
         NoticeSuccess = notice.Success;
@@ -211,21 +235,24 @@ public sealed class BattleworldLobbyState
         return true;
     }
 
-    /// <summary>Expires pending actions older than <see cref="PENDING_TIMEOUT_MS" />. Returns true when anything expired (the notice line changed).</summary>
+    /// <summary>Expires pending actions older than <see cref="PENDING_TIMEOUT_MS" />. Returns true when anything expired (the notice line changed). An expired records request also marks its list failed, so the page stops saying it is asking.</summary>
     public bool Tick(long nowMs)
     {
         if (Pending.Count == 0)
             return false;
 
-        var expired = Pending.Where(p => (nowMs - p.Value.SentMs) > PENDING_TIMEOUT_MS)
-                             .Select(p => p.Key)
-                             .ToList();
+        var expired = Pending.Where(p => (nowMs - p.Value.SentMs) > PENDING_TIMEOUT_MS).ToList();
 
         if (expired.Count == 0)
             return false;
 
-        foreach (var sequence in expired)
+        foreach (var (sequence, action) in expired)
+        {
             Pending.Remove(sequence);
+
+            if ((action.Type == BattleworldActionType.RecordsPage) && (RecordsAsked is { } asked))
+                RecordsFailures[asked] = TIMEOUT_NOTICE;
+        }
 
         NoticeText = TIMEOUT_NOTICE;
         NoticeSuccess = false;
@@ -889,6 +916,40 @@ public sealed class BattleworldLobbyState
     public BattleworldRecords? CurrentRecords
         => RecordsByType.TryGetValue(RecordsTab, out var records) ? records : null;
 
+    /// <summary>How the shown records list is doing. A refused or expired list is Failed, never still Loading.</summary>
+    public BattleworldRecordsLoadState CurrentRecordsLoadState
+    {
+        get
+        {
+            if (CurrentRecords is not null)
+                return BattleworldRecordsLoadState.Ready;
+
+            if (IsPending(BattleworldActionType.RecordsPage))
+                return BattleworldRecordsLoadState.Loading;
+
+            return RecordsFailures.ContainsKey(RecordsTab) ? BattleworldRecordsLoadState.Failed : BattleworldRecordsLoadState.NotAsked;
+        }
+    }
+
+    /// <summary>The records page line for the shown list: asking, the refusal in plain words, or nothing recorded yet.</summary>
+    public string CurrentRecordsStatusText
+    {
+        get
+        {
+            if (CurrentRecords is { } records)
+                return records.Rows.Items.Count == 0 ? "Nothing recorded here yet." : string.Empty;
+
+            if (RecordsFailures.TryGetValue(RecordsTab, out var failure))
+                return failure;
+
+            return "Asking Battleworld...";
+        }
+    }
+
+    /// <summary>Only the loading list's own tab button waits; the other tabs stay usable so the player can switch instead of waiting.</summary>
+    public bool IsRecordsTabButtonEnabled(BattleworldRecordsType type)
+        => !(IsPending(BattleworldActionType.RecordsPage) && (type == RecordsTab));
+
     public BattleworldRecords? RecordsFor(BattleworldRecordsType type)
         => RecordsByType.TryGetValue(type, out var records) ? records : null;
 
@@ -903,6 +964,7 @@ public sealed class BattleworldLobbyState
     public void ApplyRecords(BattleworldRecords records)
     {
         RecordsByType[records.Type] = records;
+        RecordsFailures.Remove(records.Type);
 
         if (records.Type == RecordsTab)
             ClampRecordsFilterFirst(records.Filters.Items.Count);
@@ -941,14 +1003,15 @@ public sealed class BattleworldLobbyState
                               nowMs, out args);
     }
 
-    /// <summary>
-    ///     Asks for the shown list when the player switched to it while another list was still loading. Never repeats a
-    ///     request for the same list, so a refusal cannot start a loop.
-    /// </summary>
+    /// <summary>Asks for the shown list when the player switched to it while another list was still loading. Never repeats a request for the same list, so a refusal cannot start a loop.</summary>
     public bool TryContinueRecords(long nowMs, out BattleworldActionArgs args)
+        => TryContinueRecords(true, nowMs, out args);
+
+    /// <summary>The continuation decision, including whether the window is showing: a hidden window asks for nothing.</summary>
+    public bool TryContinueRecords(bool windowVisible, long nowMs, out BattleworldActionArgs args)
     {
         args = null!;
-        return (SelectedTab == BattleworldTab.Records) && (RecordsAsked != RecordsTab) && CurrentRecords is null && TryEnsureRecords(nowMs, out args);
+        return windowVisible && (SelectedTab == BattleworldTab.Records) && (RecordsAsked != RecordsTab) && CurrentRecords is null && TryEnsureRecords(nowMs, out args);
     }
 
     private BattleworldRecordsType? RecordsAsked;
@@ -975,6 +1038,7 @@ public sealed class BattleworldLobbyState
         args = null!;
         var packed = PackRecordsPage(page, type);
         RecordsAsked = type;
+        RecordsFailures.Remove(type);
 
         args = Begin(BattleworldActionType.RecordsPage, nowMs, a =>
         {

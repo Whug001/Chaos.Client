@@ -30,8 +30,6 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     private const int SMALL_BUTTON = 28;
     private const int BOX_HEIGHT = CustomButton.HEIGHT;
 
-    private static readonly Encoding PacketEncoding = Encoding.GetEncoding(949);
-
     private readonly BattleworldLobbyState State;
 
     //header
@@ -151,6 +149,9 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     /// <summary>Raised with every action the window sends, sequence already assigned by the state.</summary>
     public event Action<BattleworldActionArgs>? ActionRequested;
 
+    /// <summary>Raised when the player closes the window themselves, so the match-hiding claim can be dropped.</summary>
+    public event Action? PlayerClosed;
+
     /// <summary>
     ///     The window's clock in milliseconds from a wall clock, so it keeps counting while the window is hidden
     ///     (the framework never updates invisible children); the state counts its clocks from it.
@@ -196,14 +197,9 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     {
         base.Update(gameTime);
 
-        if (!Visible)
-        {
-            //the clock is a wall clock, so pending actions still expire on time while hidden; the next
-            //Refresh (on reopen or the next snapshot) shows the outcome
-            State.Tick(NowMs);
-            return;
-        }
-
+        //UIPanel.Update never reaches an invisible window, so there is no hidden tick to run here: the
+        //wall clock still counts, and the first Update after reopening expires anything that timed out
+        //meanwhile and shows the outcome.
         SyncDraftsFromBoxes();
 
         var expired = State.Tick(NowMs);
@@ -214,6 +210,9 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
             LastClockSecond = second;
             Refresh();
         }
+
+        if (expired)
+            ContinueRecords();
     }
 
     //--- small builders over a tab group ---
@@ -256,7 +255,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
             IsMasked = masked,
             MaxLength = 64,
             MaxByteCount = BattleworldProtocol.MAX_VALUE_BYTES,
-            ByteEncoding = PacketEncoding,
+            ByteEncoding = BattleworldPacketText.PacketEncoding,
             HintText = hint
         };
         group.AddChild(box);
@@ -313,7 +312,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
             return false;
 
         //the packet writer refuses text the game's encoding cannot carry, so answer here instead of failing in it
-        if (!Fits(args.Name) || !Fits(args.Text))
+        if (!BattleworldPacketText.Fits(args.Name) || !BattleworldPacketText.Fits(args.Text))
         {
             State.ApplyNotice(new BattleworldNotice { Success = false, ActionSequence = args.Sequence, Text = "That text is too long or has characters the game cannot use." });
             Refresh();
@@ -325,17 +324,8 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         return true;
     }
 
-    private static bool Fits(string? text)
-    {
-        if (text is null)
-            return true;
-
-        var bytes = PacketEncoding.GetBytes(text);
-        return (bytes.Length <= BattleworldProtocol.MAX_VALUE_BYTES) && (PacketEncoding.GetString(bytes) == text);
-    }
-
     /// <summary>After an answer: loads the records list the player switched to meanwhile.</summary>
-    public void ContinueRecords() => Send(Visible && State.TryContinueRecords(NowMs, out var args) ? args : null);
+    public void ContinueRecords() => Send(State.TryContinueRecords(Visible, NowMs, out var args) ? args : null);
 
     private void Send(BattleworldActionArgs? args) => Send(args is not null, args);
 
@@ -345,6 +335,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
             return;
 
         ClearPasswordBoxes();
+        PlayerClosed?.Invoke();
         ActionRequested?.Invoke(State.BuildClose());
         Hide();
     }
@@ -1524,7 +1515,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         for (var i = 0; i < RecordsTabButtons.Length; i++)
         {
             RecordsTabButtons[i].Selected = RecordsTypes[i] == State.RecordsTab;
-            RecordsTabButtons[i].Enabled = !State.IsPending(BattleworldActionType.RecordsPage);
+            RecordsTabButtons[i].Enabled = State.IsRecordsTabButtonEnabled(RecordsTypes[i]);
             RecordsTabButtons[i].Caption = State.IsPending(BattleworldActionType.RecordsPage) && RecordsTabButtons[i].Selected
                 ? RecordsTabNames[i] + "..."
                 : RecordsTabNames[i];
@@ -1533,7 +1524,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         var records = State.CurrentRecords;
         _recordsTitleLabel.Text = records?.Title ?? string.Empty;
         _recordsEmptyLabel.Visible = (records is null) || (records.Rows.Items.Count == 0);
-        _recordsEmptyLabel.Text = records is null ? "Asking Battleworld..." : "Nothing recorded here yet.";
+        _recordsEmptyLabel.Text = State.CurrentRecordsStatusText;
 
         var filters = records?.Filters.Items ?? [];
 

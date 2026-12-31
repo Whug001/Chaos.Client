@@ -14,7 +14,9 @@ public sealed class ZoneState
     internal ZoneSweep? Sweep { get; private set; }
     public double MillisecondsUntilShrink { get; private set; }
     public float TransitionProgress => Math.Clamp(TransitionAge / CURTAIN_SWEEP_SECONDS, 0, 1);
-    public float PreviewBlinkHz => MillisecondsUntilShrink <= ZoneRenderer.PREVIEW_URGENT_MILLISECONDS
+    public bool HasMap => Width > 0 && Height > 0;
+    //0 means no shrink time is known, so it must not read as urgent
+    public float PreviewBlinkHz => (MillisecondsUntilShrink > 0 && MillisecondsUntilShrink <= ZoneRenderer.PREVIEW_URGENT_MILLISECONDS)
         ? ZoneRenderer.PREVIEW_URGENT_BLINK_HZ : ZoneRenderer.PREVIEW_BLINK_HZ;
 
     /// <summary>A new map, even with identical dimensions, discards all previous game information.</summary>

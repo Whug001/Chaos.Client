@@ -48,6 +48,25 @@ public class ZoneStateTests
     }
 
     [Test]
+    public void UrgentPreviewBlinkNeedsAKnownCountdown()
+    {
+        var state = new ZoneState();
+        state.SetMap(64, 64);
+        state.Set(32, 32, 20, 10, 0);
+        state.PreviewBlinkHz.Should().Be(ZoneRenderer.PREVIEW_BLINK_HZ, "0 means the shrink time is not known yet");
+        state.Set(32, 32, 20, 10, 1);
+        state.PreviewBlinkHz.Should().Be(ZoneRenderer.PREVIEW_URGENT_BLINK_HZ);
+        state.Set(32, 32, 20, 10, ZoneRenderer.PREVIEW_URGENT_MILLISECONDS);
+        state.PreviewBlinkHz.Should().Be(ZoneRenderer.PREVIEW_URGENT_BLINK_HZ);
+        state.Set(32, 32, 20, 10, ZoneRenderer.PREVIEW_URGENT_MILLISECONDS + 1);
+        state.PreviewBlinkHz.Should().Be(ZoneRenderer.PREVIEW_BLINK_HZ);
+        state.Set(32, 32, 20, 10, 4000);
+        state.Update(10);
+        state.MillisecondsUntilShrink.Should().Be(0);
+        state.PreviewBlinkHz.Should().Be(ZoneRenderer.PREVIEW_BLINK_HZ, "a countdown that ran out is unknown again, not urgent forever");
+    }
+
+    [Test]
     public void CachesRadiiButInvalidatesOnCentreAndMapChange()
     {
         var state = new ZoneState();

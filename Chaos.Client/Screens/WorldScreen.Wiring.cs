@@ -36,6 +36,7 @@ public sealed partial class WorldScreen
         Game.Connection.OnMapInfo += HandleMapInfo;
         Game.Connection.OnMapData += HandleMapData;
         Game.Connection.OnMapLoadComplete += HandleMapLoadComplete;
+        Game.Connection.OnZoneDisplay += HandleZoneDisplay;
         Game.Connection.OnLocationChanged += HandleLocationChanged;
 
         //entity events

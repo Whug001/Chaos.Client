@@ -140,7 +140,7 @@ public sealed class WorldTransferTests
         });
 
     private static void CheckHandshake(ConnectionManager manager, TcpClient peer, uint id, string name, string key, byte seed,
-                                         ClientFlags expectedFlags = ClientFlags.BattleworldPanel)
+                                         ClientFlags expectedFlags = ClientFlags.BattleworldPanel | ClientFlags.ZoneEffect)
     {
         peer.ReceiveTimeout = 5000;
         var stream = peer.GetStream();
@@ -383,7 +383,7 @@ public sealed class WorldTransferTests
     }
 
     [Test]
-    public void Login_AdvertisesWorldTransferAndBattleworldPanel()
+    public void Login_AdvertisesWorldTransferBattleworldPanelAndZoneEffect()
     {
         using var manager = new ConnectionManager();
         using var login = Listen();
@@ -422,8 +422,8 @@ public sealed class WorldTransferTests
         args.ClientId1.Should().Be(11);
         args.ClientId2.Should().Be(22);
         args.Platform.Should().Be(ClientPlatform.Pc);
-        args.Flags.Should().Be(ClientFlags.WorldTransfer | ClientFlags.BattleworldPanel);
-        ((byte)args.Flags).Should().Be(3);
+        args.Flags.Should().Be(ClientFlags.WorldTransfer | ClientFlags.BattleworldPanel | ClientFlags.ZoneEffect);
+        ((byte)args.Flags).Should().Be(7);
     }
 
     [Test]
@@ -480,7 +480,7 @@ public sealed class WorldTransferTests
     }
 
     [Test]
-    public void RedirectAcks_ReAdvertiseBattleworldPanelOnEveryWorldHop_AndNotToLogin()
+    public void RedirectAcks_ReAdvertiseBattleworldPanelAndZoneEffectOnEveryWorldHop_AndNotToLogin()
     {
         using var manager = new ConnectionManager();
         using var home = Listen();
@@ -504,7 +504,7 @@ public sealed class WorldTransferTests
         Pump(manager, () => !manager.IsRedirecting);
         CheckHandshake(manager, returnedPeer, 93, "Rowan", "home-key1", 3);
 
-        //a redirect back to login is not a world acknowledgement: legacy bytes, no trailing flags
+        //a redirect back to login is not a world acknowledgement: legacy bytes, no trailing flags (the ZoneEffect bit rides beside BattleworldPanel on world hops, checked by CheckHandshake)
         using var login = Listen();
         Redirect(manager, (IPEndPoint)login.LocalEndpoint, ConnectionState.World, "Login", 55, "login-key", 4);
         using var loginPeer = login.AcceptTcpClient();

@@ -442,8 +442,8 @@ public sealed partial class ConnectionManager : IDisposable
                 Key = redirect.Key,
                 Name = redirect.Name,
                 //world servers restore WorldTransfer from the signed redirect, which carries no panel bit;
-                //re-advertise it on every ack to a world so the native packets keep flowing across hops
-                Flags = State == ConnectionState.World ? ClientFlags.BattleworldPanel : ClientFlags.None
+                //re-advertise the panel and zone bits on every ack to a world so the native packets keep flowing across hops
+                Flags = State == ConnectionState.World ? ClientFlags.BattleworldPanel | ClientFlags.ZoneEffect : ClientFlags.None
             });
 
         if (State == ConnectionState.Login)
@@ -477,7 +477,7 @@ public sealed partial class ConnectionManager : IDisposable
                 Password = password,
                 ClientId1 = clientId1,
                 ClientId2 = clientId2,
-                Flags = ClientFlags.WorldTransfer | ClientFlags.BattleworldPanel,
+                Flags = ClientFlags.WorldTransfer | ClientFlags.BattleworldPanel | ClientFlags.ZoneEffect,
                 IsValid = true
             });
     }
@@ -2240,6 +2240,7 @@ public sealed partial class ConnectionManager : IDisposable
         PacketHandlers[(byte)ServerOpCode.GuildHallEditorDisplay] = HandleGuildHallEditorDisplay;
         PacketHandlers[(byte)ServerOpCode.HallBattleDisplay] = HandleHallBattleDisplay;
         PacketHandlers[(byte)ServerOpCode.BattleworldDisplay] = HandleBattleworldDisplay;
+        PacketHandlers[(byte)ServerOpCode.ZoneDisplay] = HandleZoneDisplay;
         PacketHandlers[(byte)ServerOpCode.FishingDisplay] = HandleFishingDisplay;
         PacketHandlers[(byte)ServerOpCode.CarvingRubbingDisplay] = HandleCarvingRubbingDisplay;
         PacketHandlers[(byte)ServerOpCode.TurkeyShootDisplay] = HandleTurkeyShootDisplay;

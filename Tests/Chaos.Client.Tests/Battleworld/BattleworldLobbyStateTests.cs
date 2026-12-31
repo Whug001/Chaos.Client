@@ -388,6 +388,112 @@ public class BattleworldLobbyStateTests
     }
 
     [Test]
+    public void A_refused_list_says_so_and_allows_another_try_without_asking_in_a_loop()
+    {
+        var state = StateWith(Snapshot());
+        state.SelectTab(BattleworldTab.Records);
+        state.TrySelectRecordsTab(BattleworldRecordsType.MyStatistics, 1000, out var first).Should().BeTrue();
+        state.CurrentRecordsLoadState.Should().Be(BattleworldRecordsLoadState.Loading);
+        state.CurrentRecordsStatusText.Should().Be("Asking Battleworld...");
+        state.IsRecordsTabButtonEnabled(BattleworldRecordsType.MyStatistics).Should().BeFalse("its own list is loading");
+        state.IsRecordsTabButtonEnabled(BattleworldRecordsType.Leaderboard).Should().BeTrue("the other tabs stay usable while one list loads");
+
+        state.ApplyNotice(new BattleworldNotice { Success = false, ActionSequence = first.Sequence, Text = "No records are ready yet." });
+
+        state.CurrentRecordsLoadState.Should().Be(BattleworldRecordsLoadState.Failed);
+        state.CurrentRecordsStatusText.Should().Be("No records are ready yet.");
+        state.TryContinueRecords(1300, out _).Should().BeFalse("a refusal is not asked again on its own");
+        state.IsRecordsTabButtonEnabled(BattleworldRecordsType.MyStatistics).Should().BeTrue("choosing the tab again tries again");
+
+        state.TrySelectRecordsTab(BattleworldRecordsType.MyStatistics, 1400, out _).Should().BeTrue("the player can try again");
+        state.CurrentRecordsLoadState.Should().Be(BattleworldRecordsLoadState.Loading);
+        state.CurrentRecordsStatusText.Should().Be("Asking Battleworld...");
+    }
+
+    [Test]
+    public void An_expired_list_says_so_and_allows_another_try()
+    {
+        var state = StateWith(Snapshot());
+        state.SelectTab(BattleworldTab.Records);
+        state.TrySelectRecordsTab(BattleworldRecordsType.Seasons, 1000, out _).Should().BeTrue();
+
+        state.Tick(1000 + BattleworldLobbyState.PENDING_TIMEOUT_MS + 1).Should().BeTrue();
+
+        state.CurrentRecordsLoadState.Should().Be(BattleworldRecordsLoadState.Failed);
+        state.CurrentRecordsStatusText.Should().Be(BattleworldLobbyState.TIMEOUT_NOTICE);
+        state.CurrentRecordsStatusText.Should().NotBe("Asking Battleworld...");
+        state.TryContinueRecords(7000, out _).Should().BeFalse("an expired request is not retried on its own");
+        state.TrySelectRecordsTab(BattleworldRecordsType.Seasons, 7100, out _).Should().BeTrue("the player can try again");
+    }
+
+    [Test]
+    public void A_list_chosen_while_another_loads_is_asked_for_after_a_refusal_too()
+    {
+        var state = StateWith(Snapshot());
+        state.SelectTab(BattleworldTab.Records);
+        state.TrySelectRecordsTab(BattleworldRecordsType.MyStatistics, 1000, out var first).Should().BeTrue();
+        state.TrySelectRecordsTab(BattleworldRecordsType.Leaderboard, 1100, out _).Should().BeFalse("still loading the first list");
+
+        state.ApplyNotice(new BattleworldNotice { Success = false, ActionSequence = first.Sequence, Text = "No." });
+
+        state.TryContinueRecords(1200, out var second).Should().BeTrue("the chosen list is still asked for once");
+        BattleworldLobbyState.UnpackRecordsPage(second.Number!.Value).Type.Should().Be(BattleworldRecordsType.Leaderboard);
+        state.TryContinueRecords(1300, out _).Should().BeFalse("and not again while that one loads");
+    }
+
+    [Test]
+    public void The_continuation_decision_needs_a_visible_window()
+    {
+        var state = StateWith(Snapshot());
+        state.SelectTab(BattleworldTab.Records);
+        state.TrySelectRecordsTab(BattleworldRecordsType.MyStatistics, 1000, out var first).Should().BeTrue();
+        state.TrySelectRecordsTab(BattleworldRecordsType.Seasons, 1100, out _).Should().BeFalse();
+        state.ApplyNotice(new BattleworldNotice { Success = true, ActionSequence = first.Sequence, Text = "" });
+
+        state.TryContinueRecords(false, 1200, out _).Should().BeFalse("a hidden window asks for nothing");
+        state.TryContinueRecords(true, 1200, out var second).Should().BeTrue();
+        BattleworldLobbyState.UnpackRecordsPage(second.Number!.Value).Type.Should().Be(BattleworldRecordsType.Seasons);
+    }
+
+    [Test]
+    public void An_empty_ready_list_says_nothing_is_recorded_yet()
+    {
+        var state = StateWith(Snapshot());
+        state.SelectTab(BattleworldTab.Records);
+        state.TrySelectRecordsTab(BattleworldRecordsType.MyStatistics, 1000, out _).Should().BeTrue();
+        state.ApplyRecords(new BattleworldRecords
+        {
+            Type = BattleworldRecordsType.MyStatistics,
+            Page = 0,
+            PageCount = 1,
+            Title = "My statistics",
+            Headers = List("Statistic", "Value"),
+            Rows = List<BattleworldRecordRow>(),
+            Filters = List<BattleworldRecordsFilter>()
+        });
+
+        state.CurrentRecordsLoadState.Should().Be(BattleworldRecordsLoadState.Ready);
+        state.CurrentRecordsStatusText.Should().Be("Nothing recorded here yet.");
+    }
+
+    [Test]
+    public void Reset_forgets_the_records_tab_and_the_asked_list()
+    {
+        var state = StateWith(Snapshot());
+        state.SelectTab(BattleworldTab.Records);
+        state.TrySelectRecordsTab(BattleworldRecordsType.Seasons, 1000, out var asked).Should().BeTrue();
+        state.RecordsTab.Should().Be(BattleworldRecordsType.Seasons);
+
+        state.Reset();
+
+        state.RecordsTab.Should().Be(BattleworldRecordsType.MyStatistics);
+        state.CurrentRecordsLoadState.Should().Be(BattleworldRecordsLoadState.NotAsked);
+        var askedField = typeof(BattleworldLobbyState).GetField("RecordsAsked", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        askedField!.GetValue(state).Should().BeNull("the asked-for list is forgotten with the session");
+        _ = asked;
+    }
+
+    [Test]
     public async Task Clocks_count_locally_between_snapshots()
     {
         var state = StateWith(Snapshot(activity: BattleworldActivityType.Queued, room: Room(readyLeft: 20)), nowMs: 1000);
