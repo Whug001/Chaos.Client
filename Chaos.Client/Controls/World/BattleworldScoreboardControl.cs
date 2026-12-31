@@ -1,11 +1,12 @@
 #region
 using Chaos.Client.Controls.Components;
+using Chaos.Client.Controls.Generic;
 using Chaos.Client.Definitions;
 using Chaos.Client.Rendering;
-using Chaos.Client.Rendering.Definitions;
 using Chaos.DarkAges.Definitions;
 using Chaos.Networking.Entities.Server;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 #endregion
 
 namespace Chaos.Client.Controls.World;
@@ -13,11 +14,13 @@ namespace Chaos.Client.Controls.World;
 /// <summary>
 ///     The in-match Battleworld scoreboard overlay, docked at the top right of the world view, clear of the
 ///     top-left chat/system lines, the quest tracker and the effects strip, and never reaching the middle of the
-///     view where the player's own character stands. Compact by default: two short lines — the headline with the
-///     locally counted-down clock, and what is left with the player's own number (a spectator sees only what is
-///     left). A click opens the full list (game name plus standings, laid out only as far as the viewport allows,
-///     with a "+N more" footer pinned inside it); a second click closes it. Its last line opens the Battleworld
-///     window, the way out of a match or of watching one. A new match starts compact again.
+///     view where the player's own character stands. It wears the same wooden <see cref="OrnateFrame" /> as the
+///     voting panel: compact by default in the slim frame (two short lines centred in its mirrored borders — the
+///     headline with the locally counted-down clock, and what is left with the player's own number; a spectator
+///     sees only what is left). A click opens the full list in the full frame (game name in the top border,
+///     header, divider and standings laid out only as far as the viewport allows, with a "+N more" line above the
+///     ornate footer); a second click closes it. A click anywhere in that footer opens the Battleworld window,
+///     the way out of a match or of watching one. A new match starts compact again.
 ///     The server sends complete replacements; <see cref="BattleworldScoreboard.Hidden" /> clears and forgets.
 ///     The panel is exactly its content bounds and only absorbs clicks inside them, so ground clicks outside the
 ///     frame still reach the world.
@@ -27,26 +30,56 @@ public sealed class BattleworldScoreboardControl : UIPanel
     /// <summary>Rows shown compactly by <see cref="VisibleRowIndices" /> before the player's own row is appended below them.</summary>
     public const int COMPACT_ROWS = 5;
 
-    public const int COMPACT_MAX_WIDTH = 170;
+    public const int COMPACT_MAX_WIDTH = 220;
     public const int EXPANDED_MAX_WIDTH = 260;
 
-    private const int COMPACT_MIN_WIDTH = 64;
-    private const int EXPANDED_MIN_WIDTH = 180;
-    private const int PADDING = 6;
+    /// <summary>
+    ///     Compact height: the slim frame's two mirrored borders with a sliver of fill between them, so the top
+    ///     and bottom corners never cross.
+    /// </summary>
+    internal const int CompactHeight = (2 * OrnateFrame.CORNER_TOP_HEIGHT) + 8;
 
-    /// <summary>A label keeps one pixel free on each side of its text.</summary>
+    private const int COMPACT_MIN_WIDTH = (2 * OrnateFrame.CORNER_WIDTH) + 4;
+    private const int EXPANDED_MIN_WIDTH = 180;
+
+    //the poll panel's insets and bands: text sits 12px in from the side edges, the game name rides in the top
+    //border, and the "+N more" line stops clear of the ornate footer below it
+    private const int PAD = 12;
+    private const int TITLE_Y = 7;
+    private const int HEADER_Y = OrnateFrame.CORNER_TOP_HEIGHT + 2;
+    internal const int DividerY = 40;
+    private const int ROWS_TOP = 43;
+    private const int FOOTER_STRIP_GAP = 2;
+
+    /// <summary>Each compact line is centred in its slim border strip, clear of the corner ornaments beside it.</summary>
+    private const int COMPACT_LINE1_Y = (OrnateFrame.CORNER_TOP_HEIGHT - TextRenderer.CHAR_HEIGHT) / 2;
+
+    private const int COMPACT_LINE2_Y = CompactHeight - OrnateFrame.BORDER_SLIM_HEIGHT
+        + ((OrnateFrame.BORDER_SLIM_HEIGHT - TextRenderer.CHAR_HEIGHT) / 2);
+
+    /// <summary>Row text starts past the own-row marker's column, like the poll's picked-option marker.</summary>
+    private const int ROW_TEXT_X = PAD + 7;
+
+    /// <summary>A label keeps one pixel free on each side of its text; its shadow takes one more on each side.</summary>
     private const int LABEL_PADDING = 2;
-    private const int TOP = 4;
+    private const int SHADOW_MARGIN = 2;
     private const int BOTTOM_MARGIN = 4;
     private const int ROW_GAP = 1;
+    private const int RowPitch = TextRenderer.CHAR_HEIGHT + ROW_GAP;
 
+    //the poll panel's palette
+    private static readonly Color Gold = new(252, 215, 80);
+    private static readonly Color Silver = new(201, 198, 182);
+    private static readonly Color White = new(255, 255, 255);
+    private static readonly Color FooterColor = new(214, 190, 146);
+    private static readonly Color TimerLow = new(255, 120, 92);
+    private static readonly Color DividerColor = new(0, 0, 0, 120);
     private static readonly Color OutColor = new(150, 150, 150);
-    private static readonly Color CompactBackground = new(28, 20, 12, 220);
-    private static readonly Color ExpandedBackground = new(28, 20, 12, 165);
 
     private readonly UILabel Title;
     private readonly UILabel Header;
-    private readonly UILabel CompactLine1;
+    private readonly UILabel ClockLabel;
+    private readonly UILabel CompactHeadline;
     private readonly UILabel CompactLine2;
     private readonly UILabel Footer;
     private readonly UILabel MenuLine;
@@ -62,8 +95,13 @@ public sealed class BattleworldScoreboardControl : UIPanel
     //the last clock/header actually shown: between packets the overlay only rebuilds its strings when the
     //displayed second changes, never per frame
     private int LastSecondsLeft = -1;
-    private string LastHeader = string.Empty;
-    private string LastCompactLine1 = string.Empty;
+    private string LastHeaderRest = string.Empty;
+    private string LastHeadline = string.Empty;
+
+    /// <summary>Panel-local Y of the viewer's own row marker, or -1 when no own row is shown. Test seam.</summary>
+    private int OwnMarkerY = -1;
+
+    internal int OwnRowMarkerY => OwnMarkerY;
 
     /// <summary>Clock seam: where "now" comes from. Tests substitute a controlled clock.</summary>
     public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
@@ -78,55 +116,72 @@ public sealed class BattleworldScoreboardControl : UIPanel
     {
         Name = "BattleworldScoreboard";
         Width = COMPACT_MAX_WIDTH;
+        Height = CompactHeight;
         Visible = false;
-        BackgroundColor = CompactBackground;
-        BorderColor = LegendColors.Gold;
         Viewport = viewport;
 
         Title = new UILabel
         {
             Name = "Title",
-            X = PADDING,
-            Y = PADDING,
+            X = OrnateFrame.CORNER_WIDTH,
+            Y = TITLE_Y,
             Height = TextRenderer.CHAR_HEIGHT,
-            ForegroundColor = LegendColors.Gold,
+            ForegroundColor = Gold,
             HorizontalAlignment = HorizontalAlignment.Center,
+            ShadowStyle = ShadowStyle.BothSides,
             IsHitTestVisible = false,
             Visible = false
         };
         Header = new UILabel
         {
             Name = "Header",
-            X = PADDING,
-            Y = PADDING + TextRenderer.CHAR_HEIGHT + ROW_GAP,
+            X = PAD,
+            Y = HEADER_Y,
             Height = TextRenderer.CHAR_HEIGHT,
-            HorizontalAlignment = HorizontalAlignment.Center,
+            ForegroundColor = Silver,
+            ShadowStyle = ShadowStyle.BothSides,
             IsHitTestVisible = false,
             Visible = false
         };
-        CompactLine1 = new UILabel
+        ClockLabel = new UILabel
         {
-            Name = "CompactLine1",
-            X = PADDING,
-            Y = PADDING,
+            Name = "Clock",
+            X = OrnateFrame.CORNER_WIDTH,
+            Y = COMPACT_LINE1_Y,
             Height = TextRenderer.CHAR_HEIGHT,
+            ForegroundColor = Gold,
+            ShadowStyle = ShadowStyle.BothSides,
+            IsHitTestVisible = false,
+            Visible = false
+        };
+        CompactHeadline = new UILabel
+        {
+            Name = "CompactHeadline",
+            X = OrnateFrame.CORNER_WIDTH,
+            Y = COMPACT_LINE1_Y,
+            Height = TextRenderer.CHAR_HEIGHT,
+            ForegroundColor = Gold,
+            ShadowStyle = ShadowStyle.BothSides,
             IsHitTestVisible = false
         };
         CompactLine2 = new UILabel
         {
             Name = "CompactLine2",
-            X = PADDING,
-            Y = PADDING + TextRenderer.CHAR_HEIGHT + ROW_GAP,
+            X = OrnateFrame.CORNER_WIDTH,
+            Y = COMPACT_LINE2_Y,
             Height = TextRenderer.CHAR_HEIGHT,
+            ForegroundColor = Silver,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            ShadowStyle = ShadowStyle.BothSides,
             IsHitTestVisible = false
         };
         Footer = new UILabel
         {
             Name = "Footer",
-            X = PADDING,
-            Width = EXPANDED_MAX_WIDTH - (2 * PADDING),
+            X = ROW_TEXT_X,
             Height = TextRenderer.CHAR_HEIGHT,
-            ForegroundColor = LegendColors.Gold,
+            ForegroundColor = FooterColor,
+            ShadowStyle = ShadowStyle.BothSides,
             IsHitTestVisible = false,
             Visible = false
         };
@@ -134,10 +189,11 @@ public sealed class BattleworldScoreboardControl : UIPanel
         MenuLine = new UILabel
         {
             Name = "MenuLine",
-            X = PADDING,
+            X = OrnateFrame.CORNER_WIDTH,
             Height = TextRenderer.CHAR_HEIGHT,
-            ForegroundColor = LegendColors.Gold,
+            ForegroundColor = FooterColor,
             HorizontalAlignment = HorizontalAlignment.Center,
+            ShadowStyle = ShadowStyle.BothSides,
             Text = "[ Battleworld window ]",
             IsHitTestVisible = false,
             Visible = false
@@ -146,7 +202,8 @@ public sealed class BattleworldScoreboardControl : UIPanel
         AddChild(MenuLine);
         AddChild(Title);
         AddChild(Header);
-        AddChild(CompactLine1);
+        AddChild(ClockLabel);
+        AddChild(CompactHeadline);
         AddChild(CompactLine2);
         AddChild(Footer);
 
@@ -179,7 +236,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
         }
     }
 
-    /// <summary>Raised when the player clicks the full list's last line, to open the Battleworld window.</summary>
+    /// <summary>Raised when the player clicks anywhere in the full list's ornate footer, to open the Battleworld window.</summary>
     public event Action? MenuRequested;
 
     public bool IsExpanded { get; private set; }
@@ -203,13 +260,12 @@ public sealed class BattleworldScoreboardControl : UIPanel
 
     /// <summary>The combined header used by the full list: clock, players left and headline. The headline is last, so only it can be cut.</summary>
     public static string HeaderText(BattleworldScoreboard board, uint? secondsLeft)
+        => secondsLeft is { } seconds ? $"{ClockText(seconds)} - {HeaderRestText(board)}" : HeaderRestText(board);
+
+    /// <summary>The header without its clock: what is left and the headline. Drawn beside the clock, which carries its own low-time colour.</summary>
+    private static string HeaderRestText(BattleworldScoreboard board)
     {
-        var parts = new List<string>(3);
-
-        if (secondsLeft is { } seconds)
-            parts.Add(ClockText(seconds));
-
-        parts.Add($"{board.PlayersLeft} left");
+        var parts = new List<string>(2) { $"{board.PlayersLeft} left" };
 
         if (!string.IsNullOrEmpty(board.Headline))
             parts.Add(board.Headline);
@@ -330,13 +386,22 @@ public sealed class BattleworldScoreboardControl : UIPanel
         IsExpanded = false;
         ShownRowCount = 0;
         LastSecondsLeft = -1;
-        LastHeader = string.Empty;
-        LastCompactLine1 = string.Empty;
+        LastHeaderRest = string.Empty;
+        LastHeadline = string.Empty;
+        OwnMarkerY = -1;
         Title.Text = string.Empty;
+        Title.Visible = false;
         Header.Text = string.Empty;
-        CompactLine1.Text = string.Empty;
+        Header.Visible = false;
+        ClockLabel.Text = string.Empty;
+        ClockLabel.Visible = false;
+        CompactHeadline.Text = string.Empty;
+        CompactHeadline.Visible = false;
         CompactLine2.Text = string.Empty;
+        CompactLine2.Visible = false;
+        Footer.Text = string.Empty;
         Footer.Visible = false;
+        MenuLine.Visible = false;
 
         foreach (var label in RowLabels)
             label.Visible = false;
@@ -357,7 +422,8 @@ public sealed class BattleworldScoreboardControl : UIPanel
     {
         if (e.Button == MouseButton.Left)
         {
-            if (MenuLine.Visible && (e.ScreenY >= MenuLine.ScreenY))
+            //anywhere in the ornate footer (not just on its words) opens the Battleworld window
+            if (IsExpanded && ((e.ScreenY - ScreenY) >= (Height - OrnateFrame.BORDER_BOTTOM_HEIGHT)))
                 MenuRequested?.Invoke();
             else
                 ToggleExpanded();
@@ -396,32 +462,109 @@ public sealed class BattleworldScoreboardControl : UIPanel
             return;
 
         LastSecondsLeft = shown;
-        SetCompactLine1(CompactLine1Text(Current, remaining));
-        SetHeader(HeaderText(Current, remaining));
+        ApplyClock(remaining);
+        ApplyHeadline(Current.Headline);
+        ApplyHeaderRest(HeaderRestText(Current));
+        LayoutClockGroup();
     }
 
-    private void SetHeader(string text)
+    private void ApplyClock(uint? remaining)
     {
-        if (string.Equals(text, LastHeader, StringComparison.Ordinal))
+        var text = remaining is { } seconds ? ClockText(seconds) : string.Empty;
+
+        if (!string.Equals(ClockLabel.Text, text, StringComparison.Ordinal))
+            ClockLabel.Text = text;
+
+        //the poll timer's low-time colour for the last ten seconds
+        var color = remaining is <= 10u ? TimerLow : Gold;
+
+        if (ClockLabel.ForegroundColor != color)
+            ClockLabel.ForegroundColor = color;
+
+        ClockLabel.Visible = remaining is not null;
+    }
+
+    private void ApplyHeadline(string text)
+    {
+        if (string.Equals(text, LastHeadline, StringComparison.Ordinal))
             return;
 
-        LastHeader = text;
+        LastHeadline = text;
+        CompactHeadline.Text = text;
+    }
+
+    private void ApplyHeaderRest(string text)
+    {
+        if (string.Equals(text, LastHeaderRest, StringComparison.Ordinal))
+            return;
+
+        LastHeaderRest = text;
         Header.Text = text;
     }
 
-    private void SetCompactLine1(string text)
+    /// <summary>
+    ///     Centres the clock and the line beside it as one group inside the current mode's band: the headline
+    ///     (compact) between the corner ornaments, the header rest (expanded) between the side pads. Only the
+    ///     label after the clock can be cut when the group outgrows the band — never the clock itself.
+    /// </summary>
+    private void LayoutClockGroup()
     {
-        if (string.Equals(text, LastCompactLine1, StringComparison.Ordinal))
-            return;
+        int bandX;
+        int bandWidth;
+        UILabel rest;
+        int separatorWidth;
+        int groupY;
 
-        LastCompactLine1 = text;
-        CompactLine1.Text = text;
+        if (IsExpanded)
+        {
+            bandX = PAD;
+            bandWidth = Math.Max(0, Width - (2 * PAD));
+            rest = Header;
+            separatorWidth = 3 * TextRenderer.CHAR_WIDTH;
+            groupY = HEADER_Y;
+        } else
+        {
+            bandX = OrnateFrame.CORNER_WIDTH;
+            bandWidth = Math.Max(0, Width - (2 * OrnateFrame.CORNER_WIDTH));
+            rest = CompactHeadline;
+            separatorWidth = TextRenderer.CHAR_WIDTH;
+            groupY = COMPACT_LINE1_Y;
+        }
+
+        var clockShown = ClockLabel.Visible && (ClockLabel.Text.Length > 0);
+        var restShown = rest.Text.Length > 0;
+        var clockWanted = clockShown ? SegmentWidth(ClockLabel.Text) : 0;
+        var restWanted = restShown ? SegmentWidth(rest.Text) : 0;
+        var separator = (clockShown && restShown) ? separatorWidth : 0;
+
+        var clockSegment = Math.Min(clockWanted, bandWidth);
+        var restSegment = Math.Min(restWanted, Math.Max(0, bandWidth - clockSegment - separator));
+
+        if (restSegment <= 0)
+            separator = 0;
+
+        var total = clockSegment + separator + restSegment;
+        var startX = bandX + Math.Max(0, (bandWidth - total) / 2);
+
+        ClockLabel.X = startX;
+        ClockLabel.Width = clockSegment;
+        ClockLabel.Y = groupY;
+        ClockLabel.Visible = clockShown && (clockSegment > 0);
+        rest.X = startX + clockSegment + separator;
+        rest.Width = restSegment;
+        rest.Y = groupY;
+        rest.Visible = restShown && (restSegment > 0);
     }
 
     private static int SizedWidth(int minWidth, int maxWidth, int neededWidth)
         => Math.Clamp(neededWidth, minWidth, maxWidth);
 
-    private static int NeededWidth(string text) => TextRenderer.MeasureWidth(text) + (2 * PADDING) + LABEL_PADDING;
+    /// <summary>Width a label segment needs so its shadowed text is never cut: glyphs plus shadow and label padding.</summary>
+    private static int SegmentWidth(string text)
+        => TextRenderer.MeasureWidth(text) + SHADOW_MARGIN + LABEL_PADDING;
+
+    private static int NeededWidth(string text, int sideInset)
+        => SegmentWidth(text) + (2 * sideInset);
 
     private void Rebuild()
     {
@@ -438,8 +581,9 @@ public sealed class BattleworldScoreboardControl : UIPanel
 
         var remaining = RemainingSeconds(Current, ReceivedAt, Clock());
         LastSecondsLeft = remaining is { } seconds ? (int)seconds : -1;
-        SetCompactLine1(CompactLine1Text(Current, remaining));
-        SetHeader(HeaderText(Current, remaining));
+        ApplyClock(remaining);
+        ApplyHeadline(Current.Headline);
+        ApplyHeaderRest(HeaderRestText(Current));
         CompactLine2.Text = CompactLine2Text(Current, OwnName);
 
         if (!IsExpanded)
@@ -452,44 +596,84 @@ public sealed class BattleworldScoreboardControl : UIPanel
 
     private void RebuildCompact(Rectangle? quest, Rectangle? effects)
     {
-        BackgroundColor = CompactBackground;
         Title.Visible = false;
         Header.Visible = false;
         Footer.Visible = false;
         MenuLine.Visible = false;
-        CompactLine1.Visible = true;
         CompactLine2.Visible = true;
+        OwnMarkerY = -1;
+
+        var clockShown = ClockLabel.Text.Length > 0;
+        var headlineShown = CompactHeadline.Text.Length > 0;
+        var line1Needed = 0;
+
+        if (clockShown)
+            line1Needed += SegmentWidth(ClockLabel.Text);
+
+        if (headlineShown)
+            line1Needed += SegmentWidth(CompactHeadline.Text);
+
+        if (clockShown && headlineShown)
+            line1Needed += TextRenderer.CHAR_WIDTH;
+
+        line1Needed += 2 * OrnateFrame.CORNER_WIDTH;
 
         Width = SizedWidth(COMPACT_MIN_WIDTH, COMPACT_MAX_WIDTH,
-            Math.Max(NeededWidth(CompactLine1.Text), NeededWidth(CompactLine2.Text)));
+            Math.Max(line1Needed, NeededWidth(CompactLine2.Text, OrnateFrame.CORNER_WIDTH)));
+        Height = CompactHeight;
         var pos = PositionFor(Viewport, Width, quest, effects);
         X = pos.X;
         Y = pos.Y;
 
-        var innerWidth = Math.Max(0, Width - (2 * PADDING));
-        CompactLine1.X = PADDING;
-        CompactLine1.Width = innerWidth;
-        CompactLine2.X = PADDING;
-        CompactLine2.Width = innerWidth;
+        LayoutClockGroup();
+
+        CompactLine2.X = OrnateFrame.CORNER_WIDTH;
+        CompactLine2.Width = Math.Max(0, Width - (2 * OrnateFrame.CORNER_WIDTH));
+        CompactLine2.Y = COMPACT_LINE2_Y;
 
         foreach (var label in RowLabels)
             label.Visible = false;
 
         ShownRowCount = 0;
-        Height = (2 * PADDING) + (2 * TextRenderer.CHAR_HEIGHT) + ROW_GAP;
+    }
+
+    /// <summary>
+    ///     Expanded height for a row count: title in the top border, header and divider, the rows, the optional
+    ///     "+N more" line, then the deep ornate footer that holds the Battleworld-window line.
+    /// </summary>
+    private static int ExpandedHeightFor(int rowCount, bool footerVisible)
+    {
+        var contentBottom = footerVisible
+            ? ROWS_TOP + (rowCount * RowPitch) + TextRenderer.CHAR_HEIGHT
+            : ROWS_TOP + (rowCount * RowPitch) - ROW_GAP;
+
+        return contentBottom + FOOTER_STRIP_GAP + OrnateFrame.BORDER_BOTTOM_HEIGHT;
     }
 
     private void RebuildExpanded(IReadOnlyList<BattleworldScoreRow> rows, int own, Rectangle? quest, Rectangle? effects)
     {
-        BackgroundColor = ExpandedBackground;
         Title.Visible = true;
         Header.Visible = true;
-        CompactLine1.Visible = false;
+        CompactHeadline.Visible = false;
         CompactLine2.Visible = false;
+        OwnMarkerY = -1;
 
-        var needed = Math.Max(NeededWidth(Title.Text), NeededWidth(Header.Text));
+        //wide enough for the game name between the top corners, the header group, every row past its marker
+        //column, the longest "+N more" wording, and the footer line between the bottom corners
+        var needed = Math.Max(
+            NeededWidth(Title.Text, OrnateFrame.CORNER_WIDTH),
+            NeededWidth(MenuLine.Text, OrnateFrame.CORNER_WIDTH));
+        needed = Math.Max(needed, NeededWidth("Click to show fewer", PAD) + ROW_TEXT_X - PAD);
+
+        var headerNeeded = SegmentWidth(Header.Text) + (2 * PAD);
+
+        if (ClockLabel.Text.Length > 0)
+            headerNeeded += SegmentWidth(ClockLabel.Text) + (3 * TextRenderer.CHAR_WIDTH);
+
+        needed = Math.Max(needed, headerNeeded);
+
         for (var i = 0; i < rows.Count; i++)
-            needed = Math.Max(needed, NeededWidth(RowText(rows[i])));
+            needed = Math.Max(needed, SegmentWidth(RowText(rows[i])) + ROW_TEXT_X + PAD);
 
         Width = SizedWidth(EXPANDED_MIN_WIDTH, EXPANDED_MAX_WIDTH, needed);
         var pos = PositionFor(Viewport, Width, quest, effects);
@@ -508,13 +692,9 @@ public sealed class BattleworldScoreboardControl : UIPanel
             bottomLimit = Math.Min(bottomLimit, tile.Y);
 
         var availableHeight = Math.Max(0, bottomLimit - Y);
-        var pitch = TextRenderer.CHAR_HEIGHT + ROW_GAP;
 
-        int HeightFor(int rowCount, bool footerVisible)
-            => (2 * PADDING) - ROW_GAP + ((3 + rowCount + (footerVisible ? 1 : 0)) * pitch);
-
-        var capacityWithFooter = Math.Max(0, (availableHeight - HeightFor(0, true)) / pitch);
-        var capacityWithoutFooter = Math.Max(0, (availableHeight - HeightFor(0, false)) / pitch);
+        var capacityWithFooter = Math.Max(0, (availableHeight - ExpandedHeightFor(0, true)) / RowPitch);
+        var capacityWithoutFooter = Math.Max(0, (availableHeight - ExpandedHeightFor(0, false)) / RowPitch);
 
         bool footerVisible;
         string footerText;
@@ -537,22 +717,29 @@ public sealed class BattleworldScoreboardControl : UIPanel
             var label = new UILabel
             {
                 Name = $"Row{RowLabels.Count}",
-                X = PADDING,
+                X = ROW_TEXT_X,
                 Height = TextRenderer.CHAR_HEIGHT,
+                ForegroundColor = Silver,
+                ShadowStyle = ShadowStyle.BothSides,
                 IsHitTestVisible = false
             };
             RowLabels.Add(label);
             AddChild(label);
         }
 
-        var innerWidth = Math.Max(0, Width - (2 * PADDING));
-        Title.Width = innerWidth;
-        Header.Width = innerWidth;
-        Footer.Width = innerWidth;
+        Title.X = OrnateFrame.CORNER_WIDTH;
+        Title.Width = Math.Max(0, Width - (2 * OrnateFrame.CORNER_WIDTH));
+        Title.Y = TITLE_Y;
+        LayoutClockGroup();
+
+        var rowWidth = Math.Max(0, Width - ROW_TEXT_X - PAD);
+        Footer.X = ROW_TEXT_X;
+        Footer.Width = rowWidth;
         Footer.Visible = footerVisible;
         Footer.Text = footerText;
+        Footer.Y = ROWS_TOP + (shown * RowPitch);
 
-        var y = PADDING + (2 * pitch);
+        var y = ROWS_TOP;
         for (var i = 0; i < RowLabels.Count; i++)
         {
             var label = RowLabels[i];
@@ -565,22 +752,79 @@ public sealed class BattleworldScoreboardControl : UIPanel
 
             var row = rows[i];
             label.Visible = true;
-            label.X = PADDING;
-            label.Width = innerWidth;
+            label.X = ROW_TEXT_X;
+            label.Width = rowWidth;
             label.Y = y;
-            y += pitch;
+
+            if (i == own)
+                OwnMarkerY = y;
+
+            y += RowPitch;
             label.ForegroundColor = i == own
-                ? LegendColors.Gold
-                : row.State == BattleworldScoreState.Out ? OutColor : LegendColors.White;
+                ? White
+                : row.State == BattleworldScoreState.Out ? OutColor : Silver;
             label.Text = RowText(row);
         }
 
-        Footer.Y = y;
-        MenuLine.Visible = true;
-        MenuLine.Width = innerWidth;
-        MenuLine.Y = footerVisible ? y + pitch : y;
         ShownRowCount = shown;
-        Height = Math.Min(HeightFor(shown, footerVisible), availableHeight);
+        Height = Math.Min(ExpandedHeightFor(shown, footerVisible), availableHeight);
+
+        //the Battleworld-window line rides in the ornate footer, where the poll shows its hint
+        MenuLine.Visible = true;
+        MenuLine.X = OrnateFrame.CORNER_WIDTH;
+        MenuLine.Width = Math.Max(0, Width - (2 * OrnateFrame.CORNER_WIDTH));
+        MenuLine.Y = Height - OrnateFrame.BORDER_BOTTOM_HEIGHT + 6;
+    }
+
+    /// <summary>The poll's thin divider under the header, in panel-local pixels. Test seam for the layout checks.</summary>
+    internal static Rectangle DividerRect(int panelWidth)
+        => new(PAD, DividerY, Math.Max(0, panelWidth - (2 * PAD)), 1);
+
+    /// <summary>The small gold marker beside the viewer's own row, in panel-local pixels. Test seam for the layout checks.</summary>
+    internal static Rectangle OwnMarkerRect(int rowY)
+        => new(PAD, rowY + 2, 4, 7);
+
+    public override void Draw(SpriteBatch spriteBatch)
+    {
+        if (!Visible)
+            return;
+
+        UpdateClipRect();
+
+        if ((ClipRect.Width <= 0) || (ClipRect.Height <= 0))
+            return;
+
+        EnsureChildOrder();
+
+        if (IsExpanded)
+            OrnateFrame.Draw(spriteBatch, ScreenX, ScreenY, Width, Height);
+        else
+            OrnateFrame.DrawSlim(spriteBatch, ScreenX, ScreenY, Width, Height);
+
+        if (IsExpanded)
+        {
+            var divider = DividerRect(Width);
+            DrawRectClipped(
+                spriteBatch,
+                new Rectangle(ScreenX + divider.X, ScreenY + divider.Y, divider.Width, divider.Height),
+                DividerColor);
+
+            if (OwnMarkerY >= 0)
+            {
+                var marker = OwnMarkerRect(OwnMarkerY);
+                DrawRectClipped(
+                    spriteBatch,
+                    new Rectangle(ScreenX + marker.X, ScreenY + marker.Y, marker.Width, marker.Height),
+                    Gold);
+            }
+        }
+
+        foreach (var child in Children)
+            if (child.Visible)
+            {
+                child.Draw(spriteBatch);
+                DebugOverlay.DrawElement(spriteBatch, child);
+            }
     }
 
     /// <summary>A sample board for the test-hook screenshot command: every row state, with and without a number,
