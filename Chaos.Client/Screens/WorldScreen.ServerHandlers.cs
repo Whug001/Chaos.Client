@@ -78,7 +78,8 @@ public sealed partial class WorldScreen
             WorldState.QuestWatch.Load(
                 QuestWatchStore.Load(DataContext.LocalPlayerSettings.GetFilePath(QuestWatchStore.FILE_NAME)));
 
-        //volume is live: the sliders and the mixer were both set from the previous file
+        //volume is live: the sliders were set from the previous file, and the mixer was held silent until now
+        //(WireOptionsDialog), so the login's map music only becomes audible at this character's own volume
         MainOptions.SetSoundVolume(ClientSettings.SoundVolume);
         MainOptions.SetMusicVolume(ClientSettings.MusicVolume);
         Game.SoundSystem.SetSoundVolume(ClientSettings.SoundVolume);
