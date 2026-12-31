@@ -70,6 +70,18 @@ public class TestCommandParserTests
     }
 
     [Test]
+    public void Found_ParsesKindAndSlotAndRefusesTheRest()
+    {
+        TestCommandParser.TryParse("found skill 2", out var command, out _).Should().BeTrue();
+        command.Should().Be(new FoundCommand(Chaos.DarkAges.Definitions.BattleworldFoundKind.Skill, 2));
+        TestCommandParser.TryParse("found spell 1", out command, out _).Should().BeTrue();
+        command.Should().Be(new FoundCommand(Chaos.DarkAges.Definitions.BattleworldFoundKind.Spell, 1));
+
+        foreach (var bad in new[] { "found", "found skill", "found item 1", "found skill 0", "found skill 256", "found skill x" })
+            TestCommandParser.TryParse(bad, out _, out _).Should().BeFalse(bad);
+    }
+
+    [Test]
     public void Key_DefaultsToTapForOneFrame()
     {
         TestCommandParser.TryParse("key Up", out var cmd, out _).Should().BeTrue();

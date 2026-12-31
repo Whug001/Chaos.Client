@@ -63,7 +63,7 @@ public class PanelSlot : UIButton
     /// <summary>
     ///     While true the icon (and its cooldown tint) is not drawn, but the slot still works exactly as before:
     ///     use, drag, hover and tooltip all keep reading <see cref="NormalTexture" />. The chest-find flight sets
-    ///     this on landing approach and always clears it when the flight ends, lands or is cancelled.
+    ///     this while the icon is on its way and always clears it when the flight lands, ends or is cancelled.
     /// </summary>
     public bool IconHidden { get; set; }
 
@@ -105,6 +105,9 @@ public class PanelSlot : UIButton
 
         if (IconHidden)
         {
+            //hit-testing reads the clip rectangle, which a normal draw refreshes: the slot stays clickable on a tab opened mid-flight
+            UpdateClipRect();
+
             if (IsDropTarget)
                 DrawDropTargetBorders(spriteBatch);
             return;

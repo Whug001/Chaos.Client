@@ -30,9 +30,9 @@ public sealed partial class WorldScreen
         }
 
         //knocked out of the match: any flight ends cleanly, its slot icon reappears at once
-        var rows = board.Rows.Items;
-        for (var i = 0; i < rows.Count; i++)
-            if (rows[i].State == BattleworldScoreState.Out
+        var rows = board.Rows?.Items;
+        for (var i = 0; i < (rows?.Count ?? 0); i++)
+            if (rows![i].State == BattleworldScoreState.Out
                 && string.Equals(rows[i].Name, WorldState.PlayerName, StringComparison.Ordinal))
                 ClearChestFinds();
 

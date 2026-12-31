@@ -1,4 +1,5 @@
 #region
+using Chaos.Client.Collections;
 using Chaos.Client.Controls.World;
 using Chaos.Client.Controls.World.Popups.Battleworld;
 using Chaos.Client.Networking;

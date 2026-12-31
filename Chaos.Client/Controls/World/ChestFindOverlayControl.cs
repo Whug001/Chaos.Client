@@ -27,6 +27,9 @@ public sealed class ChestFindOverlayControl : UIPanel
     private const float TRAIL_STEP_SECONDS = 0.045f;
     private const float ICON_SIZE = 32f;
 
+    //finds of one chest are separate packets that may land on either side of a frame; shorter than the pop, so nobody has fanned out yet
+    private const float GROUP_WINDOW_SECONDS = 0.1f;
+
     private static readonly Color SkillGlow = new(255, 196, 64);
     private static readonly Color SpellGlow = new(150, 120, 255);
     private static readonly Color FlashGold = new(255, 210, 80);
@@ -118,7 +121,7 @@ public sealed class ChestFindOverlayControl : UIPanel
             index = oldest;
         }
 
-        var sameGroup = _groupCount > 0 && _clock == _groupClock && start == _groupStart;
+        var sameGroup = _groupCount > 0 && ActiveCount > 0 && _clock - _groupClock <= GROUP_WINDOW_SECONDS && start.DistanceTo(_groupStart) < ICON_SIZE * 2;
         if (!sameGroup)
         {
             _groupStart = start;
@@ -275,6 +278,13 @@ public sealed class ChestFindOverlayControl : UIPanel
         if (!Visible)
             return;
 
+        //flights cross the whole screen, whatever size it has now
+        if (Parent is not null)
+        {
+            Width = Parent.Width;
+            Height = Parent.Height;
+        }
+
         base.Draw(spriteBatch);
         EnsureEffectTextures();
 
@@ -400,7 +410,8 @@ public sealed class ChestFindOverlayControl : UIPanel
                 var ring = Math.Clamp(1f - Math.Abs(dist - 26f) / 5f, 0f, 1f);
                 alpha = ring * ring;
             }
-            data[y * size + x] = new Color(255, 255, 255, (int)(alpha * 255f));
+            //the ui batch blends premultiplied: every channel carries the alpha, or the corners would draw white
+            data[y * size + x] = Color.White * alpha;
         }
         var texture = new Texture2D(ChaosGame.Device, size, size);
         texture.SetData(data);
