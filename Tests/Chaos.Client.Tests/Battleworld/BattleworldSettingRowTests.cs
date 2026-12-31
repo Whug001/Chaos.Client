@@ -8,6 +8,7 @@ using Chaos.Client.Definitions;
 using Chaos.Client.Systems.TestHook;
 using Chaos.Client.ViewModel.Battleworld;
 using Chaos.DarkAges.Definitions;
+using Chaos.Networking.Entities.Client;
 using Chaos.Networking.Entities.Server;
 using FluentAssertions;
 #endregion
@@ -195,6 +196,58 @@ public class BattleworldSettingRowTests
     }
 
     [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task A_refused_setting_shows_the_servers_value_again(bool enter)
+    {
+        //the window's own wiring: sending goes through the state and refreshes the row before it returns
+        var state = new BattleworldLobbyState();
+        var setting = new BattleworldSetting { Key = "rounds", Label = "Rounds", Kind = BattleworldSettingKind.Integer, CurrentValue = "3", AllowedValues = List<string>() };
+        state.ApplySnapshot(new BattleworldSnapshot
+        {
+            Sequence = 1,
+            Activity = new BattleworldActivity { Type = BattleworldActivityType.Room },
+            MyRoom = new BattleworldRoom { Id = Guid.NewGuid(), Code = "ABC123", IsHost = true, Settings = List(setting) }
+        }, "You", 1000);
+        var group = new UIPanel();
+        BattleworldSettingRow row = null!;
+        BattleworldActionArgs? sent = null;
+
+        void Refresh()
+        {
+            if (row.BoxIsFocused)
+                state.SetSettingDraft(setting, row.BoxText);
+            row.Bind(setting, state.CanChangeSettings, state.IsPending(BattleworldActionType.ChangeSetting));
+            row.ShowDraft(state, setting);
+        }
+
+        row = new BattleworldSettingRow(group, 16, 0, (key, value) =>
+        {
+            state.TryChangeSetting(key, value, 1000, out var args).Should().BeTrue();
+            sent = args;
+            Refresh();
+        });
+        Refresh();
+        var box = group.Children.OfType<CustomTextBox>().Single();
+        row.ClearBox();
+        box.IsFocused = true;
+        box.OnTextInput(new TextInputEvent { Character = '7' });
+        Refresh();
+
+        if (!enter)
+            box.IsFocused = false;
+
+        row.TryApplyBox().Should().BeTrue();
+        sent!.Text.Should().Be("7");
+        state.ApplyNotice(new BattleworldNotice { Success = false, ActionSequence = sent.Sequence, Text = "Refused." });
+        Refresh();
+        box.Text.Should().Be("3");
+        box.IsFocused.Should().BeFalse();
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
     public async Task Enter_in_a_setting_box_applies_it()
     {
         var sent = new List<(string Key, string Value)>();
@@ -261,6 +314,19 @@ public class BattleworldSettingRowTests
         actions.IsPassThrough = false;
         UiNode.From(page).Children.Single(c => c.Type == nameof(UIPanel)).Children
               .Single(c => c.Kind == UiNodeKind.TextBox).ClickBlocked.Should().BeTrue();
+
+        //list rows are clickable too
+        var listRow = new BattleworldRow(300, 2) { X = 16, Y = 40 };
+        lower.AddChild(listRow);
+        Clip(page);
+        bool RowBlocked() => UiNode.From(page).Children.Single(c => c.Type == nameof(UIPanel)).Children
+                                   .Single(c => c.Type == nameof(BattleworldRow)).ClickBlocked;
+        lower.EnsureChildOrder();
+        actions.ZIndex = 1;
+        lower.ChildOrderDirty = true;
+        RowBlocked().Should().BeTrue();
+        actions.IsPassThrough = true;
+        RowBlocked().Should().BeFalse();
 
         await Task.CompletedTask;
     }

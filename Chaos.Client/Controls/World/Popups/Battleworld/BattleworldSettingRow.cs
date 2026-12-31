@@ -119,9 +119,18 @@ public sealed class BattleworldSettingRow
         if (!Box.Visible || !BoxEditable || (Setting is not { } setting))
             return false;
 
-        SendSettingText(setting.Key, Box.Text);
-        //sent: from here the server's value counts, or a refused text would come back on every refresh
+        //from here the server's value counts, or a refused text would come back on every refresh. Sending refreshes
+        //the window at once, so the box is let go and its text forgotten first.
+        var text = Box.Text;
+
+        if (Box.IsFocused)
+        {
+            Box.IsFocused = false;
+            InputDispatcher.Instance?.ClearExplicitFocus();
+        }
+
         ForgetBlurDraft();
+        SendSettingText(setting.Key, text);
         return true;
     }
 
