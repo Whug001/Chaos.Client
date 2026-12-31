@@ -49,7 +49,8 @@ public class ZoneDisplayTests
             Radius = (ushort)radius,
             HasNextRadius = next is not null,
             NextRadius = (ushort)(next ?? 0),
-            MsUntilShrink = ms
+            MsUntilShrink = ms,
+            MsUntilNextTile = 1500
         };
 
     [Test]

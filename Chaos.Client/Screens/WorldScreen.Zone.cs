@@ -8,8 +8,8 @@ public sealed partial class WorldScreen
     private ZoneDisplayArgs? PendingZone;
 
     /// <summary>Game-loop-thread input for a later packet handler. Countdown never predicts damage locally.</summary>
-    public void SetZone(int centerX, int centerY, int radius, int? nextRadius = null, double millisecondsUntilShrink = 0)
-        => AmbientEffects.Zone.State.Set(centerX, centerY, radius, nextRadius, millisecondsUntilShrink);
+    public void SetZone(int centerX, int centerY, int radius, int? nextRadius = null, double millisecondsUntilShrink = 0, double millisecondsUntilNextTile = 0)
+        => AmbientEffects.Zone.State.Set(centerX, centerY, radius, nextRadius, millisecondsUntilShrink, millisecondsUntilNextTile);
 
     public void ClearZone()
     {
@@ -54,7 +54,7 @@ public sealed partial class WorldScreen
         try
         {
             SetZone(pending.CentreX, pending.CentreY, pending.Radius,
-                    pending.HasNextRadius ? pending.NextRadius : null, pending.MsUntilShrink);
+                    pending.HasNextRadius ? pending.NextRadius : null, pending.MsUntilShrink, pending.MsUntilNextTile);
         }
         catch (Exception ex) when (ex is ArgumentOutOfRangeException or InvalidOperationException)
         {

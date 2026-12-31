@@ -171,18 +171,31 @@ public sealed class ZoneRenderer : IDisposable
         }
 
         var pulse = 1 - LINE_PULSE_DEPTH + LINE_PULSE_DEPTH * Wave(LINE_PULSE_HZ);
-        foreach (var edge in current.Edges)
-        {
-            var a = Project(camera, viewport, edge.Start);
-            var b = Project(camera, viewport, edge.End);
-            if (!Visible(viewport, a, b, GLOW_WIDTH * camera.Zoom)) continue;
-            Line(batch, Glow, a, b, GLOW_WIDTH * camera.Zoom, Tint(VIOLET, GLOW_ALPHA * pulse));
-            Line(batch, Pixel, a, b, LINE_WIDTH * camera.Zoom, Tint(ELECTRIC_BLUE, LINE_ALPHA * pulse));
-        }
+        if (State is { IsCreeping: true, Sweep: { } creep })
+            //the line glides with the wall, also when reduced effects hide the wall
+            foreach (var segment in creep.Segments)
+            {
+                var a = Vector2.Lerp(segment.OldStart, segment.NewStart, State.TransitionProgress);
+                var b = Vector2.Lerp(segment.OldEnd, segment.NewEnd, State.TransitionProgress);
+                if (ZoneSweep.ClipToMap(ref a, ref b, current.Width, current.Height))
+                    DrawBorderLine(batch, viewport, camera, a, b, pulse);
+            }
+        else
+            foreach (var edge in current.Edges)
+                DrawBorderLine(batch, viewport, camera, edge.Start, edge.End, pulse);
 
         if (PlayerUnsafe) DrawVignette(batch, viewport);
 
         DrawArrow(batch, viewport);
+    }
+
+    private void DrawBorderLine(SpriteBatch batch, Rectangle viewport, Camera camera, Vector2 worldA, Vector2 worldB, float pulse)
+    {
+        var a = Project(camera, viewport, worldA);
+        var b = Project(camera, viewport, worldB);
+        if (!Visible(viewport, a, b, GLOW_WIDTH * camera.Zoom)) return;
+        Line(batch, Glow!, a, b, GLOW_WIDTH * camera.Zoom, Tint(VIOLET, GLOW_ALPHA * pulse));
+        Line(batch, Pixel!, a, b, LINE_WIDTH * camera.Zoom, Tint(ELECTRIC_BLUE, LINE_ALPHA * pulse));
     }
 
     //display only: drawn with the zone, before every HUD control, and never hit-tested (it is not a control)

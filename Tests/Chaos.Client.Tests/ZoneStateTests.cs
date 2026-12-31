@@ -48,6 +48,53 @@ public class ZoneStateTests
     }
 
     [Test]
+    public void ACreepingWallGlidesTileByTileAndNeverPullsBack()
+    {
+        var state = new ZoneState();
+        state.SetMap(64, 64);
+        state.Set(32, 32, 20, 10, 6000);
+        state.Set(32, 32, 20, 10, 0, 2000);
+        state.IsCreeping.Should().BeTrue();
+        state.Current!.Radius.Should().Be(20, "the damage border moves only when the server says so");
+        Wall(state).Should().BeApproximately(20.5f, 0.01f, "the wall starts at the outer side of the border tile");
+        state.Update(1);
+        Wall(state).Should().BeApproximately(20, 0.01f);
+
+        //a map refresh announces the same tile again
+        state.Set(32, 32, 20, 10, 0, 1000);
+        Wall(state).Should().BeApproximately(20, 0.01f);
+        state.Update(5);
+        Wall(state).Should().BeApproximately(19.5f, 0.01f, "a late packet leaves the wall waiting at the next tile");
+
+        state.Set(32, 32, 19, 10, 0, 2000);
+        Wall(state).Should().BeApproximately(19.5f, 0.01f, "the next tile starts where the last one ended");
+        state.Update(2);
+        state.Set(32, 32, 18, null, 10000);
+        state.IsCreeping.Should().BeFalse();
+        state.Sweep.Should().BeNull("the wall has arrived: sweeping in again would throw it outward");
+        state.CurtainFrom.Should().BeNull();
+
+        //a border that jumps still sweeps in its own time
+        state.Set(32, 32, 10);
+        state.Sweep.Should().NotBeNull();
+        state.Update(ZoneState.CURTAIN_SWEEP_SECONDS / 2);
+        state.TransitionProgress.Should().BeApproximately(0.5f, 0.001f);
+
+        state.Set(32, 32, 9, 5, 0, 1000);
+        state.Clear();
+        state.IsCreeping.Should().BeFalse();
+        state.Sweep.Should().BeNull();
+
+        //distance of the wall east of the centre, in tiles
+        static float Wall(ZoneState state)
+        {
+            var segment = state.Sweep!.Segments[0];
+            var world = Microsoft.Xna.Framework.Vector2.Lerp(segment.OldStart, segment.NewStart, state.TransitionProgress);
+            return ZoneSweep.WorldToGrid(world, 64).X - 32.5f;
+        }
+    }
+
+    [Test]
     public void UrgentPreviewBlinkNeedsAKnownCountdown()
     {
         var state = new ZoneState();
@@ -127,7 +174,7 @@ public class ZoneStateTests
         state.Set(32, 32, 20, 10, 6000);
         var truth = state.Current;
         var preview = state.Preview;
-        foreach (var invalid in new Action[] { () => state.Set(0, 0, -1), () => state.Set(0, 0, 5, 5), () => state.Set(0, 0, 5, -1), () => state.Set(0, 0, 5, null, double.NaN) })
+        foreach (var invalid in new Action[] { () => state.Set(0, 0, -1), () => state.Set(0, 0, 5, 5), () => state.Set(0, 0, 5, -1), () => state.Set(0, 0, 5, null, double.NaN), () => state.Set(0, 0, 5, null, 0, -1), () => state.Set(0, 0, 5, null, 0, double.NaN) })
         {
             invalid.Should().Throw<ArgumentOutOfRangeException>();
             state.Current.Should().BeSameAs(truth);
