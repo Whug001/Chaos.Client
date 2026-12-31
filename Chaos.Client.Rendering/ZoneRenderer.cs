@@ -41,10 +41,24 @@ public sealed class ZoneRenderer : IDisposable
     public const float VIGNETTE_WIDTH = 44f;
     public const float VIGNETTE_ALPHA = 0.3f;
     public const float VIGNETTE_PULSE_HZ = 0.5f;
+    public static readonly Color ARROW_SAFE = new(240, 190, 72);
+    public static readonly Color ARROW_NEXT_BORDER = new(240, 122, 32);
+    public static readonly Color ARROW_OUTSIDE = new(224, 48, 40);
+    public static readonly Color ARROW_OUTLINE = new(43, 26, 12);
+    public const float ARROW_PULSE_HZ = 0.7f;
+    public const float ARROW_PULSE_DEPTH = 0.25f;
+
+    //indexed by ZoneArrowDanger: Safe, NextBorder, Outside
+    private static readonly Color[] ArrowFills = [ARROW_SAFE, ARROW_NEXT_BORDER, ARROW_OUTSIDE];
 
     private Texture2D? Pixel, Diamond, Glow, Curtain, Dot, EdgeFade;
+    private Texture2D?[,] ArrowFrames, MarkFrames;
     private double Clock;
+    private float ArrowSmoothX, ArrowSmoothY;
+    private int ArrowTileX, ArrowTileY;
+    private bool HasArrowPlayer;
     public ZoneState State { get; } = new();
+    public ZoneArrow Arrow { get; } = new();
     public bool ReducedEffects { get; set; }
     public bool PlayerUnsafe { get; set; }
     public bool IsActive => State.Current is not null;
@@ -56,6 +70,39 @@ public sealed class ZoneRenderer : IDisposable
         var seconds = (float)time.ElapsedGameTime.TotalSeconds;
         State.Update(seconds);
         if (IsActive && float.IsFinite(seconds) && seconds > 0) Clock += seconds;
+        UpdateArrow(seconds);
+    }
+
+    /// <summary>
+    ///     The viewer's own position for the arrow: the whole tile colours it, and the tile plus the walk slide
+    ///     (converted from world pixels through the camera's half-tile size) aims it while walking.
+    /// </summary>
+    public void SetPlayerPosition(int tileX, int tileY, Vector2 visualOffset)
+    {
+        var a = visualOffset.X / Camera.HalfTileWidth;
+        var b = visualOffset.Y / Camera.HalfTileHeight;
+        ArrowSmoothX = tileX + ((a + b) / 2);
+        ArrowSmoothY = tileY + ((b - a) / 2);
+        ArrowTileX = tileX;
+        ArrowTileY = tileY;
+        HasArrowPlayer = true;
+    }
+
+    public void ClearPlayerPosition() => HasArrowPlayer = false;
+
+    //the arrow is mandatory game information like the state itself: it follows State.Current and the player,
+    //never the reduced-effects setting, and it resets whenever either is gone so the next zone snaps into place
+    private void UpdateArrow(float seconds)
+    {
+        if (!IsActive || !HasArrowPlayer || State.Current is not { } current)
+        {
+            if (Arrow.HasAngle || Arrow.AtCentre || Arrow.Danger != ZoneArrowDanger.Safe)
+                Arrow.Reset();
+
+            return;
+        }
+
+        Arrow.Update(ArrowSmoothX, ArrowSmoothY, ArrowTileX, ArrowTileY, current.CenterX, current.CenterY, current.Radius, State.Preview?.Radius, seconds);
     }
 
     // Pixel-centre sampling uses exactly the same half-open tile cells as the floor lattice and picking.
@@ -134,6 +181,104 @@ public sealed class ZoneRenderer : IDisposable
         }
 
         if (PlayerUnsafe) DrawVignette(batch, viewport);
+
+        DrawArrow(batch, viewport);
+    }
+
+    //display only: drawn with the zone, before every HUD control, and never hit-tested (it is not a control)
+    private void DrawArrow(SpriteBatch batch, Rectangle viewport)
+    {
+        if (!HasArrowPlayer || (!Arrow.AtCentre && !Arrow.HasAngle)) return;
+
+        var device = batch.GraphicsDevice;
+        ArrowFrames ??= BakeArrowFrames(device);
+        MarkFrames ??= BakeMarkFrames(device);
+
+        var danger = (int)Arrow.Danger;
+        var texture = Arrow.AtCentre ? MarkFrames[danger, 0]! : ArrowFrames[danger, Arrow.DirectionIndex]!;
+        var alpha = Arrow.Danger == ZoneArrowDanger.Outside
+            ? 1 - ARROW_PULSE_DEPTH + (ARROW_PULSE_DEPTH * Wave(ARROW_PULSE_HZ))
+            : 1f;
+        batch.Draw(texture, ZoneArrow.BoundsFor(viewport), null, Tint(Color.White, alpha), 0, Vector2.Zero, SpriteEffects.None, 0);
+    }
+
+    private static Texture2D[,] BakeArrowFrames(GraphicsDevice device)
+    {
+        var frames = new Texture2D[ArrowFills.Length, ZoneArrow.DIRECTION_COUNT];
+        for (var danger = 0; danger < ArrowFills.Length; danger++)
+        for (var direction = 0; direction < ZoneArrow.DIRECTION_COUNT; direction++)
+        {
+            var angle = direction * MathF.Tau / ZoneArrow.DIRECTION_COUNT;
+            var fill = ArrowFills[danger];
+            frames[danger, direction] = AmbientTextures.Create(device, ZoneArrow.SIZE_PIXELS, ZoneArrow.SIZE_PIXELS,
+                (x, y) => ArrowPixelAt(x, y, angle) switch
+                {
+                    ArrowInk.Fill => fill,
+                    ArrowInk.Outline => ARROW_OUTLINE,
+                    _ => Color.Transparent
+                });
+        }
+
+        return frames;
+    }
+
+    private static Texture2D[,] BakeMarkFrames(GraphicsDevice device)
+    {
+        var frames = new Texture2D[ArrowFills.Length, 1];
+        for (var danger = 0; danger < ArrowFills.Length; danger++)
+        {
+            var fill = ArrowFills[danger];
+            frames[danger, 0] = AmbientTextures.Create(device, ZoneArrow.SIZE_PIXELS, ZoneArrow.SIZE_PIXELS,
+                (x, y) => MarkPixelAt(x, y) switch
+                {
+                    ArrowInk.Fill => fill,
+                    ArrowInk.Outline => ARROW_OUTLINE,
+                    _ => Color.Transparent
+                });
+        }
+
+        return frames;
+    }
+
+    internal enum ArrowInk { Transparent, Fill, Outline }
+
+    /// <summary>Which part of the arrow a pixel of a pre-drawn frame is: the head and shaft, their dark outline, or nothing.</summary>
+    internal static ArrowInk ArrowPixelAt(int x, int y, float angleRadians)
+    {
+        var px = x + 0.5f - (ZoneArrow.SIZE_PIXELS / 2f);
+        var py = y + 0.5f - (ZoneArrow.SIZE_PIXELS / 2f);
+        var cos = MathF.Cos(angleRadians);
+        var sin = MathF.Sin(angleRadians);
+        var u = (px * cos) + (py * sin);
+        var v = (-px * sin) + (py * cos);
+
+        if (InsideArrow(u, v, 0)) return ArrowInk.Fill;
+        return InsideArrow(u, v, 1) ? ArrowInk.Outline : ArrowInk.Transparent;
+
+        static bool InsideArrow(float u, float v, int expand)
+        {
+            //short tail shaft behind a wide head: tip 13 px ahead of centre, shaft to 12.5 px behind
+            var shaftHalf = 2.5f + expand;
+            if (u >= -12.5f - expand && u <= 5 + expand && MathF.Abs(v) <= shaftHalf)
+                return true;
+
+            var tip = 13f + (1.5f * expand);
+            var baseU = 3f - (1.5f * expand);
+            if (u < baseU || u > tip) return false;
+            var halfAtU = (8f + (1.5f * expand)) * ((tip - u) / (tip - baseU));
+            return MathF.Abs(v) <= halfAtU;
+        }
+    }
+
+    /// <summary>Which part of the round centre mark a pixel is: the filled ring, its dark outline and centre dot, or nothing.</summary>
+    internal static ArrowInk MarkPixelAt(int x, int y)
+    {
+        var px = x + 0.5f - (ZoneArrow.SIZE_PIXELS / 2f);
+        var py = y + 0.5f - (ZoneArrow.SIZE_PIXELS / 2f);
+        var distance = MathF.Sqrt((px * px) + (py * py));
+
+        if (distance <= 2.2f || (distance > 8.5f && distance <= 10.5f)) return ArrowInk.Outline;
+        return distance <= 8.5f && distance > 5f ? ArrowInk.Fill : ArrowInk.Transparent;
     }
 
     private void DrawPreview(SpriteBatch batch, Rectangle viewport, Camera camera, ZoneBoundary boundary)
@@ -226,12 +371,19 @@ public sealed class ZoneRenderer : IDisposable
     {
         Pixel?.Dispose(); Diamond?.Dispose(); Glow?.Dispose(); Curtain?.Dispose(); Dot?.Dispose(); EdgeFade?.Dispose();
         Pixel = Diamond = Glow = Curtain = Dot = EdgeFade = null;
+        if (ArrowFrames is not null)
+            foreach (var frame in ArrowFrames) frame?.Dispose();
+        if (MarkFrames is not null)
+            foreach (var frame in MarkFrames) frame?.Dispose();
+        ArrowFrames = MarkFrames = null;
     }
 
     public void Clear()
     {
         State.Clear();
         PlayerUnsafe = false;
+        Arrow.Reset();
+        ClearPlayerPosition();
         Clock = 0;
         ReleaseTextures();
     }
