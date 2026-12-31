@@ -6,38 +6,40 @@ namespace Chaos.Client.Rendering;
 /// <summary>Mandatory game information, drawn with ambient effects but never controlled by their flags or fades.</summary>
 public sealed class ZoneRenderer : IDisposable
 {
-    public static readonly Color VIOLET = new(152, 76, 255);
+    public static readonly Color VIOLET = new(140, 60, 255);
     public static readonly Color ELECTRIC_BLUE = new(78, 196, 255);
-    public const float HAZE_ALPHA = 0.08f;
+    public const float HAZE_ALPHA = 0.17f;
     public const float LINE_ALPHA = 0.90f;
     public const float LINE_PULSE_DEPTH = 0.10f;
     public const float LINE_PULSE_HZ = 0.45f;
-    public const float LINE_WIDTH = 1.25f;
-    public const float GLOW_WIDTH = 7f;
-    public const float GLOW_ALPHA = 0.30f;
-    public const float CURTAIN_HEIGHT = 50f;
-    public const float CURTAIN_HEIGHT_WAVE = 10f;
-    public const float CURTAIN_FOOT_ALPHA = 0.28f;
-    public const float CURTAIN_TOP_ALPHA = 0.015f;
+    public const float LINE_WIDTH = 1.75f;
+    public const float GLOW_WIDTH = 12f;
+    public const float GLOW_ALPHA = 0.55f;
+    public const float CURTAIN_HEIGHT = 78f;
+    public const float CURTAIN_HEIGHT_WAVE = 14f;
+    public const float CURTAIN_FOOT_ALPHA = 0.62f;
+    public const float CURTAIN_TOP_ALPHA = 0.02f;
     public const float CURTAIN_STRIP_WIDTH = 2f;
     public const float CURTAIN_DRIFT_SPEED = 0.8f;
-    public const float SHIMMER_SPEED = 1.4f;
-    public const float SHIMMER_SPATIAL_FREQUENCY = 0.10f;
-    public const float SHIMMER_DEPTH = 0.22f;
-    public const float SPARK_RISE_SPEED = 24f;
+    public const float SHIMMER_SPEED = 2.2f;
+    public const float SHIMMER_SPATIAL_FREQUENCY = 0.16f;
+    public const float SHIMMER_DEPTH = 0.32f;
+    public const float SPARK_RISE_SPEED = 34f;
     public const float SPARK_LIFE_SECONDS = 1.8f;
-    public const float SPARK_ALPHA = 0.65f;
-    public const float SPARK_SIZE = 3f;
-    public const int SPARK_EDGE_INTERVAL = 9;
-    public const int MAX_SPARKS = 24;
-    public const float PREVIEW_ALPHA = 0.30f;
+    public const float SPARK_ALPHA = 0.9f;
+    public const float SPARK_SIZE = 6f;
+    public const int SPARK_EDGE_INTERVAL = 3;
+    public const int MAX_SPARKS = 60;
+    public static readonly Color PREVIEW_COLOR = new(232, 214, 255);
+    public const float PREVIEW_WIDTH = 2f;
+    public const float PREVIEW_ALPHA = 0.8f;
     public const float PREVIEW_DASH_LENGTH = 8f;
     public const float PREVIEW_DASH_GAP = 6f;
     public const float PREVIEW_BLINK_HZ = 0.6f;
     public const float PREVIEW_URGENT_BLINK_HZ = 2.5f;
     public const double PREVIEW_URGENT_MILLISECONDS = 5000;
-    public const float VIGNETTE_WIDTH = 28f;
-    public const float VIGNETTE_ALPHA = 0.12f;
+    public const float VIGNETTE_WIDTH = 44f;
+    public const float VIGNETTE_ALPHA = 0.3f;
     public const float VIGNETTE_PULSE_HZ = 0.5f;
 
     private Texture2D? Pixel, Diamond, Glow, Curtain, Dot, EdgeFade;
@@ -91,7 +93,7 @@ public sealed class ZoneRenderer : IDisposable
             Curtain ??= AmbientTextures.Create(device, 1, 64, static (_, y) =>
             {
                 var height = y / 63f;
-                return Tint(Color.Lerp(VIOLET, ELECTRIC_BLUE, height), MathHelper.Lerp(CURTAIN_TOP_ALPHA, CURTAIN_FOOT_ALPHA, height * height));
+                return Tint(Color.Lerp(VIOLET, ELECTRIC_BLUE, height), MathHelper.Lerp(CURTAIN_TOP_ALPHA, CURTAIN_FOOT_ALPHA, MathF.Pow(height, 1.6f)));
             });
             Dot ??= AmbientTextures.SoftDot(device, 16);
             var index = 0;
@@ -126,7 +128,7 @@ public sealed class ZoneRenderer : IDisposable
 
     private void DrawPreview(SpriteBatch batch, Rectangle viewport, Camera camera, ZoneBoundary boundary)
     {
-        var tint = Tint(VIOLET, PREVIEW_ALPHA * (0.30f + 0.70f * Wave(State.PreviewBlinkHz)));
+        var tint = Tint(PREVIEW_COLOR, PREVIEW_ALPHA * (0.55f + 0.45f * Wave(State.PreviewBlinkHz)));
         float distance = 0;
         var period = PREVIEW_DASH_LENGTH + PREVIEW_DASH_GAP;
         foreach (var edge in boundary.Edges)
@@ -141,7 +143,7 @@ public sealed class ZoneRenderer : IDisposable
                     var start = Math.Max(0, at);
                     var end = Math.Min(length, at + PREVIEW_DASH_LENGTH);
                     if (end > start)
-                        Line(batch, Pixel!, Vector2.Lerp(a, b, start / length), Vector2.Lerp(a, b, end / length), camera.Zoom, tint);
+                        Line(batch, Pixel!, Vector2.Lerp(a, b, start / length), Vector2.Lerp(a, b, end / length), PREVIEW_WIDTH * camera.Zoom, tint);
                 }
             }
             distance += length;
