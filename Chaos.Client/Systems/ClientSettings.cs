@@ -163,6 +163,9 @@ public static class ClientSettings
     //swaps the Tumble Tower and Glass Way dives for a fade through black; not a map flag, so MapEffectFilter ignores it
     public static bool ReduceTumbleMotion { get; set; }
 
+    // Keep the battle royale line/haze/preview; omit its decorative curtain and sparks.
+    public static bool ReduceZoneEffects { get; set; }
+
     // --- Emote wheel slot assignments (client-local; middle-mouse radial wheel) ---
     public static BodyAnimation[] EmoteWheelSlots { get; set; } = (BodyAnimation[])EmoteCatalog.DefaultWheelSlots.Clone();
 
@@ -369,6 +372,11 @@ public static class ClientSettings
 
                     case "ReduceTumbleMotion":
                         ReduceTumbleMotion = value == "1";
+
+                        break;
+
+                    case "ReduceZoneEffects":
+                        ReduceZoneEffects = value == "1";
 
                         break;
 
@@ -697,6 +705,7 @@ public static class ClientSettings
             writer.WriteLine($"HideFrostedEdges : {(HideFrostedEdges ? 1 : 0)}");
             writer.WriteLine($"HideTinselGlitter : {(HideTinselGlitter ? 1 : 0)}");
             writer.WriteLine($"ReduceTumbleMotion : {(ReduceTumbleMotion ? 1 : 0)}");
+            writer.WriteLine($"ReduceZoneEffects : {(ReduceZoneEffects ? 1 : 0)}");
 
             for (var i = 0; i < EmoteCatalog.SLOT_COUNT; i++)
                 writer.WriteLine($"EmoteWheel{i} : {(int)EmoteWheelSlots[i]}");

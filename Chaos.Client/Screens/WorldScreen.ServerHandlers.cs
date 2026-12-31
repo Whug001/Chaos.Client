@@ -769,7 +769,12 @@ public sealed partial class WorldScreen
         BoardResponsePopup.Show(message);
     }
 
-    private void HandleRedirectReceived(RedirectInfo redirect) => RedirectInProgress = true;
+    private void HandleRedirectReceived(RedirectInfo redirect)
+    {
+        RedirectInProgress = true;
+        //a trip between worlds never passes through Disconnected or Login, so the old world's zone goes here
+        ClearZone();
+    }
 
     private void HandleBoardListReceived()
     {
@@ -1409,6 +1414,7 @@ public sealed partial class WorldScreen
 
     private void HandleMapChangePending()
     {
+        ClearZone();
         MapPreloaded = false;
 
         //stale pathfinder grid has the OLD map's dimensions; right-click guards key on MapPathfinder being null, so
@@ -1570,6 +1576,8 @@ public sealed partial class WorldScreen
 
     private void HandleStateChanged(ConnectionState oldState, ConnectionState newState)
     {
+        if (newState is ConnectionState.Disconnected or ConnectionState.Login)
+            ClearZone();
         //server redirected us back to login (e.g., after logout)
         //state transitions go world → connecting → login, so just check for login arrival
         if (newState == ConnectionState.Login)

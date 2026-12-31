@@ -55,6 +55,32 @@ public sealed class ChaosGameTestHost(ChaosGame game) : ITestHookHost
 
     public int MeasureText(string text) => TextRenderer.MeasureWidth(text);
 
+    public string? ApplyZone(ZoneCommand? command)
+    {
+        if (game.Screens.ActiveScreen is not WorldScreen world) return "zone requires a world screen";
+        if (command is null) world.ClearZone();
+        else world.SetZone(command.CenterX, command.CenterY, command.Radius, command.NextRadius, command.MillisecondsUntilShrink);
+        return null;
+    }
+
+    public string? ApplyBattleworldSample(string page)
+    {
+        if (game.Screens.ActiveScreen is not WorldScreen world) return "battleworld requires a world screen";
+        return world.ShowBattleworldSample(page);
+    }
+
+    public string? ApplyScoreboard(bool show)
+    {
+        if (game.Screens.ActiveScreen is not WorldScreen { Root: { } } world) return "scoreboard requires a world screen";
+        return show ? world.ShowSampleBattleworldScoreboard() : ClearScoreboard(world);
+    }
+
+    private static string? ClearScoreboard(WorldScreen world)
+    {
+        world.ClearBattleworldScoreboard();
+        return null;
+    }
+
     public IReadOnlyDictionary<string, object?> GetBaseState()
     {
         var world = game.Screens.ActiveScreen as WorldScreen;

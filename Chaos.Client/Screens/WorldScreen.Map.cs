@@ -65,6 +65,7 @@ public sealed partial class WorldScreen
             }
 
             SnapAmbientEffects = false;
+            ApplyPendingZone();
 
             WorldState.CurrentZoneName = args.Name ?? string.Empty;
             UpdateHuds(HudOps.SetZoneName, WorldState.CurrentZoneName);
@@ -72,7 +73,12 @@ public sealed partial class WorldScreen
             return;
         }
 
-        //new map — dispose old caches, load fresh mapfile from local files
+        //new map — dispose old caches, load fresh mapfile from local files. A zone kept for this map
+        //survives the clear until its size is set below, then applies (see ApplyPendingZone) instead of being lost.
+        var pendingZone = PendingZone;
+        ClearZone();
+        AmbientEffects.Zone.State.SetMap(args.Width, args.Height);
+        PendingZone = pendingZone;
         TownMapControl.Hide();
 
         //pins from the old map would sit on the new map's image until the server's next list arrives
@@ -191,6 +197,7 @@ public sealed partial class WorldScreen
         CurrentMapId = args.MapId;
         CurrentMapCheckSum = args.CheckSum;
         CurrentMapFlags = (MapFlags)args.Flags;
+        ApplyPendingZone();
         MapLoading.Show();
 
         //local file missing, corrupt, or checksum mismatch — request from server
@@ -319,6 +326,7 @@ public sealed partial class WorldScreen
             MapPreloaded = true;
         }
 
+        ApplyPendingZone();
         MapLoading.Hide();
         FollowPlayerCamera();
         Game.GcRequested = true;

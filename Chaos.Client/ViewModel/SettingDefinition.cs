@@ -112,6 +112,7 @@ public enum SettingKey
     HideFrostedEdges,
     HideTinselGlitter,
     ReduceTumbleMotion,
+    ReduceZoneEffects,
     TabTargeting,
     ToggleGroupHighlight,
     HideOwnBodyAnimations,
@@ -373,6 +374,14 @@ public static class SettingDefinitions
             SettingCategory.ClientLocal,
             Get: () => ClientSettings.ReduceTumbleMotion,
             Set: v => ClientSettings.ReduceTumbleMotion = v),
+
+        new(
+            SettingKey.ReduceZoneEffects,
+            "Reduce Battle Royale Effects",
+            SettingSection.MapEffects,
+            SettingCategory.ClientLocal,
+            Get: () => ClientSettings.ReduceZoneEffects,
+            Set: v => ClientSettings.ReduceZoneEffects = v),
 
         //── Damage Numbers ──
         new(

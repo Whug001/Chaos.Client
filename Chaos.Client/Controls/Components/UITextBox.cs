@@ -130,6 +130,9 @@ public class UITextBox : UIElement, IVerticalScrollable
 
     public string Text { get; set; } = string.Empty;
 
+    /// <summary>The text of the box being typed in, or null when none is.</summary>
+    public static string? FocusedText => FocusedTextBox?.Text;
+
     public static bool IsAnyFocused
     {
         get

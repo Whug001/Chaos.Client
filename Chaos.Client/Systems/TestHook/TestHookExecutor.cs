@@ -58,6 +58,36 @@ public sealed class TestHookExecutor(ITestHookHost host)
     {
         switch (command)
         {
+            case ZoneCommand zone:
+                var zoneError = host.ApplyZone(zone);
+                reply.TrySetResult(zoneError is null ? Ok(null) : Error(zoneError));
+                yield return true;
+                break;
+
+            case ScoreboardCommand:
+                var scoreboardError = host.ApplyScoreboard(true);
+                reply.TrySetResult(scoreboardError is null ? Ok(null) : Error(scoreboardError));
+                yield return true;
+                break;
+
+            case ScoreboardOffCommand:
+                var scoreboardClearError = host.ApplyScoreboard(false);
+                reply.TrySetResult(scoreboardClearError is null ? Ok(null) : Error(scoreboardClearError));
+                yield return true;
+                break;
+
+            case ZoneOffCommand:
+                var clearError = host.ApplyZone(null);
+                reply.TrySetResult(clearError is null ? Ok(null) : Error(clearError));
+                yield return true;
+                break;
+
+            case BattleworldCommand battleworld:
+                var sampleError = host.ApplyBattleworldSample(battleworld.Page);
+                reply.TrySetResult(sampleError is null ? Ok(null) : Error(sampleError));
+                yield return true;
+                break;
+
             case PingCommand:
                 reply.TrySetResult(Ok("pong"));
                 yield return true;

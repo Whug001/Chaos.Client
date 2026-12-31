@@ -16,6 +16,9 @@ public class TestHookExecutorTests
         public (int X, int Y)? Pinned;
         public UiNode? Root;
         public Action<string?>? PendingShot;
+        public ZoneCommand? Zone;
+        public bool ZoneApplied;
+        public bool? ScoreboardShown;
 
         public bool TryResolveKey(string name, out BufferedInputEvent down, out BufferedInputEvent up)
         {
@@ -30,6 +33,8 @@ public class TestHookExecutorTests
         public int MeasureText(string text) => text.Length * 6;
         public IReadOnlyDictionary<string, object?> GetBaseState() => new Dictionary<string, object?> { ["loggedIn"] = Root is not null };
         public void RequestScreenshot(string path, Action<string?> onDone) => PendingShot = onDone;
+        public string? ApplyZone(ZoneCommand? command) { Zone = command; ZoneApplied = true; return null; }
+        public string? ApplyScoreboard(bool show) { ScoreboardShown = show; return null; }
     }
 
     [Before(Test)]
@@ -39,6 +44,38 @@ public class TestHookExecutorTests
     {
         TestCommandParser.TryParse(line, out var cmd, out _).Should().BeTrue();
         return exec.Enqueue(cmd!);
+    }
+
+    [Test]
+    public async Task Zone_AppliesOnTheGameThread_AndOffClearsThroughTheHost()
+    {
+        var host = new FakeHost();
+        var executor = new TestHookExecutor(host);
+        var set = Run(executor, "zone 32 31 20 10 6");
+        host.ZoneApplied.Should().BeFalse();
+        executor.Tick();
+        (await set).Should().Contain("\"ok\":true");
+        host.Zone.Should().Be(new ZoneCommand(32, 31, 20, 10, 6000));
+        var off = Run(executor, "zone off");
+        executor.Tick();
+        (await off).Should().Contain("\"ok\":true");
+        host.Zone.Should().BeNull();
+    }
+
+    [Test]
+    public async Task Scoreboard_AppliesOnTheGameThread_AndOffClearsThroughTheHost()
+    {
+        var host = new FakeHost();
+        var executor = new TestHookExecutor(host);
+        var show = Run(executor, "scoreboard");
+        host.ScoreboardShown.Should().BeNull();
+        executor.Tick();
+        (await show).Should().Contain("\"ok\":true");
+        host.ScoreboardShown.Should().BeTrue();
+        var off = Run(executor, "scoreboard off");
+        executor.Tick();
+        (await off).Should().Contain("\"ok\":true");
+        host.ScoreboardShown.Should().BeFalse();
     }
 
     [Test]

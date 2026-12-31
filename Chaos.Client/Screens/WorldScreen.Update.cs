@@ -88,6 +88,7 @@ public sealed partial class WorldScreen
         GroupVitals.Suppressed = WorldMap.Visible || TcgMatchOpen;
         RaidVitals.Suppressed = WorldMap.Visible || TcgMatchOpen;
         SuppressHotbars(WorldMap.Visible || TcgMatchOpen);
+        WorldHud.ChatInput.IsCovered = BattleworldWindow is { Visible: true };
 
         //an accept the server never confirms falls back to hidden once the ready-check window plus a
         //small margin has passed, so the bar cannot stick on "Waiting..." and the binder refreshes with it
@@ -343,6 +344,9 @@ public sealed partial class WorldScreen
             DarknessRenderer.Update(Camera, WorldHud.ViewportBounds, Lighting.Sources);
 
         WeatherRenderer.Update(gameTime, WorldHud.ViewportBounds);
+        AmbientEffects.Zone.ReducedEffects = ClientSettings.ReduceZoneEffects;
+        var zonePlayer = WorldState.GetPlayerEntity();
+        AmbientEffects.Zone.PlayerUnsafe = zonePlayer is not null && AmbientEffects.Zone.State.IsUnsafe(zonePlayer.TileX, zonePlayer.TileY);
         AmbientEffects.Update(gameTime, WorldHud.ViewportBounds, Camera.WorldToScreen(Vector2.Zero) + WorldHud.ViewportBounds.Location.ToVector2());
 
         //tooltip follows cursor — always reposition regardless of active panel

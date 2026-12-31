@@ -36,6 +36,7 @@ public sealed partial class WorldScreen
         Game.Connection.OnMapInfo += HandleMapInfo;
         Game.Connection.OnMapData += HandleMapData;
         Game.Connection.OnMapLoadComplete += HandleMapLoadComplete;
+        Game.Connection.OnZoneDisplay += HandleZoneDisplay;
         Game.Connection.OnLocationChanged += HandleLocationChanged;
 
         //entity events
@@ -1166,7 +1167,7 @@ public sealed partial class WorldScreen
             WorldList.OnClose += () => hud.UsersButton.IsSelected = false;
         }
 
-        WorldList.OnWhisperRequested += name => WorldHud.ChatInput.FocusWhisper(name);
+        WorldList.OnWhisperRequested += WhisperTo;
 
         //double-clicking your own world list row opens your profile on the Emblem tab
         WorldList.OnEmblemBookRequested += () =>
@@ -1355,6 +1356,7 @@ public sealed partial class WorldScreen
         VotePanel.SetViewportBounds(viewport);
         GroupVitals.SetViewportBounds(viewport);
         RaidVitals.SetViewportBounds(viewport);
+        BattleworldScoreboard?.SetViewportBounds(viewport);
 
         FollowPlayerCamera();
 
