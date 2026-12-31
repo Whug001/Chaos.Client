@@ -136,7 +136,7 @@ public sealed class ZoneRenderer : IDisposable
         for (var y = minY; y <= maxY; y++)
         for (var x = minX; x <= maxX; x++)
         {
-            if (ZoneBoundary.Contains(x, y, current.CenterX, current.CenterY, current.Radius)) continue;
+            if (ZoneBoundary.Contains(x, y, current.CenterX, current.CenterY, current.Radius) || !State.IsGround(x, y)) continue;
             var position = Project(camera, viewport, Camera.TileToWorld(x, y, current.Height));
             if (!Visible(viewport, position, position + new Vector2(56, 28) * camera.Zoom, 0)) continue;
             batch.Draw(Diamond, position, null, Tint(VIOLET, HAZE_ALPHA), 0, Vector2.Zero, camera.Zoom, SpriteEffects.None, 0);
@@ -158,9 +158,7 @@ public sealed class ZoneRenderer : IDisposable
             {
                 foreach (var segment in sweep.Segments)
                 {
-                    var a = Vector2.Lerp(segment.OldStart, segment.NewStart, State.TransitionProgress);
-                    var b = Vector2.Lerp(segment.OldEnd, segment.NewEnd, State.TransitionProgress);
-                    if (ZoneSweep.ClipToMap(ref a, ref b, current.Width, current.Height))
+                    if (State.TryPlace(segment, out var a, out var b))
                         DrawWall(batch, viewport, camera, a, b, index);
                     index++;
                 }
@@ -175,9 +173,7 @@ public sealed class ZoneRenderer : IDisposable
             //the line glides with the wall, also when reduced effects hide the wall
             foreach (var segment in creep.Segments)
             {
-                var a = Vector2.Lerp(segment.OldStart, segment.NewStart, State.TransitionProgress);
-                var b = Vector2.Lerp(segment.OldEnd, segment.NewEnd, State.TransitionProgress);
-                if (ZoneSweep.ClipToMap(ref a, ref b, current.Width, current.Height))
+                if (State.TryPlace(segment, out var a, out var b))
                     DrawBorderLine(batch, viewport, camera, a, b, pulse);
             }
         else

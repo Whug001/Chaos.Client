@@ -8,6 +8,32 @@ namespace Chaos.Client.Controls.World;
 public readonly record struct MiniMapZone(int CenterX, int CenterY, int Radius, int? NextRadius);
 
 /// <summary>
+///     Where the mini-map belongs: the open ground it shows, and for someone in a room off it, how the room's tiles relate
+///     to that ground.
+/// </summary>
+public sealed record MiniMapPlace(int Width, int Height, bool Inside, Point Door, Point Exit)
+{
+    /// <summary>The player's own mark: in a room it stays at the house's door.</summary>
+    public Point Player(Point tile) => Inside ? Door : tile;
+
+    /// <summary>The zone as it lies on the open ground; a room is shown it shifted by the way through its door.</summary>
+    public MiniMapZone Zone(MiniMapZone zone)
+        => Inside ? zone with { CenterX = zone.CenterX - Exit.X + Door.X, CenterY = zone.CenterY - Exit.Y + Door.Y } : zone;
+
+    /// <summary>The part of a map's tile colours that is open ground.</summary>
+    public Color[] Crop(IReadOnlyList<Color> tiles, int mapWidth)
+    {
+        var cropped = new Color[Width * Height];
+
+        for (var y = 0; y < Height; y++)
+            for (var x = 0; x < Width; x++)
+                cropped[y * Width + x] = tiles[y * mapWidth + x];
+
+        return cropped;
+    }
+}
+
+/// <summary>
 ///     The whole match map shrunk into a diamond, turned the way the world is drawn so that up on the map is up on the
 ///     screen. Pure pixels: the ground is painted once per map, the safe zone over it whenever a border moves.
 /// </summary>

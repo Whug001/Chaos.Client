@@ -37,7 +37,8 @@ public sealed class ZoneBoundary
         return radius >= 0 && dx <= radius && dy <= radius && dx * dx <= (long)radius * radius - dy * dy;
     }
 
-    public static ZoneBoundary Build(int cx, int cy, int radius, int width, int height)
+    /// <summary>Tiles without ground, as <paramref name="hasGround" /> tells them, count as lying beyond the map's border.</summary>
+    public static ZoneBoundary Build(int cx, int cy, int radius, int width, int height, Func<int, int, bool>? hasGround = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(radius);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
@@ -48,6 +49,9 @@ public sealed class ZoneBoundary
         for (var y = 0; y < height; y++)
         for (var x = 0; x < width; x++)
         {
+            if (hasGround is not null && !hasGround(x, y))
+                continue;
+
             if (!Contains(x, y, cx, cy, radius))
             {
                 unsafeTiles.Add(new Point(x, y));
@@ -66,7 +70,8 @@ public sealed class ZoneBoundary
 
             void Add(int nx, int ny, Vector2 a, Vector2 b)
             {
-                if (nx >= 0 && nx < width && ny >= 0 && ny < height && !Contains(nx, ny, cx, cy, radius))
+                if (nx >= 0 && nx < width && ny >= 0 && ny < height && !Contains(nx, ny, cx, cy, radius)
+                    && (hasGround is null || hasGround(nx, ny)))
                     edges.Add(new ZoneEdge(a, b, new Point(x, y), new Point(nx, ny)));
             }
         }

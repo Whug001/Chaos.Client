@@ -315,6 +315,9 @@ public sealed partial class WorldScreen
         if (MapFile is null)
             return;
 
+        //rooms of houses lie in an otherwise empty part of the map: no zone is drawn where there is no floor
+        var ground = MapFile;
+        AmbientEffects?.Zone.State.SetGround((x, y) => ground.Tiles[x, y].Background > 0);
         PaintBattleworldMiniMap();
         BattleworldQueues?.SetMap(CurrentMapId);
 

@@ -91,4 +91,30 @@ public sealed class BattleworldMiniMapTests
         painter.Paint(new MiniMapZone(48, 48, 68, null)).Should().NotContain(BattleworldMiniMapPainter.BorderColor);
         At(painter, painter.Paint(new MiniMapZone(48, 48, 0, null)), 48, 40).B.Should().BeGreaterThan(100);
     }
+
+    [Test]
+    public void In_a_house_the_map_still_shows_the_battlefield_with_the_player_at_the_door()
+    {
+        //door (60, 70) outside is exit (47, 214) inside: the zone around (48, 48) is shown in the room around (35, 192)
+        var place = new MiniMapPlace(96, 96, true, new Point(60, 70), new Point(47, 214));
+
+        place.Player(new Point(50, 210)).Should().Be(new Point(60, 70));
+        place.Zone(new MiniMapZone(35, 192, 30, 20)).Should().Be(new MiniMapZone(48, 48, 30, 20));
+
+        var outside = place with { Inside = false };
+        outside.Player(new Point(50, 40)).Should().Be(new Point(50, 40));
+        outside.Zone(new MiniMapZone(48, 48, 30, null)).Should().Be(new MiniMapZone(48, 48, 30, null));
+    }
+
+    [Test]
+    public void Only_the_open_ground_is_painted()
+    {
+        var tiles = new Color[3 * 4];
+        tiles[1 * 3 + 1] = Wall;
+        tiles[3 * 3 + 2] = Grass;
+
+        var cropped = new MiniMapPlace(2, 2, false, Point.Zero, Point.Zero).Crop(tiles, 3);
+
+        cropped.Should().Equal(default, default, default, Wall);
+    }
 }

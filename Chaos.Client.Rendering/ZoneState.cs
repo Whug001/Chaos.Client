@@ -1,3 +1,5 @@
+using Microsoft.Xna.Framework;
+
 namespace Chaos.Client.Rendering;
 
 /// <summary>Game-loop-thread zone input. Countdown is informational; only Set changes the damaging region.
@@ -8,6 +10,7 @@ public sealed class ZoneState
     public const float CURTAIN_SWEEP_SECONDS = 0.8f;
     private readonly Dictionary<int, ZoneBoundary> Cache = [];
     private int Width, Height, CenterX, CenterY;
+    private Func<int, int, bool>? HasGround;
     private float TransitionAge = CURTAIN_SWEEP_SECONDS;
     private float TransitionSeconds = CURTAIN_SWEEP_SECONDS;
 
@@ -32,7 +35,28 @@ public sealed class ZoneState
         Clear();
         Width = width;
         Height = height;
+        HasGround = null;
     }
+
+    /// <summary>Tells which tiles of the current map are ground at all; the zone is not drawn on the others.</summary>
+    public void SetGround(Func<int, int, bool> hasGround)
+    {
+        HasGround = hasGround;
+        Cache.Clear();
+        if (Current is { } current)
+            Current = Get(current.Radius);
+        if (Preview is { } preview)
+            Preview = Get(preview.Radius);
+        if (IsCreeping && Current is { } from)
+        {
+            CurtainFrom = from;
+            Sweep = BuildSweep(from.Radius, from.Radius - 1);
+        }
+        else
+            EndSweep();
+    }
+
+    public bool IsGround(int tileX, int tileY) => HasGround?.Invoke(tileX, tileY) ?? true;
 
     public void Set(int centerX, int centerY, int radius, int? nextRadius = null, double millisecondsUntilShrink = 0, double millisecondsUntilNextTile = 0)
     {
@@ -61,7 +85,7 @@ public sealed class ZoneState
             //the same tile announced again (a map refresh) must not pull the wall back
             if (wasCreeping && ReferenceEquals(previous, Current)) return;
             CurtainFrom = Current;
-            Sweep = ZoneSweep.Build(Current, Get(radius - 1));
+            Sweep = BuildSweep(radius, radius - 1);
             TransitionSeconds = (float)(millisecondsUntilNextTile / 1000);
             TransitionAge = 0;
             return;
@@ -78,7 +102,7 @@ public sealed class ZoneState
         {
             TransitionSeconds = CURTAIN_SWEEP_SECONDS;
             CurtainFrom = sameCenter ? previous : null;
-            Sweep = CurtainFrom is { } from ? ZoneSweep.Build(from, Current) : null;
+            Sweep = CurtainFrom is { } from ? BuildSweep(from.Radius, radius) : null;
             TransitionAge = Sweep is null ? CURTAIN_SWEEP_SECONDS : 0;
         }
     }
@@ -90,11 +114,40 @@ public sealed class ZoneState
         TransitionSeconds = TransitionAge = CURTAIN_SWEEP_SECONDS;
     }
 
+    //The gliding wall is built from the whole circles, so its pieces stay shorter than a tile everywhere; the ones over
+    //no floor are left out when it is drawn.
+    private ZoneSweep BuildSweep(int from, int to) => ZoneSweep.Build(Outline(from), Outline(to));
+
+    private ZoneBoundary Outline(int radius)
+        => HasGround is null ? Get(radius) : ZoneBoundary.Build(CenterX, CenterY, radius, Width, Height);
+
+    /// <summary>
+    ///     Where a piece of the gliding wall stands right now, in world pixels; false when it lies outside the map or
+    ///     where there is no floor.
+    /// </summary>
+    internal bool TryPlace(ZoneSweepSegment segment, out Vector2 a, out Vector2 b)
+    {
+        a = Vector2.Lerp(segment.OldStart, segment.NewStart, TransitionProgress);
+        b = Vector2.Lerp(segment.OldEnd, segment.NewEnd, TransitionProgress);
+
+        if (!ZoneSweep.ClipToMap(ref a, ref b, Width, Height))
+            return false;
+
+        if (HasGround is null)
+            return true;
+
+        //a wall resting between two tiles belongs to the safe one, towards the centre
+        var middle = ZoneSweep.WorldToGrid((a + b) / 2, Height);
+        middle += Vector2.Normalize(new Vector2(CenterX + 0.5f, CenterY + 0.5f) - middle) * 0.01f;
+
+        return IsGround(Math.Clamp((int)middle.X, 0, Width - 1), Math.Clamp((int)middle.Y, 0, Height - 1));
+    }
+
     private ZoneBoundary Get(int radius)
     {
         if (!Cache.TryGetValue(radius, out var boundary))
         {
-            boundary = ZoneBoundary.Build(CenterX, CenterY, radius, Width, Height);
+            boundary = ZoneBoundary.Build(CenterX, CenterY, radius, Width, Height, HasGround);
             Cache.Add(radius, boundary);
         }
         return boundary;

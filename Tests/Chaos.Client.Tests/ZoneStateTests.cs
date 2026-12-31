@@ -205,4 +205,52 @@ public class ZoneStateTests
         screen.ClearZone();
         effects.Zone.IsActive.Should().BeFalse();
     }
+
+    [Test]
+    public void The_gliding_wall_crosses_a_room_but_not_the_nothing_around_it()
+    {
+        //a room far from the middle of the zone, as the houses of Battle Royale are
+        static bool Room(int x, int y) => x is >= 40 and < 50 && y is >= 40 and < 50;
+        var state = new ZoneState();
+        state.SetMap(100, 100);
+        state.Set(20, 45, 26, millisecondsUntilNextTile: 1000);
+        state.SetGround(Room);
+        state.Update(0.5f);
+        var placed = 0;
+
+        foreach (var segment in state.Sweep!.Segments)
+        {
+            if (!state.TryPlace(segment, out var a, out var b))
+                continue;
+
+            placed++;
+            var middle = ZoneSweep.WorldToGrid((a + b) / 2, 100);
+            Room((int)middle.X, (int)middle.Y).Should().BeTrue($"{middle} has no floor");
+        }
+
+        placed.Should().BeGreaterThanOrEqualTo(10, "the wall crosses the whole room");
+
+        //before the zone is near the room, no piece of it may show there
+        state.Set(20, 45, 40, millisecondsUntilNextTile: 1000);
+        foreach (var segment in state.Sweep!.Segments)
+            state.TryPlace(segment, out _, out _).Should().BeFalse();
+    }
+
+    [Test]
+    public void Nothing_is_drawn_where_the_map_has_no_floor()
+    {
+        var state = new ZoneState();
+        state.SetMap(20, 20);
+        state.Set(5, 5, 3, millisecondsUntilNextTile: 1000);
+        state.SetGround((x, _) => x < 7);
+
+        state.Current!.UnsafeTiles.ToArray().Should().OnlyContain(tile => tile.X < 7).And.NotBeEmpty();
+        state.Current.Edges.ToArray().Should().OnlyContain(edge => edge.SafeTile.X < 7 && edge.UnsafeTile.X < 7).And.NotBeEmpty();
+        state.IsCreeping.Should().BeTrue("the floor is known only after the zone, and the wall keeps moving");
+        state.Sweep.Should().NotBeNull();
+        state.IsGround(7, 5).Should().BeFalse();
+
+        state.SetMap(20, 20);
+        state.IsGround(7, 5).Should().BeTrue("the next map has its own floor");
+    }
 }

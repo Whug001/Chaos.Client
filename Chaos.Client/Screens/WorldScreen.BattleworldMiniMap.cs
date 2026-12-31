@@ -12,6 +12,7 @@ public sealed partial class WorldScreen
 {
     //built on the first MiniMap, so players who never enter a match never build it
     private BattleworldMiniMapControl? BattleworldMiniMap;
+    private MiniMapPlace? BattleworldPlace;
 
     private void HandleBattleworldMiniMap(BattleworldDisplayArgs args)
     {
@@ -21,6 +22,7 @@ public sealed partial class WorldScreen
         if (map.MapId != (ushort)CurrentMapId)
             return;
 
+        BattleworldPlace = new MiniMapPlace(map.Width, map.Height, map.Inside, new Point(map.DoorX, map.DoorY), new Point(map.ExitX, map.ExitY));
         var control = EnsureBattleworldMiniMap();
         control.SetViewportBounds(WorldHud.ViewportBounds);
         control.Show(map.Markers.Items);
@@ -33,7 +35,14 @@ public sealed partial class WorldScreen
     private void PaintBattleworldMiniMap()
     {
         if (MapFile is not null && BattleworldMiniMap is { Visible: true, HasMap: false } control)
-            control.SetMap(MapFile.Width, MapFile.Height, MapTileColors.Build(MapFile));
+        {
+            var tiles = MapTileColors.Build(MapFile);
+
+            if (BattleworldPlace is { Width: > 0, Height: > 0 } place && place.Width <= MapFile.Width && place.Height <= MapFile.Height)
+                control.SetMap(place.Width, place.Height, place.Crop(tiles, MapFile.Width));
+            else
+                control.SetMap(MapFile.Width, MapFile.Height, tiles);
+        }
     }
 
     /// <summary>Forgets the mini-map: a new map, the end of the match, a redirect or a disconnect.</summary>
@@ -48,9 +57,11 @@ public sealed partial class WorldScreen
         {
             ZIndex = -1,
             ZoneProvider = () => AmbientEffects.Zone.State is { Current: { } zone } state
-                ? new MiniMapZone(zone.CenterX, zone.CenterY, zone.Radius, state.Preview?.Radius)
+                ? OnOpenGround(new MiniMapZone(zone.CenterX, zone.CenterY, zone.Radius, state.Preview?.Radius))
                 : null,
-            PlayerProvider = () => WorldState.GetPlayerEntity() is { } player ? new Point(player.TileX, player.TileY) : null
+            PlayerProvider = () => WorldState.GetPlayerEntity() is { } player
+                ? BattleworldPlace?.Player(new Point(player.TileX, player.TileY)) ?? new Point(player.TileX, player.TileY)
+                : null
         };
         //both live in the top left corner: the messages move under the map while it shows
         control.VisibilityChanged += _ => DockSystemMessages();
@@ -59,6 +70,8 @@ public sealed partial class WorldScreen
 
         return control;
     }
+
+    private MiniMapZone OnOpenGround(MiniMapZone zone) => BattleworldPlace?.Zone(zone) ?? zone;
 
     private void DockSystemMessages()
     {

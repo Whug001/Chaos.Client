@@ -10,7 +10,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace Chaos.Client.Controls.World;
 
 /// <summary>
-///     The Battle Royale mini-map, top left: the whole map, the safe zone and its next border, shrines, living monsters,
+///     The Battle Royale mini-map, top left: the whole map, the safe zone and its next border, houses, shrines, living monsters,
 ///     teammates and the player. The server never sends opponents. It takes no clicks: the world under it stays clickable.
 /// </summary>
 public sealed class BattleworldMiniMapControl : UIPanel
@@ -26,6 +26,8 @@ public sealed class BattleworldMiniMapControl : UIPanel
     private static readonly Color Spent = new(70, 66, 76);
     private static readonly Color Monster = new(235, 50, 45);
     private static readonly Color Teammate = new(90, 225, 110);
+    private static readonly Color HouseRoof = new(255, 150, 60);
+    private static readonly Color HouseWall = new(255, 225, 170);
 
     private readonly GraphicsDevice Device;
     private BattleworldMiniMapPainter? Painter;
@@ -117,6 +119,10 @@ public sealed class BattleworldMiniMapControl : UIPanel
 
         //what matters most is drawn last, so nothing covers it
         foreach (var marker in Markers)
+            if (marker.Kind is BattleworldMarkerKind.House or BattleworldMarkerKind.HouseSpent)
+                DrawHouse(spriteBatch, marker, marker.Kind == BattleworldMarkerKind.HouseSpent);
+
+        foreach (var marker in Markers)
             switch (marker.Kind)
             {
                 case BattleworldMarkerKind.ShrineSpent: DrawShrine(spriteBatch, marker, 2, Spent); break;
@@ -138,6 +144,22 @@ public sealed class BattleworldMiniMapControl : UIPanel
     }
 
     private Vector2 At(int tileX, int tileY) => new Vector2(ScreenX, ScreenY) + Painter!.Project(tileX, tileY);
+
+    //a small house standing on its door
+    private void DrawHouse(SpriteBatch batch, BattleworldMarker marker, bool spent)
+    {
+        var at = At(marker.X, marker.Y);
+        var x = (int)MathF.Round(at.X);
+        var y = (int)MathF.Round(at.Y);
+        DrawRect(batch, new Rectangle(x - 4, y - 4, 9, 5), Color.Black);
+        DrawRect(batch, new Rectangle(x - 3, y - 6, 7, 2), Color.Black);
+        DrawRect(batch, new Rectangle(x - 1, y - 7, 3, 1), Color.Black);
+        DrawRect(batch, new Rectangle(x, y - 6, 1, 1), spent ? Spent : HouseRoof);
+        DrawRect(batch, new Rectangle(x - 1, y - 5, 3, 1), spent ? Spent : HouseRoof);
+        DrawRect(batch, new Rectangle(x - 3, y - 4, 7, 1), spent ? Spent : HouseRoof);
+        DrawRect(batch, new Rectangle(x - 2, y - 3, 5, 3), spent ? Spent : HouseWall);
+        DrawRect(batch, new Rectangle(x, y - 2, 1, 2), Color.Black);
+    }
 
     private void DrawShrine(SpriteBatch batch, BattleworldMarker marker, int radius, Color color)
     {
