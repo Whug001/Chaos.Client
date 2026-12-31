@@ -344,6 +344,15 @@ public sealed class BattleworldLobbyState
 
     public BattleworldActionArgs BuildOpen() => FireAndForget(BattleworldActionType.Open);
 
+    /// <summary>Join or leave a queue from the lobby panel, which works before any snapshot and shows the outcome itself.</summary>
+    public BattleworldActionArgs BuildQueueAction(BattleworldActionType type, string? gameKey)
+    {
+        var args = FireAndForget(type);
+        args.Name = gameKey;
+
+        return args;
+    }
+
     public BattleworldActionArgs BuildClose() => FireAndForget(BattleworldActionType.Close);
 
     //--- viewer choices (tab, selections, scroll) ---

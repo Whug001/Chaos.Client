@@ -67,5 +67,7 @@ public sealed partial class WorldScreen
 
         if (BattleworldMiniMap is { Visible: true } map)
             SystemMessagePane.Y = map.Y + map.Height;
+        else if (BattleworldQueues is { Visible: true } queues)
+            SystemMessagePane.Y = queues.Y + queues.Height;
     }
 }
