@@ -88,6 +88,7 @@ public sealed partial class WorldScreen
         GroupVitals.Suppressed = WorldMap.Visible || TcgMatchOpen;
         RaidVitals.Suppressed = WorldMap.Visible || TcgMatchOpen;
         SuppressHotbars(WorldMap.Visible || TcgMatchOpen);
+        WorldHud.ChatInput.IsCovered = BattleworldWindow is { Visible: true };
 
         //an accept the server never confirms falls back to hidden once the ready-check window plus a
         //small margin has passed, so the bar cannot stick on "Waiting..." and the binder refreshes with it

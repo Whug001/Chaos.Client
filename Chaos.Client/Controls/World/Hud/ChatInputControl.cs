@@ -63,6 +63,15 @@ public sealed class ChatInputControl : UIPanel
     public ChatMode Mode { get; private set; }
     public bool IsFocused => TextBox.IsFocused;
 
+    /// <summary>
+    ///     A window covers the chat line: typing goes on, but the line no longer keeps the mouse from the window,
+    ///     and a click there takes the focus off it. A half-typed message stays.
+    /// </summary>
+    public bool IsCovered
+    {
+        set => TextBox.BlocksMouseWhenFocused = !value;
+    }
+
     public ChatInputControl(ControlPrefabSet prefabSet)
     {
         Name = "ChatInput";

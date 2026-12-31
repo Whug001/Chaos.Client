@@ -1167,7 +1167,7 @@ public sealed partial class WorldScreen
             WorldList.OnClose += () => hud.UsersButton.IsSelected = false;
         }
 
-        WorldList.OnWhisperRequested += name => WorldHud.ChatInput.FocusWhisper(name);
+        WorldList.OnWhisperRequested += WhisperTo;
 
         //double-clicking your own world list row opens your profile on the Emblem tab
         WorldList.OnEmblemBookRequested += () =>

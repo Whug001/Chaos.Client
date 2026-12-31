@@ -236,9 +236,9 @@ public class BattleworldSettingRowTests
 
         var dispatcher = new InputDispatcher();
 
-        if (enter)
-            dispatcher.SetExplicitFocus(box);
-        else
+        dispatcher.SetExplicitFocus(box);
+
+        if (!enter)
             box.IsFocused = false;
 
         row.TryApplyBox().Should().BeTrue();

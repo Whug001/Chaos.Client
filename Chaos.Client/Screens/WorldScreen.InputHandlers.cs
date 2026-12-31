@@ -575,7 +575,7 @@ public sealed partial class WorldScreen
         if (TcgMatchOpen && (action == GameAction.FocusChat))
             return false;
 
-        //the Battleworld window covers the chat line: focused unseen, it would take every click meant for the window
+        //the Battleworld window covers the chat line: typing there would go unseen
         if (BattleworldWindow is { Visible: true } && (action == GameAction.FocusChat))
             return false;
 
@@ -1956,7 +1956,7 @@ public sealed partial class WorldScreen
                 name,
                 () => Game.Connection.ClickEntity(id),
                 () => Game.Connection.SendGroupInvite(ClientGroupSwitch.TryInvite, name),
-                () => WorldHud.ChatInput.FocusWhisper(name),
+                () => WhisperTo(name),
                 () => Game.Connection.SendTcgAction(TcgChallengeState.StartAction(name)),
                 () => AskTamerBout(name));
         }

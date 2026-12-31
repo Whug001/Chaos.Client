@@ -123,11 +123,11 @@ public sealed class BattleworldSettingRow
         //the window at once, so the box is let go and its text forgotten first.
         var text = Box.Text;
 
-        if (Box.IsFocused)
-        {
-            Box.IsFocused = false;
-            InputDispatcher.Instance?.ClearExplicitFocus();
-        }
+        Box.IsFocused = false;
+
+        //the dispatcher may still point at a box that was blurred before, and would keep the mouse for it
+        if (InputDispatcher.Instance is { } dispatcher && (dispatcher.ExplicitFocus == Box))
+            dispatcher.ClearExplicitFocus();
 
         ForgetBlurDraft();
         SendSettingText(setting.Key, text);

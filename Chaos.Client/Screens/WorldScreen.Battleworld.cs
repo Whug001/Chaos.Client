@@ -84,6 +84,13 @@ public sealed partial class WorldScreen
         return window;
     }
 
+    //the window covers the chat line: it makes way, so the player sees what they type
+    private void WhisperTo(string name)
+    {
+        BattleworldWindow?.RequestClose();
+        WorldHud.ChatInput.FocusWhisper(name);
+    }
+
     private void SendBattleworldAction(BattleworldActionArgs args) => Game.Connection.SendBattleworldAction(args);
 
     private void HandleBattleworldDisplay(BattleworldDisplayArgs args)

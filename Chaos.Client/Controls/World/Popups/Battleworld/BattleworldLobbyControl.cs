@@ -365,7 +365,8 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private void Send(BattleworldActionArgs? args) => Send(args is not null, args);
 
-    private void RequestClose()
+    /// <summary>Closes the window as its Close button does. Nothing happens when it is not open.</summary>
+    public void RequestClose()
     {
         if (!Visible)
             return;
