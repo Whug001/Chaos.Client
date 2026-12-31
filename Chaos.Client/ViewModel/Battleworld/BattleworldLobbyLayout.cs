@@ -1,4 +1,5 @@
 #region
+using Chaos.DarkAges.Definitions;
 using Microsoft.Xna.Framework;
 #endregion
 
@@ -126,6 +127,47 @@ public static class BattleworldLobbyLayout
     public const int RECORDS_RESERVED = RECORDS_HEADER_TOP + LIST_HEADER_HEIGHT + 4 + PAGER_HEIGHT + 6 + 12;
 
     public static int RecordsRows(int shownInvitations) => RowsThatFit(shownInvitations, RECORDS_RESERVED);
+
+    //records columns are sized per list, not split evenly: the headings and a normal game name
+    //("Battle Royale") must fit at the client font's 6px per character, so the wordy columns take
+    //the width the short numeric ones do not need (widths fill INNER_WIDTH)
+
+    /// <summary>My statistics: Game, Matches, Wins, Losses, Best score, Win streak, Best streak, Top statistics.</summary>
+    public static readonly int[] RecordsStatisticsColumns = [92, 56, 44, 52, 72, 72, 76, 104];
+    /// <summary>Match history: Date, Game, Result, Score, Place.</summary>
+    public static readonly int[] RecordsHistoryColumns = [112, 120, 110, 90, 136];
+    /// <summary>Leaderboard: Rank, Player, Wins, Matches, Win rate.</summary>
+    public static readonly int[] RecordsLeaderboardColumns = [56, 208, 72, 96, 136];
+    /// <summary>Seasons: Season, Starts, Ends, Status.</summary>
+    public static readonly int[] RecordsSeasonsColumns = [232, 120, 120, 96];
+
+    /// <summary>Column widths for a records list of <paramref name="columnCount" /> columns, filling <see cref="INNER_WIDTH" />.</summary>
+    public static int[] RecordsColumns(BattleworldRecordsType type, int columnCount)
+    {
+        var sized = type switch
+        {
+            BattleworldRecordsType.MyStatistics => RecordsStatisticsColumns,
+            BattleworldRecordsType.MatchHistory => RecordsHistoryColumns,
+            BattleworldRecordsType.Leaderboard => RecordsLeaderboardColumns,
+            BattleworldRecordsType.Seasons => RecordsSeasonsColumns,
+            _ => []
+        };
+
+        if ((columnCount > 0) && (sized.Length == columnCount))
+            return sized;
+
+        if (columnCount <= 0)
+            return [];
+
+        var widths = new int[columnCount];
+        var each = INNER_WIDTH / columnCount;
+
+        for (var i = 0; i < columnCount; i++)
+            widths[i] = each;
+
+        widths[^1] += INNER_WIDTH - (each * columnCount);
+        return widths;
+    }
 
     /// <summary>Position of records filter button <paramref name="index" /> within its two-by-two grid.</summary>
     public static (int X, int Y) RecordFilterButtonPos(int index, int top)

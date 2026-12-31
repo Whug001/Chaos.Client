@@ -34,8 +34,10 @@ public readonly record struct BattleworldPendingAction(BattleworldActionType Typ
 /// <summary>
 ///     The Battleworld lobby window's state: the latest snapshot, the viewer's tab, selections (by id), scroll
 ///     offsets, half-typed drafts and the actions still waiting for a Notice. Pure and graphics-free so tests can
-///     reach every decision. A snapshot replaces the lobby data but never the viewer's own place in it: selections
-///     are kept by id while they still exist, scroll offsets are only clamped, and drafts are untouched.
+///     reach every decision. A snapshot replaces the lobby data but keeps the viewer's own place in it: selections
+///     are kept by id while they still exist, scroll offsets are only clamped, and drafts are untouched. Two
+///     snapshot changes alone move the tab: entering a room shows the room page, and a result not yet shown
+///     shows the results tab once back in the lobby. A notice from before an activity change is cleared with it.
 ///     Passwords are never stored here; the window owns its password boxes and clears them itself.
 ///     Clocks count locally from the snapshot's arrival time (<c>nowMs</c> arguments) between snapshots.
 /// </summary>
@@ -71,6 +73,13 @@ public sealed class BattleworldLobbyState
     public string NoticeText { get; private set; } = string.Empty;
     public bool? NoticeSuccess { get; private set; }
     public bool HasNotice => NoticeSuccess.HasValue;
+
+    //which accepted snapshot the current notice arrived after; an activity change clears notices from before the previous snapshot
+    private uint NoticeSnapshotSequence;
+
+    //the last result the viewer was shown, and one that arrived while they were in a match and is still to be shown
+    private Guid? SeenResultMatchId;
+    private Guid? PendingResultMatchId;
 
     public BattleworldTab SelectedTab { get; private set; } = BattleworldTab.Play;
 
@@ -131,6 +140,9 @@ public sealed class BattleworldLobbyState
         LastSnapshotSequence = 0;
         NoticeText = string.Empty;
         NoticeSuccess = null;
+        NoticeSnapshotSequence = 0;
+        SeenResultMatchId = null;
+        PendingResultMatchId = null;
         Pending.Clear();
         SettingDrafts.Clear();
         RecordsByType.Clear();
@@ -158,6 +170,11 @@ public sealed class BattleworldLobbyState
     {
         if (HasSnapshotSequence && ((int)(snapshot.Sequence - LastSnapshotSequence) <= 0))
             return false;
+
+        var hadPrev = HasSnapshotSequence;
+        var prevSequence = LastSnapshotSequence;
+        var prevActivity = Snapshot?.Activity.Type;
+        var wasInRoom = Snapshot?.MyRoom is not null;
 
         LastSnapshotSequence = snapshot.Sequence;
         HasSnapshotSequence = true;
@@ -196,6 +213,33 @@ public sealed class BattleworldLobbyState
         foreach (var key in SettingDrafts.Keys.Where(k => !settingKeys.Contains(k)).ToList())
             SettingDrafts.Remove(key);
 
+        //a notice from before the activity change belongs to what the viewer was doing then; one that
+        //arrived with or after the change (after the previous snapshot) answers for the new activity
+        if (hadPrev && (prevActivity != snapshot.Activity.Type) && NoticeSuccess.HasValue
+            && ((int)(NoticeSnapshotSequence - prevSequence) < 0))
+        {
+            NoticeText = string.Empty;
+            NoticeSuccess = null;
+            NoticeSnapshotSequence = 0;
+        }
+
+        //entering a room (create, join, join by code, accepted invitation) shows the room page;
+        //a room the viewer was already in never moves them
+        if (hadPrev && !wasInRoom && (snapshot.MyRoom is not null))
+            SelectedTab = BattleworldTab.Rooms;
+
+        //a result the viewer has not been shown yet opens on the results tab, once, when they are
+        //back in the lobby; choosing any tab afterwards is left alone until the next result
+        if ((snapshot.LastResult is { } result) && (result.MatchId != SeenResultMatchId) && (result.MatchId != PendingResultMatchId))
+            PendingResultMatchId = result.MatchId;
+
+        if ((PendingResultMatchId is { } pending) && (snapshot.Activity.Type is not (BattleworldActivityType.Match or BattleworldActivityType.Watching)))
+        {
+            SeenResultMatchId = pending;
+            PendingResultMatchId = null;
+            SelectedTab = BattleworldTab.Results;
+        }
+
         return true;
     }
 
@@ -207,6 +251,7 @@ public sealed class BattleworldLobbyState
 
         NoticeText = notice.Text ?? string.Empty;
         NoticeSuccess = notice.Success;
+        NoticeSnapshotSequence = LastSnapshotSequence;
 
         return true;
     }
@@ -229,6 +274,7 @@ public sealed class BattleworldLobbyState
 
         NoticeText = TIMEOUT_NOTICE;
         NoticeSuccess = false;
+        NoticeSnapshotSequence = LastSnapshotSequence;
 
         return true;
     }
@@ -271,7 +317,17 @@ public sealed class BattleworldLobbyState
 
     //--- viewer choices (tab, selections, scroll) ---
 
-    public void SelectTab(BattleworldTab tab) => SelectedTab = tab;
+    public void SelectTab(BattleworldTab tab)
+    {
+        SelectedTab = tab;
+
+        //choosing the results tab by hand counts as having seen the result waiting there
+        if ((tab == BattleworldTab.Results) && (PendingResultMatchId is { } pending))
+        {
+            SeenResultMatchId = pending;
+            PendingResultMatchId = null;
+        }
+    }
 
     public void SelectGame(string? key)
     {

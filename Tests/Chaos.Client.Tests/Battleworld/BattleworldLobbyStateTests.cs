@@ -596,5 +596,96 @@ public class BattleworldLobbyStateTests
 
         await Task.CompletedTask;
     }
+
+    [Test]
+    public async Task Joining_a_room_shows_the_room_page()
+    {
+        var state = StateWith(Snapshot(sequence: 1));
+
+        state.ApplySnapshot(Snapshot(sequence: 2, room: Room()), "You", 2000).Should().BeTrue();
+        state.SelectedTab.Should().Be(BattleworldTab.Rooms, "creating or joining a room lands on the room page");
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Updating_a_room_already_joined_keeps_the_chosen_tab()
+    {
+        var state = StateWith(Snapshot(sequence: 1, room: Room()));
+        state.SelectTab(BattleworldTab.Watch);
+
+        state.ApplySnapshot(Snapshot(sequence: 2, room: Room()), "You", 2000).Should().BeTrue();
+        state.SelectedTab.Should().Be(BattleworldTab.Watch, "a snapshot that only updates the current room never moves the viewer");
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task A_new_result_shows_the_results_tab_once()
+    {
+        var first = Snapshot(sequence: 1);
+        first.LastResult = null;
+        var state = StateWith(first);
+        state.SelectTab(BattleworldTab.Play);
+
+        state.ApplySnapshot(Snapshot(sequence: 2), "You", 2000).Should().BeTrue();
+        state.SelectedTab.Should().Be(BattleworldTab.Results);
+
+        state.SelectTab(BattleworldTab.Play);
+        state.ApplySnapshot(Snapshot(sequence: 3), "You", 3000).Should().BeTrue();
+        state.SelectedTab.Should().Be(BattleworldTab.Play, "the same result must not switch the tab again");
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task A_result_arriving_during_a_match_shows_when_the_match_ends()
+    {
+        var first = Snapshot(sequence: 1);
+        first.LastResult = null;
+        var state = StateWith(first);
+        state.SelectTab(BattleworldTab.Play);
+
+        state.ApplySnapshot(Snapshot(sequence: 2, activity: BattleworldActivityType.Match), "You", 2000).Should().BeTrue();
+        state.SelectedTab.Should().Be(BattleworldTab.Play, "no results tab in the middle of a match");
+
+        state.ApplySnapshot(Snapshot(sequence: 3), "You", 3000).Should().BeTrue();
+        state.SelectedTab.Should().Be(BattleworldTab.Results);
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task A_notice_ends_when_the_activity_changes()
+    {
+        var state = StateWith(Snapshot(sequence: 1, activity: BattleworldActivityType.ReadyCheck, room: Room(readyLeft: 20)));
+        state.ApplyNotice(new BattleworldNotice { Success = true, ActionSequence = 0, Text = "You are ready. The match starts when everyone agrees." }).Should().BeTrue();
+
+        state.ApplySnapshot(Snapshot(sequence: 2, activity: BattleworldActivityType.ReadyCheck, room: Room(readyLeft: 10)), "You", 2000).Should().BeTrue();
+        state.HasNotice.Should().BeTrue("the ready check is still running");
+
+        state.ApplySnapshot(Snapshot(sequence: 3, activity: BattleworldActivityType.Match), "You", 3000).Should().BeTrue();
+        state.HasNotice.Should().BeFalse("the ready-check line belongs to the room, not the match");
+        state.NoticeText.Should().BeEmpty();
+
+        state.ApplyNotice(new BattleworldNotice { Success = true, ActionSequence = 0, Text = "Welcome back." }).Should().BeTrue();
+        state.ApplySnapshot(Snapshot(sequence: 4, activity: BattleworldActivityType.Match), "You", 4000).Should().BeTrue();
+        state.NoticeText.Should().Be("Welcome back.", "a notice arriving after the change stays");
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task A_notice_arriving_with_an_activity_change_survives_it()
+    {
+        var state = StateWith(Snapshot(sequence: 1));
+        state.ApplyNotice(new BattleworldNotice { Success = true, ActionSequence = 0, Text = "Room created." }).Should().BeTrue();
+
+        state.ApplySnapshot(Snapshot(sequence: 2, activity: BattleworldActivityType.Room, room: Room()), "You", 2000).Should().BeTrue();
+        state.HasNotice.Should().BeTrue();
+        state.NoticeText.Should().Be("Room created.");
+
+        await Task.CompletedTask;
+    }
 }
 

@@ -189,6 +189,19 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
             return;
         }
 
+        //Enter in a setting box applies it, like its Apply button
+        if (e.Keycode == Keycode.Enter)
+        {
+            foreach (var row in SettingRows)
+            {
+                if ((row is not null) && row.BoxIsFocused && row.TryApplyBox())
+                {
+                    e.Handled = true;
+                    return;
+                }
+            }
+        }
+
         base.OnKeyDown(e);
     }
 
@@ -1558,16 +1571,17 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         _recordsFilterNextButton.Enabled = (State.RecordsFilterFirst + RecordsFilterButtons.Length) < filters.Count;
 
         var headers = records?.Headers.Items ?? [];
-        var columnWidth = headers.Count == 0 ? BattleworldLobbyLayout.INNER_WIDTH : BattleworldLobbyLayout.INNER_WIDTH / Math.Max(1, headers.Count);
+        var columnWidths = BattleworldLobbyLayout.RecordsColumns(records?.Type ?? BattleworldRecordsType.MyStatistics, headers.Count);
         var widths = new int[BattleworldProtocol.MAX_COLUMNS];
 
         for (var i = 0; i < widths.Length; i++)
-            widths[i] = columnWidth;
+            widths[i] = i < columnWidths.Length ? columnWidths[i] : 0;
 
         for (var i = 0; i < RecordHeaderLabels.Length; i++)
         {
+            var columnWidth = i < columnWidths.Length ? columnWidths[i] : 0;
             RecordHeaderLabels[i].Visible = i < headers.Count;
-            RecordHeaderLabels[i].X = BattleworldLobbyLayout.LEFT + (i * columnWidth) + 4;
+            RecordHeaderLabels[i].X = BattleworldLobbyLayout.LEFT + BattleworldLobbyLayout.ColumnLeft(columnWidths, i) + 4;
             RecordHeaderLabels[i].Width = Math.Max(0, columnWidth - 8);
             RecordHeaderLabels[i].Text = i < headers.Count ? headers[i] : string.Empty;
         }

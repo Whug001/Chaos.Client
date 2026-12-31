@@ -29,10 +29,19 @@ public sealed class BattleworldSettingRow
     private readonly CustomTextBox Box;
     private readonly CustomButton ApplyButton;
 
+    private readonly Action<string, string> SendSettingText;
+
     private BattleworldSetting? Setting;
+    private bool BoxEditable;
+
+    //the box text when it last lost focus; clicking Apply blurs the box before the click lands,
+    //and a refresh in between must not lose what was typed
+    private string? BlurDraftText;
+    private string? BlurDraftKey;
 
     public BattleworldSettingRow(UIPanel group, int left, int top, Action<string, string> sendSettingText)
     {
+        SendSettingText = sendSettingText;
         Label = new UILabel
         {
             X = left,
@@ -84,14 +93,15 @@ public sealed class BattleworldSettingRow
             MaxByteCount = BattleworldProtocol.MAX_VALUE_BYTES,
             ByteEncoding = PacketEncoding
         };
+        Box.LostFocus += _ =>
+        {
+            BlurDraftText = Box.Text;
+            BlurDraftKey = Setting?.Key;
+        };
         group.AddChild(Box);
 
         ApplyButton = new CustomButton("Apply", 84) { X = left + 382, Y = top };
-        ApplyButton.Clicked += () =>
-        {
-            if (Setting is { } setting)
-                sendSettingText(setting.Key, Box.Text);
-        };
+        ApplyButton.Clicked += () => TryApplyBox();
         group.AddChild(ApplyButton);
     }
 
@@ -103,6 +113,16 @@ public sealed class BattleworldSettingRow
 
     public string BoxText => Box.Text;
 
+    /// <summary>Sends the box text as the bound setting's new value. False when the row shows no editable box.</summary>
+    public bool TryApplyBox()
+    {
+        if (!Box.Visible || !BoxEditable || (Setting is not { } setting))
+            return false;
+
+        SendSettingText(setting.Key, Box.Text);
+        return true;
+    }
+
     private void Step(Action<string, string> sendSettingText, int direction)
     {
         if ((Setting is { } setting) && (BattleworldLobbyState.NextAllowedValue(setting, direction) is { } value))
@@ -113,17 +133,60 @@ public sealed class BattleworldSettingRow
     internal static (bool Steppers, bool ValueLabel, bool Box) ChoiceControls(bool hasAllowedValues, uint omitted)
         => omitted > 0 ? (false, false, true) : (hasAllowedValues, true, false);
 
-    /// <summary>Shows a setting with its kind's control. A null setting hides the row. A focused box keeps its half-typed text.</summary>
+    /// <summary>
+    ///     Shows a setting with its kind's control. A null setting hides the row. A focused box keeps its
+    ///     half-typed text: what shows is worked out first and each control is assigned once, so a box that
+    ///     stays visible is never hidden and shown again (which would drop its focus).
+    /// </summary>
     public void Bind(BattleworldSetting? setting, bool canEdit, bool pending)
     {
         Setting = setting;
+        BoxEditable = canEdit && !pending;
+
+        if ((setting is not null) && (BlurDraftKey != setting.Key))
+        {
+            BlurDraftText = null;
+            BlurDraftKey = null;
+        }
+
+        var showBool = false;
+        var showSteppers = false;
+        var showValue = false;
+        var showBox = false;
+
+        if (setting is not null)
+        {
+            switch (setting.Kind)
+            {
+                case BattleworldSettingKind.Boolean:
+                    showBool = true;
+                    break;
+                case BattleworldSettingKind.Choice:
+                {
+                    var (steppers, valueLabel, box) = ChoiceControls(setting.AllowedValues.Items.Count > 0, setting.AllowedValues.Omitted);
+                    showSteppers = steppers;
+                    showValue = valueLabel;
+                    showBox = box;
+                    break;
+                }
+                default:
+                    showBox = true;
+                    break;
+            }
+        }
+
         Label.Visible = setting is not null;
-        BoolButton.Visible = false;
-        PrevButton.Visible = false;
-        ValueLabel.Visible = false;
-        NextButton.Visible = false;
-        Box.Visible = false;
-        ApplyButton.Visible = false;
+        BoolButton.Visible = showBool;
+        PrevButton.Visible = showSteppers;
+        ValueLabel.Visible = showValue;
+        NextButton.Visible = showSteppers;
+        Box.Visible = showBox;
+        ApplyButton.Visible = showBox;
+
+        BoolButton.Enabled = BoxEditable;
+        PrevButton.Enabled = BoxEditable;
+        NextButton.Enabled = BoxEditable;
+        ApplyButton.Enabled = BoxEditable;
 
         if (setting is null)
             return;
@@ -140,42 +203,28 @@ public sealed class BattleworldSettingRow
         switch (setting.Kind)
         {
             case BattleworldSettingKind.Boolean:
-                BoolButton.Visible = true;
-                BoolButton.Enabled = canEdit && !pending;
                 BoolButton.Caption = BattleworldLobbyState.BooleanCaption(setting.CurrentValue);
                 break;
             case BattleworldSettingKind.Choice:
-            {
-                var (steppers, valueLabel, box) = ChoiceControls(setting.AllowedValues.Items.Count > 0, setting.AllowedValues.Omitted);
-                PrevButton.Visible = steppers;
-                NextButton.Visible = steppers;
-                ValueLabel.Visible = valueLabel;
                 ValueLabel.Text = setting.CurrentValue;
-                PrevButton.Enabled = canEdit && !pending;
-                NextButton.Enabled = canEdit && !pending;
-
-                if (box)
-                {
-                    Box.Visible = true;
-                    ApplyButton.Visible = true;
-                    ApplyButton.Enabled = canEdit && !pending;
-                }
-
-                break;
-            }
-            default:
-                Box.Visible = true;
-                ApplyButton.Visible = true;
-                ApplyButton.Enabled = canEdit && !pending;
                 break;
         }
     }
 
-    /// <summary>Sets the box from the viewer's draft (or the current value) unless the box is focused.</summary>
+    /// <summary>
+    ///     Sets the box from the viewer's draft (or the current value) unless the box is focused. Text typed
+    ///     just before the box lost focus (clicking Apply blurs it first) is kept as the draft, so this
+    ///     refresh cannot overwrite it with the older value.
+    /// </summary>
     public void ShowDraft(BattleworldLobbyState state, BattleworldSetting setting)
     {
-        if (!Box.IsFocused)
-            Box.Text = state.SettingDraft(setting);
+        if (Box.IsFocused)
+            return;
+
+        if ((BlurDraftText is not null) && (BlurDraftKey == setting.Key))
+            state.SetSettingDraft(setting, BlurDraftText);
+
+        Box.Text = state.SettingDraft(setting);
     }
 
     public void ClearBox() => Box.Text = string.Empty;

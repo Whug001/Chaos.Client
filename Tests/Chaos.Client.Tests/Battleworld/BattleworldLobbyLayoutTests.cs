@@ -1,7 +1,9 @@
 #region
 using Chaos.Client.Controls.Components;
 using Chaos.Client.Controls.World.Popups.Battleworld;
+using Chaos.Client.Rendering;
 using Chaos.Client.ViewModel.Battleworld;
+using Chaos.DarkAges.Definitions;
 using FluentAssertions;
 using Microsoft.Xna.Framework;
 #endregion
@@ -228,6 +230,45 @@ public class BattleworldLobbyLayoutTests
         BattleworldLobbyLayout.Pager(0, 8, 7).Visible.Should().BeTrue();
         BattleworldLobbyLayout.Pager(0, 8, 7).NextEnabled.Should().BeTrue();
         BattleworldLobbyLayout.Pager(7, 8, 7).First.Should().Be(1);
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task Records_columns_fit_the_server_headings_and_a_game_name()
+    {
+        //the headings the server sends for each list (PanelRecords), at the client font's 6px per character;
+        //a column's text area is its width minus the 4px padding on each side
+        var lists = new (BattleworldRecordsType Type, string[] Headers, int GameColumn)[]
+        {
+            (BattleworldRecordsType.MyStatistics, ["Game", "Matches", "Wins", "Losses", "Best score", "Win streak", "Best streak", "Top statistics"], 0),
+            (BattleworldRecordsType.MatchHistory, ["Date", "Game", "Result", "Score", "Place"], 1),
+            (BattleworldRecordsType.Leaderboard, ["Rank", "Player", "Wins", "Matches", "Win rate"], -1),
+            (BattleworldRecordsType.Seasons, ["Season", "Starts", "Ends", "Status"], -1)
+        };
+
+        foreach (var (type, headers, gameColumn) in lists)
+        {
+            var widths = BattleworldLobbyLayout.RecordsColumns(type, headers.Length);
+            widths.Sum().Should().Be(568, $"{type} columns fill the inner width");
+
+            for (var i = 0; i < headers.Length; i++)
+            {
+                TextRenderer.MeasureWidth(headers[i]).Should().BeLessThanOrEqualTo(widths[i] - 8, $"{type} heading \"{headers[i]}\" must not be cut");
+                RightOf(BattleworldLobbyLayout.LEFT + BattleworldLobbyLayout.ColumnLeft(widths, i), widths[i]).Should().BeLessThanOrEqualTo(ScreenRight);
+            }
+
+            if (gameColumn >= 0)
+                TextRenderer.MeasureWidth("Battle Royale").Should().BeLessThanOrEqualTo(widths[gameColumn] - 8, $"{type} must fit a normal game name");
+        }
+
+        //match history dates ("2026-12-30 14:05") fit their column too
+        var history = BattleworldLobbyLayout.RecordsColumns(BattleworldRecordsType.MatchHistory, 5);
+        TextRenderer.MeasureWidth("2026-12-30 14:05").Should().BeLessThanOrEqualTo(history[0] - 8);
+
+        //an unrecognised column count still fills the width evenly
+        BattleworldLobbyLayout.RecordsColumns(BattleworldRecordsType.Seasons, 3).Sum().Should().Be(568);
+        BattleworldLobbyLayout.RecordsColumns(BattleworldRecordsType.Seasons, 0).Should().BeEmpty();
 
         await Task.CompletedTask;
     }
