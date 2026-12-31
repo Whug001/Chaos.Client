@@ -58,6 +58,18 @@ public sealed class TestHookExecutor(ITestHookHost host)
     {
         switch (command)
         {
+            case ZoneCommand zone:
+                var zoneError = host.ApplyZone(zone);
+                reply.TrySetResult(zoneError is null ? Ok(null) : Error(zoneError));
+                yield return true;
+                break;
+
+            case ZoneOffCommand:
+                var clearError = host.ApplyZone(null);
+                reply.TrySetResult(clearError is null ? Ok(null) : Error(clearError));
+                yield return true;
+                break;
+
             case PingCommand:
                 reply.TrySetResult(Ok("pong"));
                 yield return true;

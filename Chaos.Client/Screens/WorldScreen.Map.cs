@@ -73,6 +73,8 @@ public sealed partial class WorldScreen
         }
 
         //new map — dispose old caches, load fresh mapfile from local files
+        ClearZone();
+        AmbientEffects.Zone.State.SetMap(args.Width, args.Height);
         TownMapControl.Hide();
 
         //pins from the old map would sit on the new map's image until the server's next list arrives

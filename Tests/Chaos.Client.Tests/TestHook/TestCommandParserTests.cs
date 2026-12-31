@@ -7,6 +7,39 @@ namespace Chaos.Client.Tests.TestHook;
 public class TestCommandParserTests
 {
     [Test]
+    public void Zone_ParsesTilesOptionalPreviewAndSeconds()
+    {
+        TestCommandParser.TryParse("zone 32 31 20", out var command, out _).Should().BeTrue();
+        command.Should().Be(new ZoneCommand(32, 31, 20, null, 0));
+        TestCommandParser.TryParse("zone -2 31 20 10", out command, out _).Should().BeTrue();
+        command.Should().Be(new ZoneCommand(-2, 31, 20, 10, 0));
+        TestCommandParser.TryParse("zone 32 31 20 0 5.5", out command, out _).Should().BeTrue();
+        command.Should().Be(new ZoneCommand(32, 31, 20, 0, 5500));
+        TestCommandParser.TryParse(" ZONE OFF ", out command, out _).Should().BeTrue();
+        command.Should().Be(new ZoneOffCommand());
+    }
+
+    [Test]
+    [Arguments("zone")]
+    [Arguments("zone 1 2")]
+    [Arguments("zone 1 2 -1")]
+    [Arguments("zone 1 2 10 10")]
+    [Arguments("zone 1 2 10 12")]
+    [Arguments("zone 1 2 10 -1")]
+    [Arguments("zone 1 2 10 5 -1")]
+    [Arguments("zone 1 2 10 5 NaN")]
+    [Arguments("zone 1 2 10 5 Infinity")]
+    [Arguments("zone 1 2 10 5 1e100")]
+    [Arguments("zone off extra")]
+    [Arguments("zone 1 2 10 5 10 extra")]
+    public void Zone_RejectsInvalidArguments(string line)
+    {
+        TestCommandParser.TryParse(line, out var command, out var error).Should().BeFalse();
+        command.Should().BeNull();
+        error.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Test]
     public void Key_DefaultsToTapForOneFrame()
     {
         TestCommandParser.TryParse("key Up", out var cmd, out _).Should().BeTrue();

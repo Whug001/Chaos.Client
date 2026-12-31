@@ -343,6 +343,9 @@ public sealed partial class WorldScreen
             DarknessRenderer.Update(Camera, WorldHud.ViewportBounds, Lighting.Sources);
 
         WeatherRenderer.Update(gameTime, WorldHud.ViewportBounds);
+        AmbientEffects.Zone.ReducedEffects = ClientSettings.ReduceZoneEffects;
+        var zonePlayer = WorldState.GetPlayerEntity();
+        AmbientEffects.Zone.PlayerUnsafe = zonePlayer is not null && AmbientEffects.Zone.State.IsUnsafe(zonePlayer.TileX, zonePlayer.TileY);
         AmbientEffects.Update(gameTime, WorldHud.ViewportBounds, Camera.WorldToScreen(Vector2.Zero) + WorldHud.ViewportBounds.Location.ToVector2());
 
         //tooltip follows cursor — always reposition regardless of active panel

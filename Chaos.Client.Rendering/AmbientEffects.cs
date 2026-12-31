@@ -14,6 +14,8 @@ namespace Chaos.Client.Rendering;
 /// </summary>
 public sealed class AmbientEffects : IDisposable
 {
+    // Server-driven game information: deliberately separate from the map-flag/filter array.
+    public ZoneRenderer Zone { get; } = new();
     /// <summary>
     ///     The flag bits above the low byte. The map info packet carries only the low byte; these arrive separately, as
     ///     8 bytes, in the SetMapEffects packet.
@@ -108,6 +110,7 @@ public sealed class AmbientEffects : IDisposable
     /// <summary>Advances every overlay that is on or still fading out. Call once per frame.</summary>
     public void Update(GameTime gameTime, Rectangle viewport, Vector2 worldOrigin)
     {
+        Zone.Update(gameTime);
         foreach (var (_, overlay) in Overlays)
             if (overlay.IsActive)
                 overlay.Update(gameTime, viewport, worldOrigin);
@@ -122,7 +125,8 @@ public sealed class AmbientEffects : IDisposable
         Vector2 worldOrigin,
         SamplerState samplerState,
         RasterizerState rasterizerState,
-        Matrix? transformMatrix = null)
+        Matrix? transformMatrix = null,
+        Camera? camera = null)
     {
         foreach (var (_, overlay) in Overlays)
         {
@@ -131,6 +135,14 @@ public sealed class AmbientEffects : IDisposable
 
             spriteBatch.Begin(blendState: overlay.BlendState, samplerState: samplerState, rasterizerState: rasterizerState, transformMatrix: transformMatrix);
             overlay.Draw(spriteBatch, viewport, worldOrigin);
+            spriteBatch.End();
+        }
+
+        if (Zone.IsActive && camera is not null)
+        {
+            spriteBatch.Begin(blendState: BlendState.NonPremultiplied, samplerState: samplerState,
+                rasterizerState: rasterizerState, transformMatrix: transformMatrix);
+            Zone.Draw(spriteBatch, viewport, camera);
             spriteBatch.End();
         }
     }
@@ -142,6 +154,7 @@ public sealed class AmbientEffects : IDisposable
     /// </summary>
     public void ReleaseInactiveTextures()
     {
+        if (!Zone.IsActive) Zone.ReleaseTextures();
         foreach (var (_, overlay) in Overlays)
             if (!overlay.IsActive)
                 switch (overlay)
@@ -173,6 +186,7 @@ public sealed class AmbientEffects : IDisposable
 
     public void Dispose()
     {
+        Zone.Dispose();
         foreach (var (_, overlay) in Overlays)
             overlay.Dispose();
     }

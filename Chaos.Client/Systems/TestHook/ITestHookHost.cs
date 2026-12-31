@@ -12,5 +12,6 @@ public interface ITestHookHost
     int MeasureText(string text);
     IReadOnlyDictionary<string, object?> GetBaseState();
     void RequestScreenshot(string path, Action<string?> onDone);
+    string? ApplyZone(ZoneCommand? command) => "zone requires a world screen";
 }
 #endif

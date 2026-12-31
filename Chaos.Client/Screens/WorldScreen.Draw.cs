@@ -261,7 +261,8 @@ public sealed partial class WorldScreen
                     Camera.WorldToScreen(Vector2.Zero) + WorldHud.ViewportBounds.Location.ToVector2(),
                     GlobalSettings.Sampler,
                     ScissorRasterizerState,
-                    surfaceMatrix);
+                    surfaceMatrix,
+                    Camera);
 
                 //blind overlay — black out viewport, then redraw only the player character. drawn before
                 //entity overlays so chat bubbles, name tags, chant text, etc. remain visible while blinded,

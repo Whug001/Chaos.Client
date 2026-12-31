@@ -1409,6 +1409,7 @@ public sealed partial class WorldScreen
 
     private void HandleMapChangePending()
     {
+        ClearZone();
         MapPreloaded = false;
 
         //stale pathfinder grid has the OLD map's dimensions; right-click guards key on MapPathfinder being null, so
@@ -1570,6 +1571,8 @@ public sealed partial class WorldScreen
 
     private void HandleStateChanged(ConnectionState oldState, ConnectionState newState)
     {
+        if (newState is ConnectionState.Disconnected or ConnectionState.Login)
+            ClearZone();
         //server redirected us back to login (e.g., after logout)
         //state transitions go world → connecting → login, so just check for login arrival
         if (newState == ConnectionState.Login)

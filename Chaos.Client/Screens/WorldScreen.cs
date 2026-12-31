@@ -361,6 +361,7 @@ public sealed partial class WorldScreen : IScreen
     //after the world is gone
     public void Dispose()
     {
+        ClearZone();
         Game.Dispatcher.DragBlocked = null;
         PendingBugReport?.Frame?.Dispose();
         PendingBugReport = null;
@@ -1134,6 +1135,7 @@ public sealed partial class WorldScreen : IScreen
     /// <inheritdoc />
     public void UnloadContent()
     {
+        ClearZone();
         if (Chaos.Client.Systems.AvatarCapture.IsEnabled
             && WorldState.GetPlayerEntity()?.Appearance is { } finalAppearance)
         {
