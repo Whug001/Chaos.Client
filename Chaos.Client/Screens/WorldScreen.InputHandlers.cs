@@ -575,6 +575,10 @@ public sealed partial class WorldScreen
         if (TcgMatchOpen && (action == GameAction.FocusChat))
             return false;
 
+        //the Battleworld window covers the chat line: focused unseen, it would take every click meant for the window
+        if (BattleworldWindow is { Visible: true } && (action == GameAction.FocusChat))
+            return false;
+
         if (Game.Dispatcher.ControlStackCount == 0)
             return true;
 
