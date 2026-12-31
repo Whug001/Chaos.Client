@@ -59,6 +59,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private readonly long ClockStartTick = Environment.TickCount64;
     private long LastClockSecond = -1;
+    private string? LastTypedText;
     private UIPanel? VisibleGroup;
     private Guid? JoinPasswordRoomId;
     private int _shownInvitations;
@@ -218,8 +219,12 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         var expired = State.Tick(NowMs);
         var second = NowMs / 1000;
 
-        if (expired || (second != LastClockSecond))
+        //buttons that depend on typed text (Create Room, Invite, Join) follow it at once, not at the next second
+        var typed = UITextBox.FocusedText;
+
+        if (expired || (second != LastClockSecond) || (typed != LastTypedText))
         {
+            LastTypedText = typed;
             LastClockSecond = second;
             Refresh();
         }
