@@ -47,6 +47,9 @@ public static class PanelInspector
             if (b.Width > 0 && b.Height > 0 && !parent.ScreenBounds.Contains(b))
                 problems.Add(new PanelProblem("outside-parent", path, $"{Describe(b)} not inside {Describe(parent.ScreenBounds)}"));
 
+            if (child.ClickBlocked)
+                problems.Add(new PanelProblem("click-blocked", path, $"a click at the middle of {Describe(b)} lands on something else"));
+
             if (!child.MultiLine && !string.IsNullOrEmpty(child.Text))
             {
                 var needed = measure(child.Text);

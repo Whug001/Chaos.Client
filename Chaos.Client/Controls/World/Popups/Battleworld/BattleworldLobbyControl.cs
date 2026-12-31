@@ -238,6 +238,18 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         return button;
     }
 
+    /// <summary>
+    ///     A page-sized group laid over the page so its controls can move together. It lets clicks that miss its own
+    ///     controls through; an ordinary panel would swallow every click meant for the controls beneath it.
+    /// </summary>
+    internal static UIPanel OverlayGroup()
+        => new()
+        {
+            Width = BattleworldLobbyLayout.WIDTH,
+            Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP,
+            IsPassThrough = true
+        };
+
     private static UILabel GroupCaption(UIPanel group, string text, int x, int y, int width, HorizontalAlignment alignment = HorizontalAlignment.Left, Color? color = null)
     {
         var label = new UILabel
@@ -641,7 +653,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         _roomMembersOmittedLabel = GroupCaption(group, string.Empty, left + 420, memberPagerTop + 5, 110, color: LegendColors.Gray);
 
         var teamTop = memberPagerTop + BattleworldLobbyLayout.PAGER_HEIGHT + 2;
-        _roomLowerGroup = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
+        _roomLowerGroup = OverlayGroup();
         group.AddChild(_roomLowerGroup);
         _teamCaption = GroupCaption(_roomLowerGroup, "Team", left, teamTop + 5, 44);
 
@@ -678,7 +690,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
         _settingOmittedLabel = GroupCaption(_roomLowerGroup, string.Empty, left, settingsTop + BattleworldLobbyLayout.LIST_HEADER_HEIGHT + (BattleworldLobbyLayout.SETTING_ROWS * 24), BattleworldLobbyLayout.INNER_WIDTH, color: LegendColors.Gray);
 
-        _roomActionsGroup = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
+        _roomActionsGroup = OverlayGroup();
         _roomLowerGroup.AddChild(_roomActionsGroup);
 
         var inviteTop = settingsTop + BattleworldLobbyLayout.LIST_HEADER_HEIGHT + (BattleworldLobbyLayout.SETTING_ROWS * 24) + 14;

@@ -1,9 +1,11 @@
 #region
+using System.Reflection;
 using System.Text;
 using Chaos.Client.Controls.Components;
 using Chaos.Client.Controls.Custom;
 using Chaos.Client.Controls.World.Popups.Battleworld;
 using Chaos.Client.Definitions;
+using Chaos.Client.Systems.TestHook;
 using Chaos.Client.ViewModel.Battleworld;
 using Chaos.DarkAges.Definitions;
 using Chaos.Networking.Entities.Server;
@@ -210,6 +212,49 @@ public class BattleworldSettingRowTests
         row.Bind(setting, true, true);
         row.TryApplyBox().Should().BeFalse();
         sent.Should().BeEmpty();
+
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task A_page_sized_group_over_the_settings_lets_clicks_reach_them()
+    {
+        //the room page's real stacking: settings in one page-sized group, the bottom buttons in another on top of it
+        var page = new UIPanel { Width = 600, Height = 440 };
+        var under = new CustomButton("Copy code", 96) { X = 452, Y = 0 };
+        page.AddChild(under);
+        var lower = BattleworldLobbyControl.OverlayGroup();
+        page.AddChild(lower);
+        var row = new BattleworldSettingRow(lower, 16, 200, (_, _) => { });
+        row.Bind(new BattleworldSetting { Key = "rounds", Label = "Rounds", Kind = BattleworldSettingKind.Integer, CurrentValue = "3", AllowedValues = List<string>() }, true, false);
+        var actions = BattleworldLobbyControl.OverlayGroup();
+        lower.AddChild(actions);
+        var leave = new CustomButton("Leave", 84) { X = 460, Y = 300 };
+        actions.AddChild(leave);
+
+        //click areas are worked out while drawing; nothing is drawn here
+        var clip = typeof(UIElement).GetMethod("UpdateClipRect", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        void Clip(UIElement element)
+        {
+            clip.Invoke(element, null);
+            if (element is UIPanel panel)
+                foreach (var child in panel.Children)
+                    Clip(child);
+        }
+        Clip(page);
+
+        var box = lower.Children.OfType<CustomTextBox>().Single();
+        var apply = lower.Children.OfType<CustomButton>().Single(b => b.Visible);
+
+        foreach (var control in new UIElement[] { under, box, apply, leave })
+            InputDispatcher.HitTest(page, control.ScreenBounds.Center.X, control.ScreenBounds.Center.Y).Should().Be(control);
+
+        UiNode.From(page).Children.SelectMany(c => c.Children.Prepend(c)).Should().NotContain(n => n.ClickBlocked);
+
+        //an ordinary panel in the same place is what blocked them, and the test driver reports it
+        actions.IsPassThrough = false;
+        UiNode.From(page).Children.Single(c => c.Type == nameof(UIPanel)).Children
+              .Single(c => c.Kind == UiNodeKind.TextBox).ClickBlocked.Should().BeTrue();
 
         await Task.CompletedTask;
     }
