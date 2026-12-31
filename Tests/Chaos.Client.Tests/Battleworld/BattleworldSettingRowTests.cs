@@ -185,6 +185,12 @@ public class BattleworldSettingRowTests
 
         sent.Should().ContainSingle().Which.Should().Be(("rounds", "7"));
 
+        //sent and refused, or changed again by someone else: the box follows the server, not the old text
+        state.SetSettingDraft(setting, setting.CurrentValue);
+        row.Bind(setting, true, false);
+        row.ShowDraft(state, setting);
+        box.Text.Should().Be("3");
+
         await Task.CompletedTask;
     }
 

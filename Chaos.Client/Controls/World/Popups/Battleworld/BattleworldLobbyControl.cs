@@ -167,6 +167,8 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
         Refresh();
         Show();
         Refresh();
+        //a list picked while another was loading may have been waiting since the window was hidden
+        ContinueRecords();
     }
 
     /// <summary>Forgets the window's own half-typed text (passwords included) and hides. The state resets separately.</summary>

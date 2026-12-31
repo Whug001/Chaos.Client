@@ -60,6 +60,8 @@ public sealed partial class WorldScreen
             QuestTrackerBoundsProvider = () => QuestTracker.Visible ? QuestTracker.ScreenBounds : null,
             EffectsBoundsProvider = () => WorldHud.EffectBar.Visible ? WorldHud.EffectBar.ScreenBounds : null
         };
+        //in a match there is no host to click: this is the way to Leave match and Stop watching
+        BattleworldScoreboard.MenuRequested += () => SendBattleworldAction(BattleworldState.BuildOpen());
         Root!.AddChild(BattleworldScoreboard);
 
         return BattleworldScoreboard;

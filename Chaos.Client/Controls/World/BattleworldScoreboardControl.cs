@@ -16,7 +16,8 @@ namespace Chaos.Client.Controls.World;
 ///     view where the player's own character stands. Compact by default: two short lines — the headline with the
 ///     locally counted-down clock, and what is left with the player's own number (a spectator sees only what is
 ///     left). A click opens the full list (game name plus standings, laid out only as far as the viewport allows,
-///     with a "+N more" footer pinned inside it); a second click closes it. A new match starts compact again.
+///     with a "+N more" footer pinned inside it); a second click closes it. Its last line opens the Battleworld
+///     window, the way out of a match or of watching one. A new match starts compact again.
 ///     The server sends complete replacements; <see cref="BattleworldScoreboard.Hidden" /> clears and forgets.
 ///     The panel is exactly its content bounds and only absorbs clicks inside them, so ground clicks outside the
 ///     frame still reach the world.
@@ -48,6 +49,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
     private readonly UILabel CompactLine1;
     private readonly UILabel CompactLine2;
     private readonly UILabel Footer;
+    private readonly UILabel MenuLine;
     private readonly List<UILabel> RowLabels = [];
 
     private BattleworldScoreboard? Current;
@@ -129,6 +131,19 @@ public sealed class BattleworldScoreboardControl : UIPanel
             Visible = false
         };
 
+        MenuLine = new UILabel
+        {
+            Name = "MenuLine",
+            X = PADDING,
+            Height = TextRenderer.CHAR_HEIGHT,
+            ForegroundColor = LegendColors.Gold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Text = "[ Battleworld window ]",
+            IsHitTestVisible = false,
+            Visible = false
+        };
+
+        AddChild(MenuLine);
         AddChild(Title);
         AddChild(Header);
         AddChild(CompactLine1);
@@ -163,6 +178,9 @@ public sealed class BattleworldScoreboardControl : UIPanel
             Y = pos.Y;
         }
     }
+
+    /// <summary>Raised when the player clicks the full list's last line, to open the Battleworld window.</summary>
+    public event Action? MenuRequested;
 
     public bool IsExpanded { get; private set; }
     public int ShownRowCount { get; private set; }
@@ -338,7 +356,12 @@ public sealed class BattleworldScoreboardControl : UIPanel
     public override void OnClick(ClickEvent e)
     {
         if (e.Button == MouseButton.Left)
-            ToggleExpanded();
+        {
+            if (MenuLine.Visible && (e.ScreenY >= MenuLine.ScreenY))
+                MenuRequested?.Invoke();
+            else
+                ToggleExpanded();
+        }
 
         //clicks inside the frame are ours; outside never reach us and fall through to the world
         e.Handled = true;
@@ -433,6 +456,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
         Title.Visible = false;
         Header.Visible = false;
         Footer.Visible = false;
+        MenuLine.Visible = false;
         CompactLine1.Visible = true;
         CompactLine2.Visible = true;
 
@@ -487,7 +511,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
         var pitch = TextRenderer.CHAR_HEIGHT + ROW_GAP;
 
         int HeightFor(int rowCount, bool footerVisible)
-            => (2 * PADDING) - ROW_GAP + ((2 + rowCount + (footerVisible ? 1 : 0)) * pitch);
+            => (2 * PADDING) - ROW_GAP + ((3 + rowCount + (footerVisible ? 1 : 0)) * pitch);
 
         var capacityWithFooter = Math.Max(0, (availableHeight - HeightFor(0, true)) / pitch);
         var capacityWithoutFooter = Math.Max(0, (availableHeight - HeightFor(0, false)) / pitch);
@@ -552,6 +576,9 @@ public sealed class BattleworldScoreboardControl : UIPanel
         }
 
         Footer.Y = y;
+        MenuLine.Visible = true;
+        MenuLine.Width = innerWidth;
+        MenuLine.Y = footerVisible ? y + pitch : y;
         ShownRowCount = shown;
         Height = Math.Min(HeightFor(shown, footerVisible), availableHeight);
     }

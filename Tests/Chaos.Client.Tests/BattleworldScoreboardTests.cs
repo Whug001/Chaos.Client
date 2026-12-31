@@ -293,6 +293,27 @@ public sealed class BattleworldScoreboardTests
     }
 
     [Test]
+    public void TheLastLineOfTheFullListOpensTheWindow()
+    {
+        var (board, own) = NumberedBoard(2, playersLeft: 2);
+        var control = ShownControl(LargeViewport, board, own);
+        var opened = 0;
+        control.MenuRequested += () => opened++;
+        var line = Label(control, "MenuLine");
+        line.Visible.Should().BeFalse("the compact board has no room for it");
+        control.ToggleExpanded();
+        line.Visible.Should().BeTrue();
+        (line.Y + line.Height).Should().BeLessThanOrEqualTo(control.Height);
+
+        control.OnClick(new ClickEvent { Button = MouseButton.Left, ScreenX = line.ScreenX + 5, ScreenY = line.ScreenY + 3 });
+        opened.Should().Be(1);
+        control.IsExpanded.Should().BeTrue();
+        control.OnClick(new ClickEvent { Button = MouseButton.Left, ScreenX = control.ScreenX + 5, ScreenY = control.ScreenY + 5 });
+        opened.Should().Be(1);
+        control.IsExpanded.Should().BeFalse();
+    }
+
+    [Test]
     public void Expanded_TwoRowsAllFitWithNoMoreFooter()
     {
         var (board, own) = NumberedBoard(2, playersLeft: 2);

@@ -1,6 +1,7 @@
 #if DEBUG
 using Chaos.Client.Controls.Components;
 using Chaos.Client.Controls.Custom;
+using Chaos.Client.Controls.World.Popups.Battleworld;
 using Microsoft.Xna.Framework;
 
 namespace Chaos.Client.Systems.TestHook;
@@ -24,7 +25,7 @@ public sealed record UiNode(
 
     private static bool IsClickBlocked(UIElement element, UIPanel? root)
     {
-        if ((root is null) || element is not (UIButton or CustomButton or UITextBox) || !element.Visible || !element.Enabled || !element.IsHitTestVisible)
+        if ((root is null) || element is not (UIButton or CustomButton or UITextBox or BattleworldRow) || !element.Visible || !element.Enabled || !element.IsHitTestVisible)
             return false;
 
         var center = element.ScreenBounds.Center;

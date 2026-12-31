@@ -120,6 +120,8 @@ public sealed class BattleworldSettingRow
             return false;
 
         SendSettingText(setting.Key, Box.Text);
+        //sent: from here the server's value counts, or a refused text would come back on every refresh
+        ForgetBlurDraft();
         return true;
     }
 
@@ -144,10 +146,7 @@ public sealed class BattleworldSettingRow
         BoxEditable = canEdit && !pending;
 
         if ((setting is not null) && (BlurDraftKey != setting.Key))
-        {
-            BlurDraftText = null;
-            BlurDraftKey = null;
-        }
+            ForgetBlurDraft();
 
         var showBool = false;
         var showSteppers = false;
@@ -224,8 +223,20 @@ public sealed class BattleworldSettingRow
         if ((BlurDraftText is not null) && (BlurDraftKey == setting.Key))
             state.SetSettingDraft(setting, BlurDraftText);
 
+        ForgetBlurDraft();
+
         Box.Text = state.SettingDraft(setting);
     }
 
-    public void ClearBox() => Box.Text = string.Empty;
+    public void ClearBox()
+    {
+        Box.Text = string.Empty;
+        ForgetBlurDraft();
+    }
+
+    private void ForgetBlurDraft()
+    {
+        BlurDraftText = null;
+        BlurDraftKey = null;
+    }
 }
