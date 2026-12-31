@@ -32,6 +32,9 @@ public sealed class BattleworldScoreboardControl : UIPanel
     private const int COMPACT_MIN_WIDTH = 64;
     private const int EXPANDED_MIN_WIDTH = 180;
     private const int PADDING = 6;
+
+    /// <summary>A label keeps one pixel free on each side of its text.</summary>
+    private const int LABEL_PADDING = 2;
     private const int TOP = 4;
     private const int BOTTOM_MARGIN = 4;
     private const int ROW_GAP = 1;
@@ -180,32 +183,32 @@ public sealed class BattleworldScoreboardControl : UIPanel
         return whole >= seconds ? 0u : seconds - whole;
     }
 
-    /// <summary>The combined header used by the full list: headline, clock and players left.</summary>
+    /// <summary>The combined header used by the full list: clock, players left and headline. The headline is last, so only it can be cut.</summary>
     public static string HeaderText(BattleworldScoreboard board, uint? secondsLeft)
     {
         var parts = new List<string>(3);
-
-        if (!string.IsNullOrEmpty(board.Headline))
-            parts.Add(board.Headline);
 
         if (secondsLeft is { } seconds)
             parts.Add(ClockText(seconds));
 
         parts.Add($"{board.PlayersLeft} left");
 
+        if (!string.IsNullOrEmpty(board.Headline))
+            parts.Add(board.Headline);
+
         return string.Join(" - ", parts);
     }
 
-    /// <summary>Compact line 1: the headline and the clock, for example "Zone shrinking 0:34".</summary>
+    /// <summary>Compact line 1: the clock and the headline, for example "0:34 Zone shrinking". A long headline is cut, never the clock.</summary>
     public static string CompactLine1Text(BattleworldScoreboard board, uint? secondsLeft)
     {
         var parts = new List<string>(2);
 
-        if (!string.IsNullOrEmpty(board.Headline))
-            parts.Add(board.Headline);
-
         if (secondsLeft is { } seconds)
             parts.Add(ClockText(seconds));
+
+        if (!string.IsNullOrEmpty(board.Headline))
+            parts.Add(board.Headline);
 
         return string.Join(" ", parts);
     }
@@ -395,7 +398,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
     private static int SizedWidth(int minWidth, int maxWidth, int neededWidth)
         => Math.Clamp(neededWidth, minWidth, maxWidth);
 
-    private static int NeededWidth(string text) => TextRenderer.MeasureWidth(text) + (2 * PADDING);
+    private static int NeededWidth(string text) => TextRenderer.MeasureWidth(text) + (2 * PADDING) + LABEL_PADDING;
 
     private void Rebuild()
     {

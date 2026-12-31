@@ -1,3 +1,4 @@
+using Chaos.Client.Rendering;
 using System.Reflection;
 using Chaos.Client.Controls.Components;
 using Chaos.Client.Controls.World;
@@ -98,8 +99,8 @@ public sealed class BattleworldScoreboardTests
     public void Header_JoinsHeadlineClockAndPlayersLeft()
     {
         var board = Board();
-        BattleworldScoreboardControl.HeaderText(board, 125).Should().Be("Zone shrinking - 2:05 - 9 left");
-        BattleworldScoreboardControl.HeaderText(board, null).Should().Be("Zone shrinking - 9 left");
+        BattleworldScoreboardControl.HeaderText(board, 125).Should().Be("2:05 - 9 left - Zone shrinking");
+        BattleworldScoreboardControl.HeaderText(board, null).Should().Be("9 left - Zone shrinking");
 
         board.Headline = string.Empty;
         BattleworldScoreboardControl.HeaderText(board, 45).Should().Be("0:45 - 9 left");
@@ -109,7 +110,7 @@ public sealed class BattleworldScoreboardTests
     public void CompactLines_AreHeadlineWithClockAndLeftWithOwnNumber()
     {
         var (board, own) = NumberedBoard(8, playersLeft: 5);
-        BattleworldScoreboardControl.CompactLine1Text(board, 34).Should().Be("Zone shrinking 0:34");
+        BattleworldScoreboardControl.CompactLine1Text(board, 34).Should().Be("0:34 Zone shrinking");
         BattleworldScoreboardControl.CompactLine1Text(board, null).Should().Be("Zone shrinking");
         BattleworldScoreboardControl.CompactLine2Text(board, own).Should().Be("5 left - Kills 2");
         BattleworldScoreboardControl.CompactLine2Text(board, "Spectator").Should().Be("5 left");
@@ -174,7 +175,7 @@ public sealed class BattleworldScoreboardTests
 
         control.IsExpanded.Should().BeFalse();
         control.ShownRowCount.Should().Be(0, "compact shows no standing rows, only the two summary lines");
-        Label(control, "CompactLine1").Text.Should().Be("Zone shrinking 0:34");
+        Label(control, "CompactLine1").Text.Should().Be("0:34 Zone shrinking");
         Label(control, "CompactLine2").Text.Should().Be("5 left - Kills 2");
         Label(control, "Title").Visible.Should().BeFalse("the game name belongs to the full list");
         VisibleRowLabels(control).Should().BeEmpty();
@@ -420,14 +421,14 @@ public sealed class BattleworldScoreboardTests
         var (board, own) = NumberedBoard(2, playersLeft: 2);
         var control = new BattleworldScoreboardControl(SmallViewport) { Clock = () => now };
         control.Show(board, own);
-        Label(control, "CompactLine1").Text.Should().Be("Zone shrinking 2:05");
+        Label(control, "CompactLine1").Text.Should().Be("2:05 Zone shrinking");
 
         control.Update(new GameTime());
-        Label(control, "CompactLine1").Text.Should().Be("Zone shrinking 2:05", "no elapsed second, no header rewrite");
+        Label(control, "CompactLine1").Text.Should().Be("2:05 Zone shrinking", "no elapsed second, no header rewrite");
 
         now = now.AddSeconds(61);
         control.Update(new GameTime());
-        Label(control, "CompactLine1").Text.Should().Be("Zone shrinking 1:04", "Update must refresh the locally counted-down clock");
+        Label(control, "CompactLine1").Text.Should().Be("1:04 Zone shrinking", "Update must refresh the locally counted-down clock");
     }
 
     [Test]
@@ -438,12 +439,12 @@ public sealed class BattleworldScoreboardTests
         var control = new BattleworldScoreboardControl(SmallViewport) { Clock = () => now };
         control.Show(board, own);
         control.ToggleExpanded();
-        Label(control, "Header").Text.Should().Be("Zone shrinking - 2:05 - 2 left");
+        Label(control, "Header").Text.Should().Be("2:05 - 2 left - Zone shrinking");
 
         now = now.AddSeconds(5);
         control.Update(new GameTime());
 
-        Label(control, "Header").Text.Should().Be("Zone shrinking - 2:00 - 2 left");
+        Label(control, "Header").Text.Should().Be("2:00 - 2 left - Zone shrinking");
     }
 
     private sealed class UpdateProbe : UIElement
@@ -502,6 +503,24 @@ public sealed class BattleworldScoreboardTests
 
     private static void InvokeHandler(WorldScreen screen, string name, params object[] args)
         => typeof(WorldScreen).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(screen, args);
+
+    [Test]
+    public void Compact_lines_fit_their_labels_so_the_clock_is_never_cut()
+    {
+        foreach (var headline in new[] { "Zone shrinking", "Final zone", "Next shrink" })
+        {
+            var board = Board(Row("A", BattleworldScoreState.Alive));
+            board.Headline = headline;
+            board.SecondsLeft = 754;
+            var control = ShownControl(SmallViewport, board, "A");
+
+            foreach (var name in new[] { "CompactLine1", "CompactLine2" })
+            {
+                var label = Label(control, name);
+                TextRenderer.MeasureWidth(label.Text).Should().BeLessThanOrEqualTo(label.Width - label.PaddingLeft - label.PaddingRight, label.Text);
+            }
+        }
+    }
 
     [Test]
     public void ScreenHandlers_ClearOnDisconnectLoginRedirectAndHidden_SurviveInMatch()
