@@ -1028,18 +1028,7 @@ public static class WorldState
             var spell = SpellBook.GetSlot(i);
 
             if (spell.IsOccupied)
-            {
-                var chants = LookupSpellChants(spell.AbilityName);
-
-                SpellBook.SetSlot(
-                    i,
-                    spell.Sprite,
-                    spell.Name,
-                    spell.SpellType,
-                    spell.Prompt,
-                    spell.CastLines,
-                    chants);
-            }
+                SpellBook.SetChants(i, LookupSpellChants(spell.AbilityName));
         }
 
         for (byte i = 1; i <= SkillBook.MAX_SLOTS; i++)
