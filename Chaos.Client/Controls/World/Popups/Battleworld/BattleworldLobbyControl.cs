@@ -239,7 +239,8 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
     }
 
     /// <summary>
-    ///     A page-sized group laid over the page so its controls can move together. It lets clicks that miss its own
+    ///     A page-sized group, so a page's controls can show, hide and move together (invitations push it down over
+    ///     the Close button). It lets clicks that miss its own
     ///     controls through; an ordinary panel would swallow every click meant for the controls beneath it.
     /// </summary>
     internal static UIPanel OverlayGroup()
@@ -418,7 +419,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildPlayGroup(out CustomTextBox createPasswordBox, out CustomButton accessButton)
     {
-        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
+        var group = OverlayGroup();
         const int headerTop = 0;
         const int rowsTop = headerTop + BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
 
@@ -517,7 +518,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildRoomsGroup(out CustomTextBox joinPasswordBox, out CustomTextBox joinCodeBox, out CustomTextBox joinCodePasswordBox)
     {
-        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
+        var group = OverlayGroup();
         const int rowsTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
 
         GroupHeaders(group, 0, BattleworldLobbyLayout.RoomsColumns, "Game", "Host", "Players", "Access");
@@ -612,7 +613,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildRoomGroup(out CustomTextBox inviteBox)
     {
-        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
+        var group = OverlayGroup();
         const int left = BattleworldLobbyLayout.LEFT;
 
         _roomCodeLabel = GroupCaption(group, string.Empty, left, 0, 430, color: LegendColors.Gold);
@@ -738,7 +739,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildPartyGroup(out CustomTextBox inviteBox)
     {
-        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
+        var group = OverlayGroup();
         const int left = BattleworldLobbyLayout.LEFT;
         const int rowsTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
 
@@ -808,7 +809,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildWatchGroup()
     {
-        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
+        var group = OverlayGroup();
         const int left = BattleworldLobbyLayout.LEFT;
         const int rowsTop = BattleworldLobbyLayout.LIST_HEADER_HEIGHT;
 
@@ -862,7 +863,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildResultsGroup()
     {
-        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
+        var group = OverlayGroup();
         const int left = BattleworldLobbyLayout.LEFT;
 
         _resultHeaderLabel = GroupCaption(group, string.Empty, left, 0, BattleworldLobbyLayout.INNER_WIDTH, color: LegendColors.Gold);
@@ -919,7 +920,7 @@ public sealed class BattleworldLobbyControl : GuildCloakDialogBase
 
     private UIPanel BuildRecordsGroup()
     {
-        var group = new UIPanel { Width = BattleworldLobbyLayout.WIDTH, Height = BattleworldLobbyLayout.CONTENT_BOTTOM - BattleworldLobbyLayout.CONTENT_TOP };
+        var group = OverlayGroup();
         const int left = BattleworldLobbyLayout.LEFT;
 
         for (var i = 0; i < RecordsTabButtons.Length; i++)
