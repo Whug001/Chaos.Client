@@ -569,6 +569,9 @@ public delegate void CraftingDisplayHandler(CraftingDisplayArgs args);
 /// <summary>Handles the commission board window opening or refreshing.</summary>
 public delegate void CommissionBoardDisplayHandler(CommissionBoardDisplayArgs args);
 
+/// <summary>Handles a native Battleworld lobby display packet: snapshot, open, close, notice, scoreboard or records.</summary>
+public delegate void BattleworldDisplayHandler(BattleworldDisplayArgs args);
+
 /// <summary>Handles a card binder snapshot, an opened pack, or the card windows closing.</summary>
 public delegate void TcgCollectionDisplayHandler(TcgCollectionDisplayArgs args);
 

@@ -18,6 +18,8 @@ public sealed record StateCommand(string? Filter) : TestCommand;
 public sealed record WaitFramesCommand(int Frames) : TestCommand;
 public sealed record ZoneCommand(int CenterX, int CenterY, int Radius, int? NextRadius, double MillisecondsUntilShrink) : TestCommand;
 public sealed record ZoneOffCommand : TestCommand;
+/// <summary>Opens the Battleworld lobby on a sample-data page: play, rooms, room, party, watch, results, records, records-history, records-leaderboard, records-seasons, queued, readycheck or empty.</summary>
+public sealed record BattleworldCommand(string Page) : TestCommand;
 
 public static class TestCommandParser
 {
@@ -63,6 +65,14 @@ public static class TestCommandParser
                     || !double.IsFinite(seconds) || seconds < 0 || seconds > TimeSpan.MaxValue.TotalSeconds))
                     return Fail("secondsUntilShrink must be a finite non-negative duration", out error);
                 command = new ZoneCommand(cx, cy, radius, nextRadius, seconds * 1000);
+                return true;
+            }
+            case "battleworld":
+            {
+                if (args.Length > 1)
+                    return Fail("usage: battleworld [page]", out error);
+
+                command = new BattleworldCommand(args.Length == 1 ? args[0] : "play");
                 return true;
             }
             case "ping": command = new PingCommand(); return true;

@@ -63,6 +63,12 @@ public sealed class ChaosGameTestHost(ChaosGame game) : ITestHookHost
         return null;
     }
 
+    public string? ApplyBattleworldSample(string page)
+    {
+        if (game.Screens.ActiveScreen is not WorldScreen world) return "battleworld requires a world screen";
+        return world.ShowBattleworldSample(page);
+    }
+
     public IReadOnlyDictionary<string, object?> GetBaseState()
     {
         var world = game.Screens.ActiveScreen as WorldScreen;

@@ -977,6 +977,7 @@ public sealed partial class WorldScreen : IScreen
         WireCannonFair();
         WireCrafting();
         WireCommissionBoard();
+        WireBattleworld();
         WireTcg();
         WireTamer();
         WireTowerLeaderboard();
@@ -1255,6 +1256,7 @@ public sealed partial class WorldScreen : IScreen
         UnwireCannonFair();
         UnwireCrafting();
         UnwireCommissionBoard();
+        UnwireBattleworld();
         UnwireTcg();
         UnwireTamer();
         UnwireTowerLeaderboard();

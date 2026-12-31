@@ -70,6 +70,12 @@ public sealed class TestHookExecutor(ITestHookHost host)
                 yield return true;
                 break;
 
+            case BattleworldCommand battleworld:
+                var sampleError = host.ApplyBattleworldSample(battleworld.Page);
+                reply.TrySetResult(sampleError is null ? Ok(null) : Error(sampleError));
+                yield return true;
+                break;
+
             case PingCommand:
                 reply.TrySetResult(Ok("pong"));
                 yield return true;
