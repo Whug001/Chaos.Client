@@ -154,6 +154,21 @@ public sealed class SpellBook
     }
 
     /// <summary>
+    ///     Replaces only the chants of the spell in a 1-based slot. Its target filter stays, unlike with
+    ///     <see cref="SetSlot" />: the server sends that once, with the spell. Fires <see cref="SlotChanged" />.
+    /// </summary>
+    public void SetChants(byte slot, string[]? chants)
+    {
+        var index = slot - 1;
+
+        if (index is < 0 or >= MAX_SLOTS)
+            return;
+
+        Slots[index] = Slots[index] with { Chants = chants };
+        SlotChanged?.Invoke(slot);
+    }
+
+    /// <summary>
     ///     Sets or updates a spell slot. Fires <see cref="SlotChanged" />.
     /// </summary>
     public void SetSlot(
