@@ -52,14 +52,18 @@ public sealed partial class WorldScreen
     }
 
     //a new connection starts with no overlay: disconnect, login arrival and any redirect (a server change)
-    //all forget it. A map change inside the match reaches none of these, so the overlay survives it.
+    //all forget it (see BattleworldScoreboardLifecycle). A map change inside the match reaches none of these, so the overlay survives it.
     private void HandleBattleworldStateChanged(ConnectionState _, ConnectionState newState)
     {
-        if (newState is ConnectionState.Disconnected or ConnectionState.Login)
+        if (BattleworldScoreboardLifecycle.ShouldForgetOnStateChange(newState))
             BattleworldScoreboard?.Clear();
     }
 
-    private void HandleBattleworldRedirect(RedirectInfo _) => BattleworldScoreboard?.Clear();
+    private void HandleBattleworldRedirect(RedirectInfo _)
+    {
+        if (BattleworldScoreboardLifecycle.ShouldForgetOnRedirect())
+            BattleworldScoreboard?.Clear();
+    }
 
     /// <summary>Forgets the scoreboard overlay, as a Hidden scoreboard or a disconnect would.</summary>
     public void ClearBattleworldScoreboard() => BattleworldScoreboard?.Clear();
@@ -82,8 +86,14 @@ public sealed partial class WorldScreen
         if (BattleworldScoreboard is not null)
             return BattleworldScoreboard;
 
-        BattleworldScoreboard = new BattleworldScoreboardControl(WorldHud.ViewportBounds) { ZIndex = -1 };
-        Root.AddChild(BattleworldScoreboard);
+        BattleworldScoreboard = new BattleworldScoreboardControl(WorldHud.ViewportBounds)
+        {
+            ZIndex = -1,
+            //the board docks top-right and steps below/beside these neighbours whenever they show
+            QuestTrackerBoundsProvider = () => QuestTracker.Visible ? QuestTracker.ScreenBounds : null,
+            EffectsBoundsProvider = () => WorldHud.EffectBar.Visible ? WorldHud.EffectBar.ScreenBounds : null
+        };
+        Root!.AddChild(BattleworldScoreboard);
 
         return BattleworldScoreboard;
     }

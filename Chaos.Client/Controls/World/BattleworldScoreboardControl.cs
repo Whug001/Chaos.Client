@@ -11,99 +11,159 @@ using Microsoft.Xna.Framework;
 namespace Chaos.Client.Controls.World;
 
 /// <summary>
-///     The in-match Battleworld scoreboard: a small overlay at the top centre of the viewport (the HallBattle bar's
-///     spot) showing the game, the current headline with the locally counted-down clock and players left, and the
-///     standings. Compact by default — the top few rows plus your own wherever you sit — click it to show every row.
+///     The in-match Battleworld scoreboard overlay, docked at the top right of the world view, clear of the
+///     top-left chat/system lines, the quest tracker and the effects strip, and never reaching the middle of the
+///     view where the player's own character stands. Compact by default: two short lines — the headline with the
+///     locally counted-down clock, and what is left with the player's own number (a spectator sees only what is
+///     left). A click opens the full list (game name plus standings, laid out only as far as the viewport allows,
+///     with a "+N more" footer pinned inside it); a second click closes it. A new match starts compact again.
 ///     The server sends complete replacements; <see cref="BattleworldScoreboard.Hidden" /> clears and forgets.
 ///     The panel is exactly its content bounds and only absorbs clicks inside them, so ground clicks outside the
 ///     frame still reach the world.
 /// </summary>
 public sealed class BattleworldScoreboardControl : UIPanel
 {
-    /// <summary>Rows shown compactly before the player's own row is appended below them.</summary>
+    /// <summary>Rows shown compactly by <see cref="VisibleRowIndices" /> before the player's own row is appended below them.</summary>
     public const int COMPACT_ROWS = 5;
 
-    private const int PANEL_WIDTH = 260;
+    public const int COMPACT_MAX_WIDTH = 170;
+    public const int EXPANDED_MAX_WIDTH = 260;
+
+    private const int COMPACT_MIN_WIDTH = 64;
+    private const int EXPANDED_MIN_WIDTH = 180;
     private const int PADDING = 6;
     private const int TOP = 4;
+    private const int BOTTOM_MARGIN = 4;
     private const int ROW_GAP = 1;
 
     private static readonly Color OutColor = new(150, 150, 150);
+    private static readonly Color CompactBackground = new(28, 20, 12, 220);
+    private static readonly Color ExpandedBackground = new(28, 20, 12, 165);
 
     private readonly UILabel Title;
     private readonly UILabel Header;
+    private readonly UILabel CompactLine1;
+    private readonly UILabel CompactLine2;
     private readonly UILabel Footer;
     private readonly List<UILabel> RowLabels = [];
 
     private BattleworldScoreboard? Current;
     private string OwnName = string.Empty;
     private DateTime ReceivedAt;
+    private Rectangle Viewport;
+    private Rectangle? AppliedQuestTracker;
+    private Rectangle? AppliedEffects;
 
     //the last clock/header actually shown: between packets the overlay only rebuilds its strings when the
     //displayed second changes, never per frame
     private int LastSecondsLeft = -1;
     private string LastHeader = string.Empty;
+    private string LastCompactLine1 = string.Empty;
+
+    /// <summary>Clock seam: where "now" comes from. Tests substitute a controlled clock.</summary>
+    public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
+
+    /// <summary>Bounds of the quest tracker when it is showing, else null. Polled in <see cref="Update" /> so the board moves when the tracker appears or goes.</summary>
+    public Func<Rectangle?>? QuestTrackerBoundsProvider { get; set; }
+
+    /// <summary>Bounds of the effects strip when it is showing, else null. Polled in <see cref="Update" />.</summary>
+    public Func<Rectangle?>? EffectsBoundsProvider { get; set; }
 
     public BattleworldScoreboardControl(Rectangle viewport)
     {
         Name = "BattleworldScoreboard";
-        Width = PANEL_WIDTH;
+        Width = COMPACT_MAX_WIDTH;
         Visible = false;
-        BackgroundColor = new Color(28, 20, 12);
+        BackgroundColor = CompactBackground;
         BorderColor = LegendColors.Gold;
-        SetViewportBounds(viewport);
+        Viewport = viewport;
 
         Title = new UILabel
         {
+            Name = "Title",
             X = PADDING,
             Y = PADDING,
-            Width = PANEL_WIDTH - (2 * PADDING),
-            Height = TextRenderer.CHAR_HEIGHT,
-            ForegroundColor = LegendColors.Gold,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            IsHitTestVisible = false
-        };
-        Header = new UILabel
-        {
-            X = PADDING,
-            Y = PADDING + TextRenderer.CHAR_HEIGHT + ROW_GAP,
-            Width = PANEL_WIDTH - (2 * PADDING),
-            Height = TextRenderer.CHAR_HEIGHT,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            IsHitTestVisible = false
-        };
-        Footer = new UILabel
-        {
-            X = PADDING,
-            Width = PANEL_WIDTH - (2 * PADDING),
             Height = TextRenderer.CHAR_HEIGHT,
             ForegroundColor = LegendColors.Gold,
             HorizontalAlignment = HorizontalAlignment.Center,
             IsHitTestVisible = false,
             Visible = false
         };
+        Header = new UILabel
+        {
+            Name = "Header",
+            X = PADDING,
+            Y = PADDING + TextRenderer.CHAR_HEIGHT + ROW_GAP,
+            Height = TextRenderer.CHAR_HEIGHT,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            IsHitTestVisible = false,
+            Visible = false
+        };
+        CompactLine1 = new UILabel
+        {
+            Name = "CompactLine1",
+            X = PADDING,
+            Y = PADDING,
+            Height = TextRenderer.CHAR_HEIGHT,
+            IsHitTestVisible = false
+        };
+        CompactLine2 = new UILabel
+        {
+            Name = "CompactLine2",
+            X = PADDING,
+            Y = PADDING + TextRenderer.CHAR_HEIGHT + ROW_GAP,
+            Height = TextRenderer.CHAR_HEIGHT,
+            IsHitTestVisible = false
+        };
+        Footer = new UILabel
+        {
+            Name = "Footer",
+            X = PADDING,
+            Width = EXPANDED_MAX_WIDTH - (2 * PADDING),
+            Height = TextRenderer.CHAR_HEIGHT,
+            ForegroundColor = LegendColors.Gold,
+            IsHitTestVisible = false,
+            Visible = false
+        };
 
         AddChild(Title);
         AddChild(Header);
+        AddChild(CompactLine1);
+        AddChild(CompactLine2);
         AddChild(Footer);
-    }
 
-    /// <summary>Top-centre inside the viewport, below its top edge. Chat, the orange bar and the effect strips live
-    /// at the bottom of the viewport in both HUD layouts, the group column down the left and the quest tracker in
-    /// the top-right corner, so this spot covers none of them.</summary>
-    public static Point PositionFor(Rectangle viewport)
-        => new(viewport.X + Math.Max(0, (viewport.Width - PANEL_WIDTH) / 2), viewport.Y + TOP);
-
-    /// <summary>Re-anchors the overlay to a (possibly swapped) HUD viewport.</summary>
-    public void SetViewportBounds(Rectangle viewport)
-    {
-        var pos = PositionFor(viewport);
+        var pos = PositionFor(viewport, Width, null, null);
         X = pos.X;
         Y = pos.Y;
     }
 
+    /// <summary>Top-right inside the viewport for a compact-width panel, clear of the tracker and the effects strip.</summary>
+    public static Point PositionFor(Rectangle viewport)
+        => BattleworldScoreboardLifecycle.PositionFor(viewport, COMPACT_MAX_WIDTH, null, null);
+
+    /// <summary>Top-right inside the viewport for the given panel width, below the quest tracker and beside the effects strip when they show.</summary>
+    public static Point PositionFor(Rectangle viewport, int panelWidth, Rectangle? questTracker, Rectangle? effects)
+        => BattleworldScoreboardLifecycle.PositionFor(viewport, panelWidth, questTracker, effects);
+
+    /// <summary>Re-anchors the overlay to a (possibly swapped) HUD viewport and re-lays it out against the new bounds.</summary>
+    public void SetViewportBounds(Rectangle viewport)
+    {
+        Viewport = viewport;
+
+        if (Current is not null)
+            Rebuild();
+        else
+        {
+            var (quest, effects) = ResolveObstacles();
+            var pos = PositionFor(viewport, Width, quest, effects);
+            X = pos.X;
+            Y = pos.Y;
+        }
+    }
+
     public bool IsExpanded { get; private set; }
     public int ShownRowCount { get; private set; }
+    public int TotalRowCount => Current?.Rows?.Items.Count ?? 0;
     public bool HasCurrent => Current is not null;
 
     public static string ClockText(uint secondsLeft) => $"{secondsLeft / 60}:{secondsLeft % 60:00}";
@@ -120,6 +180,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
         return whole >= seconds ? 0u : seconds - whole;
     }
 
+    /// <summary>The combined header used by the full list: headline, clock and players left.</summary>
     public static string HeaderText(BattleworldScoreboard board, uint? secondsLeft)
     {
         var parts = new List<string>(3);
@@ -133,6 +194,34 @@ public sealed class BattleworldScoreboardControl : UIPanel
         parts.Add($"{board.PlayersLeft} left");
 
         return string.Join(" - ", parts);
+    }
+
+    /// <summary>Compact line 1: the headline and the clock, for example "Zone shrinking 0:34".</summary>
+    public static string CompactLine1Text(BattleworldScoreboard board, uint? secondsLeft)
+    {
+        var parts = new List<string>(2);
+
+        if (!string.IsNullOrEmpty(board.Headline))
+            parts.Add(board.Headline);
+
+        if (secondsLeft is { } seconds)
+            parts.Add(ClockText(seconds));
+
+        return string.Join(" ", parts);
+    }
+
+    /// <summary>Compact line 2: what is left, plus the player's own number when they have one, for example "5 left - Kills 2". A spectator sees only what is left.</summary>
+    public static string CompactLine2Text(BattleworldScoreboard board, string ownName)
+    {
+        var text = $"{board.PlayersLeft} left";
+        var rows = board.Rows?.Items;
+        var own = rows is null ? -1 : OwnIndex(rows, ownName);
+
+        if ((own < 0) || (rows![own].Number is not { } number))
+            return text;
+
+        var row = rows[own];
+        return string.IsNullOrEmpty(row.NumberLabel) ? $"{text} - {number}" : $"{text} - {row.NumberLabel} {number}";
     }
 
     public static string RowText(BattleworldScoreRow row)
@@ -165,7 +254,8 @@ public sealed class BattleworldScoreboardControl : UIPanel
 
     /// <summary>
     ///     Row indices to show: every row expanded; otherwise the top <see cref="COMPACT_ROWS" />, with the
-    ///     recipient's own row appended when it sits below them.
+    ///     recipient's own row appended when it sits below them. (The compact overlay itself shows no standing
+    ///     rows; expanded layout caps this list to what fits the viewport.)
     /// </summary>
     public static IReadOnlyList<int> VisibleRowIndices(IReadOnlyList<BattleworldScoreRow> rows, string ownName, bool expanded)
     {
@@ -201,9 +291,12 @@ public sealed class BattleworldScoreboardControl : UIPanel
             return;
         }
 
+        if (BattleworldScoreboardLifecycle.IsNewMatch(Current, board))
+            IsExpanded = false;
+
         Current = board;
         OwnName = ownName ?? string.Empty;
-        ReceivedAt = DateTime.UtcNow;
+        ReceivedAt = Clock();
         Visible = true;
         Rebuild();
     }
@@ -217,8 +310,11 @@ public sealed class BattleworldScoreboardControl : UIPanel
         ShownRowCount = 0;
         LastSecondsLeft = -1;
         LastHeader = string.Empty;
+        LastCompactLine1 = string.Empty;
         Title.Text = string.Empty;
         Header.Text = string.Empty;
+        CompactLine1.Text = string.Empty;
+        CompactLine2.Text = string.Empty;
         Footer.Visible = false;
 
         foreach (var label in RowLabels)
@@ -249,9 +345,18 @@ public sealed class BattleworldScoreboardControl : UIPanel
     {
         base.Update(gameTime);
 
-        if (Visible && Current?.SecondsLeft is not null)
-            Refresh(DateTime.UtcNow);
+        if (!Visible || (Current is null))
+            return;
+
+        var (quest, effects) = ResolveObstacles();
+        if ((quest != AppliedQuestTracker) || (effects != AppliedEffects))
+            Rebuild();
+        else if (Current.SecondsLeft is not null)
+            Refresh(Clock());
     }
+
+    private (Rectangle? Quest, Rectangle? Effects) ResolveObstacles()
+        => (QuestTrackerBoundsProvider?.Invoke(), EffectsBoundsProvider?.Invoke());
 
     private void Refresh(DateTime now)
     {
@@ -265,6 +370,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
             return;
 
         LastSecondsLeft = shown;
+        SetCompactLine1(CompactLine1Text(Current, remaining));
         SetHeader(HeaderText(Current, remaining));
     }
 
@@ -277,27 +383,134 @@ public sealed class BattleworldScoreboardControl : UIPanel
         Header.Text = text;
     }
 
+    private void SetCompactLine1(string text)
+    {
+        if (string.Equals(text, LastCompactLine1, StringComparison.Ordinal))
+            return;
+
+        LastCompactLine1 = text;
+        CompactLine1.Text = text;
+    }
+
+    private static int SizedWidth(int minWidth, int maxWidth, int neededWidth)
+        => Math.Clamp(neededWidth, minWidth, maxWidth);
+
+    private static int NeededWidth(string text) => TextRenderer.MeasureWidth(text) + (2 * PADDING);
+
     private void Rebuild()
     {
         if (Current is null)
             return;
 
         var rows = Current.Rows?.Items ?? [];
-        var indices = VisibleRowIndices(rows, OwnName, IsExpanded);
         var own = OwnIndex(rows, OwnName);
+        var (quest, effects) = ResolveObstacles();
+        AppliedQuestTracker = quest;
+        AppliedEffects = effects;
 
         Title.Text = string.IsNullOrEmpty(Current.GameName) ? "Battleworld" : Current.GameName;
 
-        var remaining = RemainingSeconds(Current, ReceivedAt, DateTime.UtcNow);
+        var remaining = RemainingSeconds(Current, ReceivedAt, Clock());
         LastSecondsLeft = remaining is { } seconds ? (int)seconds : -1;
+        SetCompactLine1(CompactLine1Text(Current, remaining));
         SetHeader(HeaderText(Current, remaining));
+        CompactLine2.Text = CompactLine2Text(Current, OwnName);
 
-        while (RowLabels.Count < indices.Count)
+        if (!IsExpanded)
+            RebuildCompact(quest, effects);
+        else
+            RebuildExpanded(rows, own, quest, effects);
+
+        ChildOrderDirty = true;
+    }
+
+    private void RebuildCompact(Rectangle? quest, Rectangle? effects)
+    {
+        BackgroundColor = CompactBackground;
+        Title.Visible = false;
+        Header.Visible = false;
+        Footer.Visible = false;
+        CompactLine1.Visible = true;
+        CompactLine2.Visible = true;
+
+        Width = SizedWidth(COMPACT_MIN_WIDTH, COMPACT_MAX_WIDTH,
+            Math.Max(NeededWidth(CompactLine1.Text), NeededWidth(CompactLine2.Text)));
+        var pos = PositionFor(Viewport, Width, quest, effects);
+        X = pos.X;
+        Y = pos.Y;
+
+        var innerWidth = Math.Max(0, Width - (2 * PADDING));
+        CompactLine1.X = PADDING;
+        CompactLine1.Width = innerWidth;
+        CompactLine2.X = PADDING;
+        CompactLine2.Width = innerWidth;
+
+        foreach (var label in RowLabels)
+            label.Visible = false;
+
+        ShownRowCount = 0;
+        Height = (2 * PADDING) + (2 * TextRenderer.CHAR_HEIGHT) + ROW_GAP;
+    }
+
+    private void RebuildExpanded(IReadOnlyList<BattleworldScoreRow> rows, int own, Rectangle? quest, Rectangle? effects)
+    {
+        BackgroundColor = ExpandedBackground;
+        Title.Visible = true;
+        Header.Visible = true;
+        CompactLine1.Visible = false;
+        CompactLine2.Visible = false;
+
+        var needed = Math.Max(NeededWidth(Title.Text), NeededWidth(Header.Text));
+        for (var i = 0; i < rows.Count; i++)
+            needed = Math.Max(needed, NeededWidth(RowText(rows[i])));
+
+        Width = SizedWidth(EXPANDED_MIN_WIDTH, EXPANDED_MAX_WIDTH, needed);
+        var pos = PositionFor(Viewport, Width, quest, effects);
+        X = pos.X;
+        Y = pos.Y;
+
+        //the list may use the rest of the world view, but never past its bottom edge (the HUD lives below it)
+        //and never over the tile at the view's centre when the panel's columns reach that far
+        var bottomLimit = Viewport.Bottom - BOTTOM_MARGIN;
+        var tile = new Rectangle(
+            Viewport.X + (Viewport.Width / 2) - 24,
+            Viewport.Y + (Viewport.Height / 2) - 24,
+            48,
+            48);
+        if ((X < tile.Right) && (tile.X < X + Width))
+            bottomLimit = Math.Min(bottomLimit, tile.Y);
+
+        var availableHeight = Math.Max(0, bottomLimit - Y);
+        var pitch = TextRenderer.CHAR_HEIGHT + ROW_GAP;
+
+        int HeightFor(int rowCount, bool footerVisible)
+            => (2 * PADDING) - ROW_GAP + ((2 + rowCount + (footerVisible ? 1 : 0)) * pitch);
+
+        var capacityWithFooter = Math.Max(0, (availableHeight - HeightFor(0, true)) / pitch);
+        var capacityWithoutFooter = Math.Max(0, (availableHeight - HeightFor(0, false)) / pitch);
+
+        bool footerVisible;
+        string footerText;
+        int shown;
+        if (rows.Count <= capacityWithoutFooter)
+        {
+            shown = rows.Count;
+            footerVisible = (rows.Count > COMPACT_ROWS) && (rows.Count <= capacityWithFooter);
+            footerText = "Click to show fewer";
+        }
+        else
+        {
+            shown = Math.Min(rows.Count, capacityWithFooter);
+            footerVisible = true;
+            footerText = $"+{rows.Count - shown} more";
+        }
+
+        while (RowLabels.Count < shown)
         {
             var label = new UILabel
             {
+                Name = $"Row{RowLabels.Count}",
                 X = PADDING,
-                Width = PANEL_WIDTH - (2 * PADDING),
                 Height = TextRenderer.CHAR_HEIGHT,
                 IsHitTestVisible = false
             };
@@ -305,45 +518,43 @@ public sealed class BattleworldScoreboardControl : UIPanel
             AddChild(label);
         }
 
-        var y = PADDING + (2 * (TextRenderer.CHAR_HEIGHT + ROW_GAP));
+        var innerWidth = Math.Max(0, Width - (2 * PADDING));
+        Title.Width = innerWidth;
+        Header.Width = innerWidth;
+        Footer.Width = innerWidth;
+        Footer.Visible = footerVisible;
+        Footer.Text = footerText;
 
+        var y = PADDING + (2 * pitch);
         for (var i = 0; i < RowLabels.Count; i++)
         {
             var label = RowLabels[i];
 
-            if (i >= indices.Count)
+            if (i >= shown)
             {
                 label.Visible = false;
                 continue;
             }
 
-            var rowIndex = indices[i];
-            var row = rows[rowIndex];
+            var row = rows[i];
             label.Visible = true;
+            label.X = PADDING;
+            label.Width = innerWidth;
             label.Y = y;
-            y += TextRenderer.CHAR_HEIGHT + ROW_GAP;
-            label.ForegroundColor = rowIndex == own
+            y += pitch;
+            label.ForegroundColor = i == own
                 ? LegendColors.Gold
                 : row.State == BattleworldScoreState.Out ? OutColor : LegendColors.White;
             label.Text = RowText(row);
         }
 
-        ShownRowCount = indices.Count;
-
-        var truncated = !IsExpanded && indices.Count < rows.Count;
-        Footer.Visible = truncated || (IsExpanded && rows.Count > COMPACT_ROWS);
         Footer.Y = y;
-        Footer.Text = truncated ? $"+{rows.Count - indices.Count} more - click to show all" : "Click to show fewer";
-
-        if (Footer.Visible)
-            y += TextRenderer.CHAR_HEIGHT + ROW_GAP;
-
-        Height = y - ROW_GAP + PADDING;
-        ChildOrderDirty = true;
+        ShownRowCount = shown;
+        Height = Math.Min(HeightFor(shown, footerVisible), availableHeight);
     }
 
     /// <summary>A sample board for the test-hook screenshot command: every row state, with and without a number,
-    /// and the viewer's own row sitting below the compact cut.</summary>
+    /// and the viewer's own row sitting below the compact cut. Place rows carry their rank; alive/out rows carry none.</summary>
     public static BattleworldScoreboard Sample(string ownName)
     {
         var own = string.IsNullOrWhiteSpace(ownName) ? "Rowan" : ownName;
@@ -366,8 +577,8 @@ public sealed class BattleworldScoreboardControl : UIPanel
                     Row("Cleo", BattleworldScoreState.Alive, 0, "Kills", 4),
                     Row("Doss", BattleworldScoreState.Alive, 0, string.Empty, null),
                     Row("Edda", BattleworldScoreState.Out, 0, string.Empty, null),
-                    Row("Finn", BattleworldScoreState.Place, 0, "Score", 120),
-                    Row(own, BattleworldScoreState.Place, 0, "Kills", 2),
+                    Row("Finn", BattleworldScoreState.Alive, 0, "Score", 120),
+                    Row(own, BattleworldScoreState.Alive, 0, "Kills", 2),
                     Row("Gwen", BattleworldScoreState.Out, 0, "Kills", 1)
                 ]
             }
