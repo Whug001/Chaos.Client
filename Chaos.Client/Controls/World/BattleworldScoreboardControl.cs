@@ -63,6 +63,10 @@ public sealed class BattleworldScoreboardControl : UIPanel
     /// <summary>A label keeps one pixel free on each side of its text; its shadow takes one more on each side.</summary>
     private const int LABEL_PADDING = 2;
     private const int SHADOW_MARGIN = 2;
+
+    /// <summary>The shadow is drawn one row below the glyphs; a label clips to its own height, so it needs that row.</summary>
+    private const int LABEL_HEIGHT = TextRenderer.CHAR_HEIGHT + 1;
+
     private const int BOTTOM_MARGIN = 4;
     private const int ROW_GAP = 1;
     private const int RowPitch = TextRenderer.CHAR_HEIGHT + ROW_GAP;
@@ -125,7 +129,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
             Name = "Title",
             X = OrnateFrame.CORNER_WIDTH,
             Y = TITLE_Y,
-            Height = TextRenderer.CHAR_HEIGHT,
+            Height = LABEL_HEIGHT,
             ForegroundColor = Gold,
             HorizontalAlignment = HorizontalAlignment.Center,
             ShadowStyle = ShadowStyle.BothSides,
@@ -137,7 +141,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
             Name = "Header",
             X = PAD,
             Y = HEADER_Y,
-            Height = TextRenderer.CHAR_HEIGHT,
+            Height = LABEL_HEIGHT,
             ForegroundColor = Silver,
             ShadowStyle = ShadowStyle.BothSides,
             IsHitTestVisible = false,
@@ -148,7 +152,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
             Name = "Clock",
             X = OrnateFrame.CORNER_WIDTH,
             Y = COMPACT_LINE1_Y,
-            Height = TextRenderer.CHAR_HEIGHT,
+            Height = LABEL_HEIGHT,
             ForegroundColor = Gold,
             ShadowStyle = ShadowStyle.BothSides,
             IsHitTestVisible = false,
@@ -159,7 +163,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
             Name = "CompactHeadline",
             X = OrnateFrame.CORNER_WIDTH,
             Y = COMPACT_LINE1_Y,
-            Height = TextRenderer.CHAR_HEIGHT,
+            Height = LABEL_HEIGHT,
             ForegroundColor = Gold,
             ShadowStyle = ShadowStyle.BothSides,
             IsHitTestVisible = false
@@ -169,7 +173,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
             Name = "CompactLine2",
             X = OrnateFrame.CORNER_WIDTH,
             Y = COMPACT_LINE2_Y,
-            Height = TextRenderer.CHAR_HEIGHT,
+            Height = LABEL_HEIGHT,
             ForegroundColor = Silver,
             HorizontalAlignment = HorizontalAlignment.Center,
             ShadowStyle = ShadowStyle.BothSides,
@@ -179,7 +183,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
         {
             Name = "Footer",
             X = ROW_TEXT_X,
-            Height = TextRenderer.CHAR_HEIGHT,
+            Height = LABEL_HEIGHT,
             ForegroundColor = FooterColor,
             ShadowStyle = ShadowStyle.BothSides,
             IsHitTestVisible = false,
@@ -190,7 +194,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
         {
             Name = "MenuLine",
             X = OrnateFrame.CORNER_WIDTH,
-            Height = TextRenderer.CHAR_HEIGHT,
+            Height = LABEL_HEIGHT,
             ForegroundColor = FooterColor,
             HorizontalAlignment = HorizontalAlignment.Center,
             ShadowStyle = ShadowStyle.BothSides,
@@ -463,8 +467,6 @@ public sealed class BattleworldScoreboardControl : UIPanel
 
         LastSecondsLeft = shown;
         ApplyClock(remaining);
-        ApplyHeadline(Current.Headline);
-        ApplyHeaderRest(HeaderRestText(Current));
         LayoutClockGroup();
     }
 
@@ -650,6 +652,26 @@ public sealed class BattleworldScoreboardControl : UIPanel
         return contentBottom + FOOTER_STRIP_GAP + OrnateFrame.BORDER_BOTTOM_HEIGHT;
     }
 
+    /// <summary>
+    ///     Height the full list may use from <paramref name="pos" />: the rest of the world view, but never past its
+    ///     bottom edge (the HUD lives below it) and never over the tile at the view's centre when the panel's
+    ///     columns reach that far.
+    /// </summary>
+    private int AvailableHeight(Point pos)
+    {
+        var bottomLimit = Viewport.Bottom - BOTTOM_MARGIN;
+        var tile = new Rectangle(
+            Viewport.X + (Viewport.Width / 2) - 24,
+            Viewport.Y + (Viewport.Height / 2) - 24,
+            48,
+            48);
+
+        if ((pos.X < tile.Right) && (tile.X < pos.X + Width))
+            bottomLimit = Math.Min(bottomLimit, tile.Y);
+
+        return Math.Max(0, bottomLimit - pos.Y);
+    }
+
     private void RebuildExpanded(IReadOnlyList<BattleworldScoreRow> rows, int own, Rectangle? quest, Rectangle? effects)
     {
         Title.Visible = true;
@@ -677,21 +699,18 @@ public sealed class BattleworldScoreboardControl : UIPanel
 
         Width = SizedWidth(EXPANDED_MIN_WIDTH, EXPANDED_MAX_WIDTH, needed);
         var pos = PositionFor(Viewport, Width, quest, effects);
+        var availableHeight = AvailableHeight(pos);
+
+        //a long quest tracker can leave no room for even one row under it. The list was opened on purpose and its
+        //footer is the way out of the match, so it then covers the tracker until it is closed again
+        if (availableHeight < ExpandedHeightFor(1, true))
+        {
+            pos = PositionFor(Viewport, Width, null, effects);
+            availableHeight = AvailableHeight(pos);
+        }
+
         X = pos.X;
         Y = pos.Y;
-
-        //the list may use the rest of the world view, but never past its bottom edge (the HUD lives below it)
-        //and never over the tile at the view's centre when the panel's columns reach that far
-        var bottomLimit = Viewport.Bottom - BOTTOM_MARGIN;
-        var tile = new Rectangle(
-            Viewport.X + (Viewport.Width / 2) - 24,
-            Viewport.Y + (Viewport.Height / 2) - 24,
-            48,
-            48);
-        if ((X < tile.Right) && (tile.X < X + Width))
-            bottomLimit = Math.Min(bottomLimit, tile.Y);
-
-        var availableHeight = Math.Max(0, bottomLimit - Y);
 
         var capacityWithFooter = Math.Max(0, (availableHeight - ExpandedHeightFor(0, true)) / RowPitch);
         var capacityWithoutFooter = Math.Max(0, (availableHeight - ExpandedHeightFor(0, false)) / RowPitch);
@@ -718,7 +737,7 @@ public sealed class BattleworldScoreboardControl : UIPanel
             {
                 Name = $"Row{RowLabels.Count}",
                 X = ROW_TEXT_X,
-                Height = TextRenderer.CHAR_HEIGHT,
+                Height = LABEL_HEIGHT,
                 ForegroundColor = Silver,
                 ShadowStyle = ShadowStyle.BothSides,
                 IsHitTestVisible = false

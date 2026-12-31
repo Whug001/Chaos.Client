@@ -385,6 +385,37 @@ public sealed class BattleworldScoreboardTests
     }
 
     [Test]
+    [Arguments(106)]
+    [Arguments(94)]
+    [Arguments(10)]
+    public void Expanded_WhenTheQuestTrackerLeavesNoRoom_CoversItInsteadOfLosingRowsOrFooter(int roomBelowTracker)
+    {
+        var tracker = QuestTrackerRect(SmallViewport);
+        tracker.Height = SmallViewport.Bottom - 8 - roomBelowTracker - tracker.Y;
+        var (board, own) = NumberedBoard(64, playersLeft: 64);
+        var control = new BattleworldScoreboardControl(SmallViewport) { QuestTrackerBoundsProvider = () => tracker };
+        control.Show(board, own);
+        control.ToggleExpanded();
+
+        control.ShownRowCount.Should().BeGreaterThan(6, "the list opens at the top of the view, over the tracker");
+        AssertExpandedLayout(control, SmallViewport, ownIndex: 6);
+
+        control.ToggleExpanded();
+        control.Y.Should().BeGreaterThanOrEqualTo(tracker.Bottom, "the compact board goes back below the tracker");
+    }
+
+    [Test]
+    public void EveryLabel_IsTallEnoughForItsShadow()
+    {
+        var (board, own) = NumberedBoard(8, playersLeft: 5);
+        var control = ShownControl(LargeViewport, board, own);
+        control.ToggleExpanded();
+
+        foreach (var label in control.Children.OfType<UILabel>())
+            label.Height.Should().BeGreaterThanOrEqualTo(TextRenderer.CHAR_HEIGHT + 1, $"{label.Name}'s shadow hangs one row below its glyphs");
+    }
+
+    [Test]
     public void Expanded_AtLargerSize_ShowsMoreRowsThanAt640()
     {
         var (smallBoard, smallOwn) = NumberedBoard(64, playersLeft: 64);
