@@ -234,6 +234,9 @@ public sealed partial class WorldScreen
                     spriteBatch.End();
                 }
 
+                //the crypt of Battle Royale — under the zone, which has to stay visible in the dark
+                DrawBattleworldGloom(spriteBatch, surfaceMatrix);
+
                 //loures cinema house dim — the room goes dark like the theatre's house lights, the film stays bright
                 DrawCinemaDim(spriteBatch, surfaceMatrix);
 

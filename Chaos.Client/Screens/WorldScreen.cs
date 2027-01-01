@@ -1294,6 +1294,7 @@ public sealed partial class WorldScreen : IScreen
         TileCursorDragTexture = null;
         TileHighlightTexture = null;
         DarknessRenderer.Dispose();
+        BattleworldGloom.Dispose();
         WeatherRenderer.Dispose();
         AmbientEffects.Dispose();
         SpotlightRenderer.Dispose();

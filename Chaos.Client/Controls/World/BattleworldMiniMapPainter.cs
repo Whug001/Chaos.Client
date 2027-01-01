@@ -13,6 +13,9 @@ public readonly record struct MiniMapZone(int CenterX, int CenterY, int Radius, 
 /// </summary>
 public sealed record MiniMapPlace(int Width, int Height, bool Inside, Point Door, Point Exit)
 {
+    /// <summary>The room is too dark to see far.</summary>
+    public bool Dark { get; init; }
+
     /// <summary>The player's own mark: in a room it stays at the house's door.</summary>
     public Point Player(Point tile) => Inside ? Door : tile;
 

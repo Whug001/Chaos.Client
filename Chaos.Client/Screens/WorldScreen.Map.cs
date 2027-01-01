@@ -85,6 +85,7 @@ public sealed partial class WorldScreen
         PendingZone = pendingZone;
         ClearBattleworldMiniMap();
         BattleworldQueues?.SetMap(null);
+        BattleworldWinner?.Clear();
         TownMapControl.Hide();
 
         //pins from the old map would sit on the new map's image until the server's next list arrives

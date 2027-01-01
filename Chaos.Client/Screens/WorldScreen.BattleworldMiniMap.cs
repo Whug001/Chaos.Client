@@ -4,6 +4,7 @@ using Chaos.Client.Rendering;
 using Chaos.DarkAges.Definitions;
 using Chaos.Networking.Entities.Server;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace Chaos.Client.Screens;
 
@@ -13,6 +14,7 @@ public sealed partial class WorldScreen
     //built on the first MiniMap, so players who never enter a match never build it
     private BattleworldMiniMapControl? BattleworldMiniMap;
     private MiniMapPlace? BattleworldPlace;
+    private readonly RoomGloom BattleworldGloom = new();
 
     private void HandleBattleworldMiniMap(BattleworldDisplayArgs args)
     {
@@ -22,7 +24,10 @@ public sealed partial class WorldScreen
         if (map.MapId != (ushort)CurrentMapId)
             return;
 
-        BattleworldPlace = new MiniMapPlace(map.Width, map.Height, map.Inside, new Point(map.DoorX, map.DoorY), new Point(map.ExitX, map.ExitY));
+        BattleworldPlace = new MiniMapPlace(map.Width, map.Height, map.Inside, new Point(map.DoorX, map.DoorY), new Point(map.ExitX, map.ExitY))
+        {
+            Dark = map.Dark
+        };
         var control = EnsureBattleworldMiniMap();
         control.SetViewportBounds(WorldHud.ViewportBounds);
         control.Show(map.Markers.Items);
@@ -46,7 +51,25 @@ public sealed partial class WorldScreen
     }
 
     /// <summary>Forgets the mini-map: a new map, the end of the match, a redirect or a disconnect.</summary>
-    public void ClearBattleworldMiniMap() => BattleworldMiniMap?.Clear();
+    public void ClearBattleworldMiniMap()
+    {
+        BattleworldMiniMap?.Clear();
+        BattleworldPlace = null;
+    }
+
+    private void DrawBattleworldGloom(SpriteBatch spriteBatch, Matrix surfaceMatrix)
+    {
+        if (BattleworldPlace is not { Inside: true, Dark: true })
+            return;
+
+        spriteBatch.Begin(
+            blendState: BlendState.NonPremultiplied,
+            samplerState: GlobalSettings.Sampler,
+            rasterizerState: ScissorRasterizerState,
+            transformMatrix: surfaceMatrix);
+        BattleworldGloom.Draw(spriteBatch, WorldHud.ViewportBounds);
+        spriteBatch.End();
+    }
 
     private BattleworldMiniMapControl EnsureBattleworldMiniMap()
     {

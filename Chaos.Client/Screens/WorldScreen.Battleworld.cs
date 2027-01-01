@@ -79,6 +79,7 @@ public sealed partial class WorldScreen
         ClearChestFinds();
         ClearBattleworldMiniMap();
         BattleworldQueues?.Clear();
+        BattleworldWinner?.Clear();
     }
 
     private long BattleworldNowMs() => BattleworldWindow?.CurrentMs ?? 0;
@@ -181,6 +182,9 @@ public sealed partial class WorldScreen
                 return;
             case BattleworldDisplayType.Queues:
                 HandleBattleworldQueues(args);
+                return;
+            case BattleworldDisplayType.Winner:
+                HandleBattleworldWinner(args);
                 return;
         }
     }

@@ -1,4 +1,5 @@
 using Chaos.Client.Controls.World;
+using Chaos.Client.Rendering;
 using FluentAssertions;
 using Microsoft.Xna.Framework;
 
@@ -104,6 +105,15 @@ public sealed class BattleworldMiniMapTests
         var outside = place with { Inside = false };
         outside.Player(new Point(50, 40)).Should().Be(new Point(50, 40));
         outside.Zone(new MiniMapZone(48, 48, 30, null)).Should().Be(new MiniMapZone(48, 48, 30, null));
+    }
+
+    [Test]
+    public void A_dark_room_is_lit_around_the_player_and_nearly_black_far_away()
+    {
+        RoomGloom.AlphaAt(300, 150, 600, 300).Should().Be(RoomGloom.NEAR_ALPHA);
+        RoomGloom.AlphaAt(0, 150, 600, 300).Should().BeInRange(0.6f, RoomGloom.FAR_ALPHA);
+        RoomGloom.AlphaAt(0, 0, 600, 300).Should().Be(RoomGloom.FAR_ALPHA);
+        RoomGloom.AlphaAt(200, 150, 600, 300).Should().BeApproximately(RoomGloom.AlphaAt(400, 150, 600, 300), 0.001f);
     }
 
     [Test]
