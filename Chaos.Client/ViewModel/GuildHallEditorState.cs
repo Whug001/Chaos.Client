@@ -261,6 +261,20 @@ public sealed class GuildHallEditorState
     private readonly HashSet<Point> StrokeSentTiles = [];
     private long StrokeLastBatchMs;
 
+    /// <summary>The stroke id every packet of the current mouse press carries; 0 before the first press.</summary>
+    public byte StrokeId { get; private set; }
+
+    /// <summary>Starts a new press's stroke. Ids run 1 to 255 and wrap back to 1, never 0: 0 means no stroke.</summary>
+    public byte StartStroke()
+    {
+        StrokeId = StrokeId == byte.MaxValue ? (byte)1 : (byte)(StrokeId + 1);
+
+        return StrokeId;
+    }
+
+    /// <summary>The packet that asks the server to undo this session's last tile edit.</summary>
+    public GuildHallEditorArgs UndoArgs() => new() { Action = GuildHallEditorAction.Undo };
+
     /// <summary>Starts tracking a paint/erase drag: every tile sends once until the next stroke.</summary>
     public void BeginStrokeBatch(long nowMs)
     {
@@ -344,6 +358,7 @@ public sealed class GuildHallEditorState
         SelectedNpcKey = null;
         SelectedPrefab = null;
         LastRefusedReason = null;
+        StrokeId = 0;
     }
 
     public void SetTab(GuildHallTab tab)
@@ -456,8 +471,18 @@ public sealed class GuildHallEditorState
         return true;
     }
 
-    /// <summary>The args for a one-tile action of the current tool at <paramref name="tile" />, or null when nothing fits.</summary>
+    /// <summary>The args for a one-tile action of the current tool at <paramref name="tile" />, stamped with the press's stroke id.</summary>
     public GuildHallEditorArgs? ArgsAt(Point tile)
+    {
+        var args = ArgsAtCore(tile);
+
+        if (args is not null)
+            args.StrokeId = StrokeId;
+
+        return args;
+    }
+
+    private GuildHallEditorArgs? ArgsAtCore(Point tile)
     {
         if (!IsOpen || (tile.X < 0) || (tile.X > byte.MaxValue) || (tile.Y < 0) || (tile.Y > byte.MaxValue))
             return null;

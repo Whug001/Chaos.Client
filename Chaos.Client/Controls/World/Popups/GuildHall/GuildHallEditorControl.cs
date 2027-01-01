@@ -24,9 +24,11 @@ public sealed class GuildHallEditorControl : UIPanel
     public const int CONTENT_W = PANEL_WIDTH - (2 * PAD);
     public const int HEADER_Y = 2;
     public const int HEADER_H = 16;
-    public const int TITLE_W = 140;
-    public const int RESET_X = 150;
-    public const int RESET_W = 46;
+    public const int TITLE_W = 104;
+    public const int UNDO_X = 112;
+    public const int UNDO_W = 40;
+    public const int RESET_X = 156;
+    public const int RESET_W = 40;
     public const int CHECK_X = 200;
     public const int CHECK_W = 16;
     public const int TAB_Y = 20;
@@ -73,6 +75,7 @@ public sealed class GuildHallEditorControl : UIPanel
 
     private readonly UILabel TitleLabel;
     private readonly GuildHallEditorButton CheckButton;
+    private readonly GuildHallEditorButton UndoButton;
     private readonly GuildHallEditorButton ResetButton;
     private readonly GuildHallEditorButton NextButton;
     private readonly GuildHallEditorButton PrevButton;
@@ -112,6 +115,7 @@ public sealed class GuildHallEditorControl : UIPanel
         TitleLabel = Label(TitleFor(isHouse: false), PAD, HEADER_Y + ((HEADER_H - TextRenderer.CHAR_HEIGHT) / 2), TITLE_W, LegendColors.Gold);
         CheckButton = Button(string.Empty, CHECK_X, HEADER_Y, CHECK_W, HEADER_H, Done);
         CheckButton.Green = true;
+        UndoButton = Button("Undo", UNDO_X, HEADER_Y, UNDO_W, HEADER_H, SendUndo);
         ResetButton = Button("Reset", RESET_X, HEADER_Y, RESET_W, HEADER_H, SendReset);
 
         for (var i = 0; i < TabButtons.Length; i++)
@@ -203,6 +207,9 @@ public sealed class GuildHallEditorControl : UIPanel
     /// <summary>Whether the Reset button shows; the server refuses resets in a home.</summary>
     internal static bool IsResetVisible(bool isHouse) => !isHouse;
 
+    /// <summary>Whether the Undo button shows; homes undo tile edits too, even though Reset never shows there.</summary>
+    internal static bool IsUndoVisible(bool isHouse) => true;
+
     /// <summary>Where to buy a locked set: the Land Agent for houses, Tibbs for halls.</summary>
     internal static string LockedSetMessage(string setName, bool isHouse)
         => isHouse ? $"Buy {setName} from the Land Agent to use these tiles." : $"Buy {setName} from Tibbs to use these tiles.";
@@ -238,6 +245,7 @@ public sealed class GuildHallEditorControl : UIPanel
         var bounds = new List<Rectangle>
         {
             new(PAD, HEADER_Y, TITLE_W, HEADER_H),
+            new(UNDO_X, HEADER_Y, UNDO_W, HEADER_H),
             new(RESET_X, HEADER_Y, RESET_W, HEADER_H),
             new(CHECK_X, HEADER_Y, CHECK_W, HEADER_H)
         };
@@ -332,6 +340,8 @@ public sealed class GuildHallEditorControl : UIPanel
         Icons.Clear();
     }
 
+    private void SendUndo() => EditRequested?.Invoke(State.UndoArgs());
+
     private void SendReset()
     {
         if (State.RequestReset(out var args) && args is not null)
@@ -362,6 +372,7 @@ public sealed class GuildHallEditorControl : UIPanel
         var state = State;
 
         TitleLabel.Text = TitleFor(state.IsHouse);
+        UndoButton.Visible = IsUndoVisible(state.IsHouse);
         ResetButton.Visible = IsResetVisible(state.IsHouse);
         CheckButton.Icon = Icons.Get("check");
 

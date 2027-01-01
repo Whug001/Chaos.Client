@@ -212,6 +212,9 @@ public sealed partial class WorldScreen
         //a new stroke or click restarts the empty-selection hint, so it shows exactly once including the press tile
         WorldState.GuildHallEditor.ResetEmptyHint();
 
+        //every packet from this press carries one stroke id, so the server reads a drag as a single undo step
+        WorldState.GuildHallEditor.StartStroke();
+
         if (tool != GuildHallTool.Rect)
             SendHallTile(tile);
 
