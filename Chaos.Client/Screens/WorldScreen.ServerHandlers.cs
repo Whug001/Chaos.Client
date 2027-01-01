@@ -572,6 +572,10 @@ public sealed partial class WorldScreen
         //the server uses the value to pick which lines get translated.
         userOptions.ApplyChoice(SettingKey.ChatLanguage, args.ChatLanguage);
 
+        //stored priest buff pref: only mirrored here so the F4 dropdown shows the player's choice;
+        //the server uses the value to block the other buff from replacing the kept one.
+        userOptions.ApplyChoice(SettingKey.KeepTormentOrBlessing, args.KeepTormentOrBlessing);
+
         //first-run dialog (Task 7): the login sync is the only source of the stored flag, so an
         //unconfigured player lands here once; the session guard (fresh WorldScreen per world entry)
         //keeps later echoes — e.g. from opening F4 Settings — from re-showing it.
