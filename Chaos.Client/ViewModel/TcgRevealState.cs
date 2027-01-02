@@ -29,6 +29,7 @@ public enum TcgRevealGlow : byte
 /// </summary>
 public sealed class TcgRevealState
 {
+    public const string DEFAULT_TITLE = "Card Pack";
     public const double FLIP_MS = 160;
     public const double REVEAL_ALL_STEP_MS = 120;
     public const double SLIDE_MS = 300;
@@ -47,6 +48,7 @@ public sealed class TcgRevealState
     public double ElapsedMs { get; private set; }
     public bool IsActive => PackCards.Count > 0;
     public double TearProgress => Math.Clamp(ElapsedMs / TEAR_MS, 0, 1);
+    public string Title { get; private set; } = DEFAULT_TITLE;
 
     public static double ArrivalMs(int index) => TEAR_MS + (index * SLIDE_STAGGER_MS) + SLIDE_MS;
 
@@ -57,6 +59,7 @@ public sealed class TcgRevealState
         FlipStarts = [];
         Scheduled.Clear();
         ElapsedMs = 0;
+        Title = DEFAULT_TITLE;
     }
 
     /// <summary>0 while face down, rising to 1 when the face shows.</summary>
@@ -106,6 +109,7 @@ public sealed class TcgRevealState
     public void Start(TcgCollectionDisplayArgs args)
     {
         Clear();
+        Title = string.IsNullOrWhiteSpace(args.PackName) ? DEFAULT_TITLE : args.PackName;
 
         foreach (var view in args.Cards)
             Views[view.Key] = view;

@@ -36,6 +36,7 @@ public sealed class TcgPackRevealControl : FramedDialogPanelBase
     private readonly List<TcgCardFace> Faces = [];
     private readonly TcgRevealState Reveal = new();
     private readonly CustomButton RevealAllButton;
+    private readonly UILabel TitleLabel;
 
     public TcgPackRevealControl(CreatureRenderer creatures)
         : base("_nsett", false)
@@ -49,18 +50,18 @@ public sealed class TcgPackRevealControl : FramedDialogPanelBase
         X = PANEL_X;
         Y = PANEL_Y;
 
-        AddChild(
-            new UILabel
-            {
-                X = 0,
-                Y = TITLE_TOP,
-                Width = PANEL_WIDTH,
-                Height = TextRenderer.CHAR_HEIGHT,
-                Text = "Card Pack",
-                ForegroundColor = LegendColors.Gold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                IsHitTestVisible = false
-            });
+        TitleLabel = new UILabel
+        {
+            X = 0,
+            Y = TITLE_TOP,
+            Width = PANEL_WIDTH,
+            Height = TextRenderer.CHAR_HEIGHT,
+            Text = Reveal.Title,
+            ForegroundColor = LegendColors.Gold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            IsHitTestVisible = false
+        };
+        AddChild(TitleLabel);
 
 
         RevealAllButton = new CustomButton("Reveal all", BUTTON_WIDTH)
@@ -143,6 +144,7 @@ public sealed class TcgPackRevealControl : FramedDialogPanelBase
     public void Start(TcgCollectionDisplayArgs args)
     {
         Reveal.Start(args);
+        TitleLabel.Text = Reveal.Title;
 
         //a pack can carry any number of cards: grow the faces to the reveal rather than pooling a fixed set
         while (Faces.Count < Reveal.Cards.Count)
