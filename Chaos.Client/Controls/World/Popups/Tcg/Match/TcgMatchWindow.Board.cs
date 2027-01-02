@@ -203,6 +203,10 @@ public sealed partial class TcgMatchWindow
             _                => (int)element + (tapped ? TcgMatchArt.DARK_GEM_OFFSET : 0)
         };
 
+    /// <summary>True when the gem file has no frame for this gem, so it draws the coloured square instead.</summary>
+    public static bool GemNeedsSquare(TcgElement element, bool tapped, int frameFileCount)
+        => GemFrame(element, tapped) >= frameFileCount;
+
     private void DrawGem(SpriteBatch batch, Rectangle row, int index, TcgManaView mana, bool picked = false)
     {
         var slot = TcgMatchLayout.Gem(row, index);
@@ -210,7 +214,7 @@ public sealed partial class TcgMatchWindow
         var frame = GemFrame(mana.Element, mana.Tapped);
 
         //a gem file from before Light and Dark has no frames 10-13, so those draw the missing-file square instead
-        if (TcgMatchArt.ArtPresent() && (UiRenderer.Instance is { } ui) && (frame < ui.GetSpfFrameCount(TcgMatchArt.GEM)))
+        if (TcgMatchArt.ArtPresent() && (UiRenderer.Instance is { } ui) && !GemNeedsSquare(mana.Element, mana.Tapped, ui.GetSpfFrameCount(TcgMatchArt.GEM)))
             DrawTextureFitted(batch, ui.GetSpfTexture(TcgMatchArt.GEM, frame), at, Color.White);
         else
             DrawRectClipped(batch, at, mana.Tapped ? DisabledBack : TcgCardFace.ElementColor(mana.Element));
@@ -325,11 +329,11 @@ public sealed partial class TcgMatchWindow
                     continue;
 
                 var view = creatures[index];
-                var controlSeat = FreshControlSeat(past, id);
-                var yours = (controlSeat ?? seat) == playing.YourSeat;
-                var slot = controlSeat is null
-                    ? DrawFeet(playing, Input, id, yours, index, creatures.Count)
-                    : ControlChangeFeet(playing, Input, id, controlSeat.Value);
+                var fresh = FreshSeat(past, id, seat, playing.YourSeat);
+                var yours = fresh.Yours;
+                var slot = fresh.FromControlChange
+                    ? ControlChangeFeet(playing, Input, id, fresh.Seat)
+                    : DrawFeet(playing, Input, id, yours, index, creatures.Count);
                 var feet = new Point(ScreenX + slot.X, ScreenY + slot.Y);
                 var tint = view.Tapped ? TappedTint : Color.White;
 

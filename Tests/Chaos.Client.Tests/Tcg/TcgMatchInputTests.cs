@@ -231,7 +231,6 @@ public sealed class TcgMatchInputTests
 
         var revived = Board(mine: [Creature(1, "bear")]);
         input.Sync(revived);
-        input.StartAttack(revived);
         input.ToggleAttacker(revived, 1);
 
         input.Attackers.Should().Equal(1);

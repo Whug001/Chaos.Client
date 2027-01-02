@@ -255,8 +255,6 @@ public sealed class TcgCardFace : UIElement
             _                => new Color(130, 130, 130)
         };
 
-    public static int FrameIndex(TcgElement element) => TcgFaceArts.ElementFrame(element);
-
     public override void OnClick(ClickEvent e)
     {
         if (e.Button != MouseButton.Left)
