@@ -54,14 +54,35 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
     private const int OK_RIGHT_MARGIN = 20;
     private const int PAGER_TOP = 334;
     private const int RENAME_TOP = DECK_BUTTONS_TOP + BUTTON_HEIGHT + 8;
-    private const int TAB_STEP = 52;
-    private const int TAB_TOP = 26;
-    private const int TAB_WIDTH = 48;
-    private const int TITLE_TOP = 8;
+    internal const int TAB_TOP = 26;
+    internal const int TITLE_TOP = 8;
     private const int STYLE_STEP = BUTTON_HEIGHT + 2;
     private const int STYLE_TOP = 36;
 
-    private static readonly string[] TabNames = ["All", "Fire", "Water", "Wind", "Earth", "Neutral", "Decks", "Ranked", "Mats"];
+    internal const int CONTENT_EDGE = PANEL_WIDTH - LEFT;
+    internal const int DUST_LEFT = 524;
+    internal const int DUST_WIDTH = 76;
+    internal const int OWNED_ONLY_WIDTH = 86;
+    internal const int TAB_GAP = 3;
+    internal const int TAB_MIN_WIDTH = 40;
+    internal const int TAB_PADDING = 8;
+
+    internal static readonly string[] TabNames =
+        ["All", "Fire", "Water", "Wind", "Earth", "Light", "Dark", "Neutral", "Decks", "Ranked", "Mats"];
+
+    /// <summary>The colour filter's stops, from the shared element list.</summary>
+    internal static readonly TcgElement?[] ColorFilters = [null, ..TcgCollectionState.Elements];
+
+    /// <summary>A tab is as wide as its word, so eleven of them leave room for "Owned only".</summary>
+    internal static int TabWidth(string name) => Math.Max(TAB_MIN_WIDTH, TextRenderer.MeasureWidth(name) + TAB_PADDING);
+
+    /// <summary>Where a tab starts. The index after the last tab gives the end of the row.</summary>
+    internal static int TabLeft(int index) => LEFT + TabNames.Take(index).Sum(name => TabWidth(name) + TAB_GAP);
+
+    internal static int OwnedOnlyLeft => TabLeft(TabNames.Length) + 2;
+
+    internal static TcgElement? NextColorFilter(TcgElement? current)
+        => ColorFilters[(Array.IndexOf(ColorFilters, current) + 1) % ColorFilters.Length];
 
     private readonly CustomButton BreakButton;
     private readonly CustomButton ColorFilterButton;
@@ -134,9 +155,9 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
         {
             var tab = (TcgBinderTab)i;
 
-            TabButtons[i] = new CustomButton(TabNames[i], TAB_WIDTH)
+            TabButtons[i] = new CustomButton(TabNames[i], TabWidth(TabNames[i]))
             {
-                X = LEFT + (i * TAB_STEP),
+                X = TabLeft(i),
                 Y = TAB_TOP
             };
 
@@ -146,9 +167,9 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
 
         OwnedOnlyBox = new CustomCheckBox
         {
-            X = LEFT + (TabNames.Length * TAB_STEP) + 2,
+            X = OwnedOnlyLeft,
             Y = TAB_TOP + 2,
-            Width = 86,
+            Width = OWNED_ONLY_WIDTH,
             Height = CustomCheckBox.CHECKBOX_SIZE,
             Text = "Owned only"
         };
@@ -162,7 +183,7 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
 
         AddChild(OwnedOnlyBox);
 
-        DustLabel = Label(524, TAB_TOP + 5, 76, string.Empty, LegendColors.Gold, HorizontalAlignment.Right);
+        DustLabel = Label(DUST_LEFT, TITLE_TOP, DUST_WIDTH, string.Empty, LegendColors.Gold, HorizontalAlignment.Right);
         AddChild(DustLabel);
 
         for (var i = 0; i < Faces.Length; i++)
@@ -518,9 +539,7 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
 
     private void CycleColorFilter()
     {
-        var filters = new TcgElement?[] { null, TcgElement.Fire, TcgElement.Water, TcgElement.Wind, TcgElement.Earth, TcgElement.Neutral };
-        var next = (Array.IndexOf(filters, State.ColorFilter) + 1) % filters.Length;
-        State.SetColorFilter(filters[next]);
+        State.SetColorFilter(NextColorFilter(State.ColorFilter));
         Refresh();
     }
 

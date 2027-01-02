@@ -14,6 +14,8 @@ public enum TcgBinderTab : byte
     Water,
     Wind,
     Earth,
+    Light,
+    Dark,
     Neutral,
     Decks,
     Ranked,
@@ -38,7 +40,10 @@ public sealed class TcgCollectionState
     private readonly Dictionary<string, TcgOwnedView> Counts = new(StringComparer.OrdinalIgnoreCase);
     private List<TcgCatalogCardView> Sorted = [];
 
-    /// <summary>Every card in the catalog, sorted by element (fire, water, wind, earth, neutral), then cost, then name.</summary>
+    /// <summary>Every element, in binder tab and colour-filter order. The one list the tab, sort and filter code shares.</summary>
+    public static readonly TcgElement[] Elements = [TcgElement.Fire, TcgElement.Water, TcgElement.Wind, TcgElement.Earth, TcgElement.Light, TcgElement.Dark, TcgElement.Neutral];
+
+    /// <summary>Every card in the catalog, sorted by element (fire, water, wind, earth, light, dark, neutral), then cost, then name.</summary>
     public IReadOnlyList<TcgCatalogCardView> Cards => Sorted;
 
     public IReadOnlyList<TcgDeckView> Decks { get; private set; } = [];
@@ -265,19 +270,18 @@ public sealed class TcgCollectionState
             TcgBinderTab.Water   => TcgElement.Water,
             TcgBinderTab.Wind    => TcgElement.Wind,
             TcgBinderTab.Earth   => TcgElement.Earth,
+            TcgBinderTab.Light   => TcgElement.Light,
+            TcgBinderTab.Dark    => TcgElement.Dark,
             TcgBinderTab.Neutral => TcgElement.Neutral,
             _                    => null
         };
 
     public static int ElementRank(TcgElement element)
-        => element switch
-        {
-            TcgElement.Fire  => 0,
-            TcgElement.Water => 1,
-            TcgElement.Wind  => 2,
-            TcgElement.Earth => 3,
-            _                => 4
-        };
+    {
+        var rank = Array.IndexOf(Elements, element);
+
+        return rank >= 0 ? rank : Elements.Length;
+    }
 
     /// <summary>The cards a tab shows, sorted. The Decks tab shows no cards.</summary>
     public IReadOnlyList<TcgCatalogCardView> Filter(TcgBinderTab tab, bool ownedOnly)

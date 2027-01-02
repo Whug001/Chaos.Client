@@ -19,7 +19,7 @@ public sealed class TcgDeckDraftTests
     };
 
     private static TcgCatalogCardView Card(string key, string name, int generic)
-        => new(key, name, TcgElement.Fire, TcgRarity.Common, TcgCardType.Creature, (byte)generic, 0, 0, 0, 0, 1, 1, TcgKeyword.None, string.Empty, TcgArtKind.None, 0, TcgTargetKind.None);
+        => new(key, name, TcgElement.Fire, TcgRarity.Common, TcgCardType.Creature, (byte)generic, 0, 0, 0, 0, 0, 0, 1, 1, TcgKeyword.None, string.Empty, TcgArtKind.None, 0, TcgTargetKind.None);
 
     private static TcgCatalogCardView? Lookup(string key) => Catalog.GetValueOrDefault(key);
 
@@ -103,6 +103,24 @@ public sealed class TcgDeckDraftTests
         TcgDeckDraft.Bucket(12).Should().Be(5);
         TcgDeckDraft.BucketLabel(0).Should().Be("1");
         TcgDeckDraft.BucketLabel(5).Should().Be("6+");
+    }
+
+    [Test]
+    public void Light_and_dark_costs_count_towards_the_row_cost_and_the_curve()
+    {
+        var dark = new TcgCatalogCardView("duskbat", "Dusk Bat", TcgElement.Dark, TcgRarity.Common, TcgCardType.Creature, 1, 0, 0, 0, 0, 0, 2, 1, 1, TcgKeyword.None, string.Empty, TcgArtKind.None, 0, TcgTargetKind.None);
+        var light = new TcgCatalogCardView("dawnbat", "Dawn Bat", TcgElement.Light, TcgRarity.Common, TcgCardType.Creature, 1, 0, 0, 0, 0, 2, 0, 1, 1, TcgKeyword.None, string.Empty, TcgArtKind.None, 0, TcgTargetKind.None);
+        var catalog = new Dictionary<string, TcgCatalogCardView> { ["duskbat"] = dark, ["dawnbat"] = light };
+        TcgCatalogCardView? LookupCard(string key) => catalog.GetValueOrDefault(key);
+
+        var draft = Draft("duskbat", "dawnbat");
+
+        draft.Rows(LookupCard)
+             .Should()
+             .Equal(
+                 new TcgDeckRow("dawnbat", "Dawn Bat", TcgElement.Light, 3, 1),
+                 new TcgDeckRow("duskbat", "Dusk Bat", TcgElement.Dark, 3, 1));
+        draft.CostCurve(LookupCard).Should().Equal(0, 0, 2, 0, 0, 0);
     }
 
     [Test]

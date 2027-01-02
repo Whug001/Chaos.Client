@@ -20,6 +20,8 @@ public sealed class TcgCollectionStateTests
             0,
             0,
             0,
+            0,
+            0,
             1,
             1,
             TcgKeyword.None,
@@ -81,6 +83,47 @@ public sealed class TcgCollectionStateTests
 
         state.SetTab(TcgBinderTab.All);
         state.Filtered.Should().HaveCount(3);
+    }
+
+    [Test]
+    public void Light_and_dark_tabs_list_only_their_own_cards_and_neutral_lists_none_of_them()
+    {
+        var state = State(
+            Card("f1", TcgElement.Fire, 1),
+            Card("l1", TcgElement.Light, 1),
+            Card("d1", TcgElement.Dark, 1),
+            Card("n1", TcgElement.Neutral, 1));
+
+        state.SetTab(TcgBinderTab.Light);
+        state.Filtered.Select(card => card.Key).Should().Equal("l1");
+
+        state.SetTab(TcgBinderTab.Dark);
+        state.Filtered.Select(card => card.Key).Should().Equal("d1");
+
+        state.SetTab(TcgBinderTab.Neutral);
+        state.Filtered.Select(card => card.Key).Should().Equal("n1");
+
+        state.SetColorFilter(TcgElement.Light);
+        state.Filtered.Should().BeEmpty();
+
+        state.SetTab(TcgBinderTab.All);
+        state.Filtered.Select(card => card.Key).Should().Equal("l1");
+
+        state.SetColorFilter(TcgElement.Dark);
+        state.Filtered.Select(card => card.Key).Should().Equal("d1");
+    }
+
+    [Test]
+    public void Light_and_dark_sort_after_earth_and_before_neutral()
+    {
+        var state = State(
+            Card("n1", TcgElement.Neutral, 1),
+            Card("d1", TcgElement.Dark, 1),
+            Card("l1", TcgElement.Light, 1),
+            Card("e1", TcgElement.Earth, 1),
+            Card("f1", TcgElement.Fire, 1));
+
+        state.Cards.Select(card => card.Key).Should().Equal("f1", "e1", "l1", "d1", "n1");
     }
 
     [Test]
