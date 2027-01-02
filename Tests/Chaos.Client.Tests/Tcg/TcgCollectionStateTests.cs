@@ -86,6 +86,47 @@ public sealed class TcgCollectionStateTests
     }
 
     [Test]
+    public void Light_and_dark_tabs_list_only_their_own_cards_and_neutral_lists_none_of_them()
+    {
+        var state = State(
+            Card("f1", TcgElement.Fire, 1),
+            Card("l1", TcgElement.Light, 1),
+            Card("d1", TcgElement.Dark, 1),
+            Card("n1", TcgElement.Neutral, 1));
+
+        state.SetTab(TcgBinderTab.Light);
+        state.Filtered.Select(card => card.Key).Should().Equal("l1");
+
+        state.SetTab(TcgBinderTab.Dark);
+        state.Filtered.Select(card => card.Key).Should().Equal("d1");
+
+        state.SetTab(TcgBinderTab.Neutral);
+        state.Filtered.Select(card => card.Key).Should().Equal("n1");
+
+        state.SetColorFilter(TcgElement.Light);
+        state.Filtered.Should().BeEmpty();
+
+        state.SetTab(TcgBinderTab.All);
+        state.Filtered.Select(card => card.Key).Should().Equal("l1");
+
+        state.SetColorFilter(TcgElement.Dark);
+        state.Filtered.Select(card => card.Key).Should().Equal("d1");
+    }
+
+    [Test]
+    public void Light_and_dark_sort_after_earth_and_before_neutral()
+    {
+        var state = State(
+            Card("n1", TcgElement.Neutral, 1),
+            Card("d1", TcgElement.Dark, 1),
+            Card("l1", TcgElement.Light, 1),
+            Card("e1", TcgElement.Earth, 1),
+            Card("f1", TcgElement.Fire, 1));
+
+        state.Cards.Select(card => card.Key).Should().Equal("f1", "e1", "l1", "d1", "n1");
+    }
+
+    [Test]
     public void Owned_only_hides_unowned_cards_and_goes_back_to_the_first_page()
     {
         var cards = Enumerable.Range(0, 30).Select(i => Card($"c{i:D2}", TcgElement.Fire, 1)).ToList();
@@ -98,6 +139,29 @@ public sealed class TcgCollectionStateTests
         state.Page.Should().Be(0);
         state.Filtered.Select(card => card.Key).Should().Equal("c05", "c06");
         state.PageText.Should().Be("Page 1 of 1 - Owned 2 of 2");
+    }
+
+    [Test]
+    public void Light_tab_with_owned_only_and_no_light_owned_is_an_empty_first_page()
+    {
+        var state = new TcgCollectionState();
+        state.Apply(Snapshot([Card("l1", TcgElement.Light, 1), Card("f1", TcgElement.Fire, 1)], [new TcgOwnedView("f1", 1, 0)]));
+        state.SetTab(TcgBinderTab.Light);
+        state.SetOwnedOnly(true);
+
+        //the binder pages Filtered, which is Filter(Tab, OwnedOnly) plus the search and filters (none set here)
+        state.Filtered.Should().BeEmpty();
+        state.PageCount.Should().Be(1);
+        state.PageCards.Should().BeEmpty();
+        state.PageText.Should().Be("Page 1 of 1 - Owned 0 of 0");
+
+        //the deck builder pages the same Filter result for its tab with PageCountOf and PageOf
+        var deckCards = state.Filter(TcgBinderTab.Light, ownedOnly: true);
+
+        deckCards.Should().BeEmpty();
+        TcgCollectionState.PageCountOf(deckCards.Count).Should().Be(1);
+        TcgCollectionState.PageOf(deckCards, 0).Should().BeEmpty();
+        state.PageTextOf(deckCards, 0).Should().Be("Page 1 of 1 - Owned 0 of 0");
     }
 
     [Test]

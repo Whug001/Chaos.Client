@@ -106,6 +106,24 @@ public sealed class TcgDeckDraftTests
     }
 
     [Test]
+    public void Light_and_dark_costs_count_towards_the_row_cost_and_the_curve()
+    {
+        var dark = new TcgCatalogCardView("duskbat", "Dusk Bat", TcgElement.Dark, TcgRarity.Common, TcgCardType.Creature, 1, 0, 0, 0, 0, 0, 2, 1, 1, TcgKeyword.None, string.Empty, TcgArtKind.None, 0, TcgTargetKind.None);
+        var light = new TcgCatalogCardView("dawnbat", "Dawn Bat", TcgElement.Light, TcgRarity.Common, TcgCardType.Creature, 1, 0, 0, 0, 0, 2, 0, 1, 1, TcgKeyword.None, string.Empty, TcgArtKind.None, 0, TcgTargetKind.None);
+        var catalog = new Dictionary<string, TcgCatalogCardView> { ["duskbat"] = dark, ["dawnbat"] = light };
+        TcgCatalogCardView? LookupCard(string key) => catalog.GetValueOrDefault(key);
+
+        var draft = Draft("duskbat", "dawnbat");
+
+        draft.Rows(LookupCard)
+             .Should()
+             .Equal(
+                 new TcgDeckRow("dawnbat", "Dawn Bat", TcgElement.Light, 3, 1),
+                 new TcgDeckRow("duskbat", "Dusk Bat", TcgElement.Dark, 3, 1));
+        draft.CostCurve(LookupCard).Should().Equal(0, 0, 2, 0, 0, 0);
+    }
+
+    [Test]
     public void The_first_problem_is_size_then_ownership_then_ready()
     {
         var draft = Draft([..Enumerable.Repeat("imp", 3), ..Enumerable.Range(0, 34).Select(i => $"card{i}")]);
