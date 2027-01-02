@@ -66,6 +66,30 @@ public sealed class TcgBinderLayoutTests
     }
 
     [Test]
+    public void Dust_label_fits_the_largest_count_and_stays_clear_of_the_title_tabs_and_owned_only()
+    {
+        //UILabel pads its text by 1 px on each side, so the text gets DUST_WIDTH - 2
+        TextRenderer.MeasureWidth("Dust: 9,999,999").Should().BeLessThanOrEqualTo(TcgBinderControl.DUST_WIDTH - 2);
+
+        TcgBinderControl.DUST_LEFT.Should().Be(506);
+        TcgBinderControl.DUST_WIDTH.Should().Be(94);
+
+        var dust = new Rectangle(TcgBinderControl.DUST_LEFT, TcgBinderControl.TITLE_TOP, TcgBinderControl.DUST_WIDTH, TextRenderer.CHAR_HEIGHT);
+        var lastTab = TcgBinderControl.TabNames.Length - 1;
+        var lastRight = TcgBinderControl.TabLeft(lastTab) + TcgBinderControl.TabWidth(TcgBinderControl.TabNames[lastTab]);
+        var ownedOnly = new Rectangle(TcgBinderControl.OwnedOnlyLeft, TcgBinderControl.TAB_TOP + 2, TcgBinderControl.OWNED_ONLY_WIDTH, CustomCheckBox.CHECKBOX_SIZE);
+        var tabRow = new Rectangle(TcgBinderControl.TabLeft(0), TcgBinderControl.TAB_TOP, lastRight - TcgBinderControl.TabLeft(0), CustomButton.HEIGHT);
+
+        dust.Right.Should().Be(TcgBinderControl.CONTENT_EDGE);
+        Overlaps(dust, tabRow).Should().BeFalse();
+        Overlaps(dust, ownedOnly).Should().BeFalse();
+
+        //the dust stands beside the centred title, clear of its text
+        var titleRight = (TcgBinderControl.PANEL_WIDTH + TextRenderer.MeasureWidth("Card Binder")) / 2;
+        dust.Left.Should().BeGreaterThanOrEqualTo(titleRight);
+    }
+
+    [Test]
     public void Colour_filter_cycles_through_all_eight_and_back()
     {
         TcgBinderControl.ColorFilters.Should()

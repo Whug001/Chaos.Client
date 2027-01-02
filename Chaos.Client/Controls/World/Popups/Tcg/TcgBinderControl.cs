@@ -60,8 +60,8 @@ public sealed class TcgBinderControl : FramedDialogPanelBase
     private const int STYLE_TOP = 36;
 
     internal const int CONTENT_EDGE = PANEL_WIDTH - LEFT;
-    internal const int DUST_LEFT = 524;
-    internal const int DUST_WIDTH = 76;
+    internal const int DUST_LEFT = 506;
+    internal const int DUST_WIDTH = 94;
     internal const int OWNED_ONLY_WIDTH = 86;
     internal const int TAB_GAP = 3;
     internal const int TAB_MIN_WIDTH = 40;

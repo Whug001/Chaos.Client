@@ -142,6 +142,29 @@ public sealed class TcgCollectionStateTests
     }
 
     [Test]
+    public void Light_tab_with_owned_only_and_no_light_owned_is_an_empty_first_page()
+    {
+        var state = new TcgCollectionState();
+        state.Apply(Snapshot([Card("l1", TcgElement.Light, 1), Card("f1", TcgElement.Fire, 1)], [new TcgOwnedView("f1", 1, 0)]));
+        state.SetTab(TcgBinderTab.Light);
+        state.SetOwnedOnly(true);
+
+        //the binder pages Filtered, which is Filter(Tab, OwnedOnly) plus the search and filters (none set here)
+        state.Filtered.Should().BeEmpty();
+        state.PageCount.Should().Be(1);
+        state.PageCards.Should().BeEmpty();
+        state.PageText.Should().Be("Page 1 of 1 - Owned 0 of 0");
+
+        //the deck builder pages the same Filter result for its tab with PageCountOf and PageOf
+        var deckCards = state.Filter(TcgBinderTab.Light, ownedOnly: true);
+
+        deckCards.Should().BeEmpty();
+        TcgCollectionState.PageCountOf(deckCards.Count).Should().Be(1);
+        TcgCollectionState.PageOf(deckCards, 0).Should().BeEmpty();
+        state.PageTextOf(deckCards, 0).Should().Be("Page 1 of 1 - Owned 0 of 0");
+    }
+
+    [Test]
     public void Search_and_filters_apply_before_paging()
     {
         var cards = Enumerable.Range(0, 14)
