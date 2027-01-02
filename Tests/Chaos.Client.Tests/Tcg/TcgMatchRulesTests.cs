@@ -22,6 +22,27 @@ public sealed class TcgMatchRulesTests
     }
 
     [Test]
+    public void Light_symbols_need_light_gems_and_the_generic_part_takes_any()
+    {
+        var sunbeam = Card("sunbeam", TcgCardType.Creature, generic: 1, light: 2);
+
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Fire), Mana(2, TcgElement.Fire), Mana(3, TcgElement.Fire)], sunbeam, 0).Should().BeFalse();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Light), Mana(2, TcgElement.Light)], sunbeam, 0).Should().BeFalse();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Light), Mana(2, TcgElement.Light), Mana(3, TcgElement.Fire)], sunbeam, 0).Should().BeTrue();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Light), Mana(2, TcgElement.Fire), Mana(3, TcgElement.Water)], sunbeam, 0).Should().BeFalse();
+    }
+
+    [Test]
+    public void A_dark_and_fire_card_needs_one_gem_of_each()
+    {
+        var eclipse = Card("eclipse", TcgCardType.Creature, fire: 1, dark: 1);
+
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Fire), Mana(2, TcgElement.Dark)], eclipse, 0).Should().BeTrue();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Fire), Mana(2, TcgElement.Fire)], eclipse, 0).Should().BeFalse();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Dark), Mana(2, TcgElement.Dark)], eclipse, 0).Should().BeFalse();
+    }
+
+    [Test]
     public void Tapped_mana_does_not_pay()
         => TcgMatchRules.CanPay([Mana(1, TcgElement.Fire, tapped: true), Mana(2, TcgElement.Fire)], Catalog["bear"], 0).Should().BeFalse();
 
@@ -166,5 +187,7 @@ public sealed class TcgMatchRulesTests
         TcgMatchRules.CostText(Card("pyro", TcgCardType.Instant, fire: 1)).Should().Be("1 Fire");
         TcgMatchRules.CostText(Catalog["bear"], 2).Should().Be("1 Fire + 3 any");
         TcgMatchRules.CostText(Card("free", TcgCardType.Creature)).Should().Be("nothing");
+        TcgMatchRules.CostText(Card("sunbeam", TcgCardType.Creature, generic: 1, light: 2)).Should().Be("2 Light + 1 any");
+        TcgMatchRules.CostText(Card("eclipse", TcgCardType.Creature, fire: 1, dark: 1)).Should().Be("1 Fire + 1 Dark");
     }
 }

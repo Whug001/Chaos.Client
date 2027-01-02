@@ -250,6 +250,8 @@ public sealed class TcgCardFace : UIElement
             TcgElement.Water => new Color(44, 96, 180),
             TcgElement.Wind  => new Color(104, 168, 104),
             TcgElement.Earth => new Color(140, 100, 56),
+            TcgElement.Light => new Color(214, 184, 96),
+            TcgElement.Dark  => new Color(112, 52, 112),
             _                => new Color(130, 130, 130)
         };
 
@@ -322,6 +324,8 @@ public sealed class TcgCardFace : UIElement
         x = LayOutElement(card.Water, TcgElement.Water, x, pip, text, pipAt);
         x = LayOutElement(card.Wind, TcgElement.Wind, x, pip, text, pipAt);
         x = LayOutElement(card.Earth, TcgElement.Earth, x, pip, text, pipAt);
+        x = LayOutElement(card.Light, TcgElement.Light, x, pip, text, pipAt);
+        x = LayOutElement(card.Dark, TcgElement.Dark, x, pip, text, pipAt);
 
         return x;
     }

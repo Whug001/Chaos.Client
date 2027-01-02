@@ -16,7 +16,7 @@ public static class TcgMatchRules
     public const int MAX_TRAPS = 3;
     public const int WARD_TAX = 2;
 
-    private static readonly TcgElement[] Elements = [TcgElement.Fire, TcgElement.Water, TcgElement.Wind, TcgElement.Earth];
+    private static readonly TcgElement[] Elements = [TcgElement.Fire, TcgElement.Water, TcgElement.Wind, TcgElement.Earth, TcgElement.Light, TcgElement.Dark];
 
     public static int PlayerTarget(TcgSeat seat) => seat == TcgSeat.A ? -1 : -2;
 
@@ -194,6 +194,12 @@ public static class TcgMatchRules
         if (card.Earth > 0)
             parts.Add($"{card.Earth} Earth");
 
+        if (card.Light > 0)
+            parts.Add($"{card.Light} Light");
+
+        if (card.Dark > 0)
+            parts.Add($"{card.Dark} Dark");
+
         var generic = card.Generic + extraGeneric;
 
         if (generic > 0)
@@ -217,6 +223,8 @@ public static class TcgMatchRules
             TcgElement.Water => card.Water,
             TcgElement.Wind  => card.Wind,
             TcgElement.Earth => card.Earth,
+            TcgElement.Light => card.Light,
+            TcgElement.Dark  => card.Dark,
             _                => 0
         };
 }
