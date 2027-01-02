@@ -11,9 +11,169 @@ namespace Chaos.Client.Controls.World.Popups.Tcg.Match;
 
 public sealed partial class TcgMatchWindow
 {
+    private TcgDiscardListView DiscardList = null!;
+    private UIElement DiscardDismiss = null!;
+    private TcgDisplayArgs? DiscardSeenBoard;
+    private IReadOnlyList<string>? DiscardShownPile;
+    private Point? DiscardPointer;
     private bool? HoverDiscard;
     private TcgCardFace? DiscardFace;
     private static readonly Color DiscardGold = new(165, 130, 49);
+
+    //A UIElement lets moves bubble to the window. A panel would absorb outside clicks before they could dismiss the list.
+    private sealed class DiscardDismissView(TcgMatchWindow window) : UIElement
+    {
+        public override void OnClick(ClickEvent e)
+        {
+            //Capture survives a prompt closing the list between press and release.
+            window.CloseDiscardList();
+            e.Handled = true;
+        }
+
+        public override void OnMouseDown(MouseDownEvent e)
+        {
+            if (e.Button == MouseButton.Right)
+                window.CloseDiscardList();
+            e.Handled = true;
+        }
+    }
+
+    private void InitializeDiscards()
+    {
+        DiscardDismiss = new DiscardDismissView(this) { Width = Width, Height = Height, ZIndex = 3, Visible = false };
+        DiscardList = new TcgDiscardListView(Creatures, Catalog.Get) { ZIndex = 4 };
+        DiscardList.Scrolled += HoverDiscardList;
+        DiscardList.VisibilityChanged += visible =>
+        {
+            DiscardDismiss.Visible = visible;
+            if (!visible)
+                ClearDiscardHover();
+        };
+        AddChild(DiscardDismiss);
+        AddChild(DiscardList);
+    }
+
+    private void CloseDiscardList() => DiscardList.Close();
+
+    private void ResetDiscardList()
+    {
+        CloseDiscardList();
+        DiscardSeenBoard = null;
+    }
+
+    private void ClearDiscardHover()
+    {
+        DiscardPointer = null;
+        DiscardShownPile = null;
+        HoverDiscard = null;
+        HoverHandId = 0;
+        HoverCreatureId = 0;
+        HoverKey = null;
+        HoverPrinting = TcgPrinting.Normal;
+        ShowBigCard(null, TcgPrinting.Normal);
+    }
+
+    private bool HandleDiscardClick(ClickEvent e)
+    {
+        if (DiscardList.Visible)
+        {
+            CloseDiscardList();
+            e.Handled = true;
+            return true;
+        }
+
+        var board = Queue.ShownBoard ?? State.Latest;
+        if ((board is null) || (TcgMatchLayout.DiscardAt(e.ScreenX - ScreenX, e.ScreenY - ScreenY) is not { } yours))
+            return false;
+        var seat = yours ? board.YourSeat : TcgMatchRules.Other(board.YourSeat);
+        if (!TcgDiscardPile.CanOpen(board, Input.Mode, seat))
+            return false;
+
+        if (Input.Mode == TcgInputMode.CardMenu)
+        {
+            Input.Cancel();
+            SyncCardMenu();
+        }
+        ClearDiscardHover();
+        var player = board.Players[(int)seat];
+        DiscardShownPile = player.Graveyard;
+        DiscardList.Open(seat, TcgDiscardPile.Title(player.Name, yours && !State.Spectating), player.Graveyard);
+        e.Handled = true;
+        return true;
+    }
+
+    private bool HandleDiscardMouseDown(MouseDownEvent e)
+    {
+        if (!DiscardList.Visible)
+            return false;
+        if (e.Button == MouseButton.Right)
+            CloseDiscardList();
+        e.Handled = true;
+        return true;
+    }
+
+    private bool HandleDiscardDrag(DragStartEvent e)
+    {
+        if (!DiscardList.Visible)
+            return false;
+        e.Payload = null;
+        e.Handled = true;
+        return true;
+    }
+
+    private bool HandleDiscardKey(KeyDownEvent e)
+    {
+        if (!DiscardList.Visible || (e.Keycode != Keycode.Escape) || SayBox.IsFocused)
+            return false;
+        CloseDiscardList();
+        e.Handled = true;
+        return true;
+    }
+
+    private bool HandleDiscardMove(MouseMoveEvent e)
+    {
+        if (!DiscardList.Visible)
+            return false;
+        HoverDiscardList(e.ScreenX, e.ScreenY);
+        return true;
+    }
+
+    private void HoverDiscardList(int screenX, int screenY)
+    {
+        DiscardPointer = new Point(screenX, screenY);
+        HoverDiscard = null;
+        HoverHandId = 0;
+        HoverCreatureId = 0;
+        HoverKey = DiscardList.KeyAt(screenX, screenY);
+        HoverPrinting = TcgPrinting.Normal;
+        ShowBigCard(HoverKey, HoverPrinting);
+        SyncDiscardPrinting();
+    }
+
+    private void SyncDiscardList()
+    {
+        var before = DiscardSeenBoard;
+        var latest = State.Latest;
+        DiscardSeenBoard = latest;
+        if (!DiscardList.Visible)
+            return;
+        var shown = Queue.ShownBoard ?? latest;
+        if ((State.Ended is not null) || (latest is null) || (shown is null) || (shown.Players.Count < 2)
+            || (shown.Players[(int)DiscardList.Seat].Graveyard.Count == 0)
+            || TcgDiscardPile.AsksYouAnew(before, latest, Catalog.Get))
+        {
+            CloseDiscardList();
+            return;
+        }
+        var pile = shown.Players[(int)DiscardList.Seat].Graveyard;
+        DiscardList.SetPile(pile);
+        if (!ReferenceEquals(DiscardShownPile, pile))
+        {
+            DiscardShownPile = pile;
+            if (DiscardPointer is { } pointer)
+                HoverDiscardList(pointer.X, pointer.Y);
+        }
+    }
 
     private void DrawDiscards(SpriteBatch batch, TcgDisplayArgs board)
     {
@@ -77,7 +237,7 @@ public sealed partial class TcgMatchWindow
     private void SyncDiscardPrinting()
     {
         //Graveyards carry keys only, even when an ante with the same key is foil.
-        if ((HoverDiscard is not null) && (HoverKey is not null))
+        if (((HoverDiscard is not null) || DiscardList.Visible) && (HoverKey is not null))
         {
             BigCard.Style = TcgCardStyle.Normal;
             BigCard.Foil = false;

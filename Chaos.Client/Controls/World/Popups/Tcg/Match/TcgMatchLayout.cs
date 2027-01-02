@@ -58,6 +58,13 @@ public static class TcgMatchLayout
     public static readonly Rectangle StopWatching = new(366, 336, 80, 16);
     public static readonly Rectangle WatchingLine = new(104, 336, 158, 14);
 
+    public static readonly Rectangle DiscardList = new(30, 84, 410, 224);
+    public static readonly Rectangle DiscardClose = new(390, 5, 14, 14);
+    public static readonly Rectangle DiscardTrack = new(403, 24, 4, 174);
+
+    public static Rectangle DiscardSlot(int index)
+        => new(10 + ((index % 6) * 66), 24 + ((index / 6) * 90), 60, 84);
+
     public static Rectangle DiscardPile(bool yours) => yours ? new Rectangle(402, 236, 60, 84) : new Rectangle(8, 80, 60, 84);
 
     public static Rectangle DiscardReach(bool yours)

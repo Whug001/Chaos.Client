@@ -117,6 +117,7 @@ public sealed partial class TcgMatchWindow : UIPanel
         AddChild(ManaButton);
         AddChild(YesButton);
         AddChild(NoButton);
+        InitializeDiscards();
     }
 
     public TcgMatchState State { get; }
@@ -155,7 +156,10 @@ public sealed partial class TcgMatchWindow : UIPanel
         var isNew = !string.Equals(previousId, update.MatchId, StringComparison.Ordinal);
 
         if (isNew)
+        {
             ResetAutoPass();
+            ResetDiscardList();
+        }
 
         if ((previous is null)
             || !string.Equals(previous.MatchId, update.MatchId, StringComparison.Ordinal)
@@ -183,6 +187,7 @@ public sealed partial class TcgMatchWindow : UIPanel
         }
 
         Input.Sync(update);
+        SyncDiscardList();
 
         if (!Visible)
         {
@@ -205,6 +210,7 @@ public sealed partial class TcgMatchWindow : UIPanel
         if ((State.Latest is not null) && !string.Equals(State.Latest.MatchId, close.MatchId, StringComparison.Ordinal))
             return;
 
+        CloseDiscardList();
         State.End(close, CardName);
         Queue.Clear(State.Latest);
 
@@ -214,6 +220,7 @@ public sealed partial class TcgMatchWindow : UIPanel
 
     public void Hide()
     {
+        CloseDiscardList();
         if (!Visible)
             return;
 
@@ -249,6 +256,7 @@ public sealed partial class TcgMatchWindow : UIPanel
     public override void Update(GameTime gameTime)
     {
         Queue.Advance(gameTime.ElapsedGameTime.TotalMilliseconds);
+        SyncDiscardList();
         SyncAutoPass(gameTime.ElapsedGameTime.TotalMilliseconds);
         PlayQueuedSound();
         SyncDecisionTick();
@@ -338,6 +346,9 @@ public sealed partial class TcgMatchWindow : UIPanel
 
     public override void OnMouseMove(MouseMoveEvent e)
     {
+        if (HandleDiscardMove(e))
+            return;
+
         var x = e.ScreenX - ScreenX;
         var y = e.ScreenY - ScreenY;
 
@@ -357,6 +368,9 @@ public sealed partial class TcgMatchWindow : UIPanel
 
     public override void OnKeyDown(KeyDownEvent e)
     {
+        if (HandleDiscardKey(e))
+            return;
+
         if (State.Spectating)
         {
             if (e.Keycode == Keycode.Escape)
