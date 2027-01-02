@@ -202,6 +202,63 @@ public sealed class TcgMatchEventQueueTests
     }
 
     [Test]
+    [Arguments(TcgEventType.DeathEffect, 600)]
+    [Arguments(TcgEventType.Recalled, 600)]
+    [Arguments(TcgEventType.Revived, 400)]
+    [Arguments(TcgEventType.LifeLost, 600)]
+    public void The_Light_and_Dark_events_play_for_their_full_time(TcgEventType type, int milliseconds)
+    {
+        TcgMatchEventQueue.DurationMs(type).Should().Be(milliseconds);
+
+        var queue = new TcgMatchEventQueue();
+        queue.Enqueue(Board(type));
+
+        queue.Current.Should().NotBeNull();
+        queue.Advance(milliseconds - 1);
+        queue.Current.Should().NotBeNull();
+        queue.Advance(1);
+        queue.Current.Should().BeNull();
+    }
+
+    [Test]
+    public void A_lasting_boost_plays_for_whatever_time_the_server_gives_it()
+    {
+        //the server duration is still moving (0 in this worktree, 300 in the plan): play it for exactly that long once it is set
+        var duration = TcgMatchEventQueue.DurationMs(TcgEventType.LastingPumped);
+        var queue = new TcgMatchEventQueue();
+        queue.Enqueue(Board(TcgEventType.LastingPumped));
+
+        if (duration == 0)
+        {
+            queue.Current.Should().BeNull();
+
+            return;
+        }
+
+        queue.Current.Should().NotBeNull();
+        queue.Advance(duration - 1);
+        queue.Current.Should().NotBeNull();
+        queue.Advance(1);
+        queue.Current.Should().BeNull();
+    }
+
+    [Test]
+    public void Overflow_keeps_death_effects_and_lost_life()
+    {
+        var queue = new TcgMatchEventQueue();
+        queue.Enqueue(Board(TcgEventType.Blocked, TcgEventType.LifeLost, TcgEventType.DeathEffect));
+
+        foreach (var _ in Enumerable.Range(0, 5))
+            queue.Enqueue(Board(TcgEventType.Attacked, TcgEventType.Attacked, TcgEventType.Attacked));
+
+        queue.Waiting.Should().BeLessThanOrEqualTo(TcgMatchEventQueue.MAX_WAITING);
+
+        var played = Drain(queue);
+        played.Should().Contain(TcgEventType.LifeLost);
+        played.Should().Contain(TcgEventType.DeathEffect);
+    }
+
+    [Test]
     public void Clear_shows_the_newest_board_at_once()
     {
         var queue = new TcgMatchEventQueue();

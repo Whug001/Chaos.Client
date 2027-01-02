@@ -315,11 +315,11 @@ public sealed partial class TcgMatchWindow
                     continue;
 
                 var view = creatures[index];
-                var control = past.LastOrDefault(e => (e.Type == TcgEventType.ControlChanged) && (e.TargetId == id));
-                var yours = (control?.Seat ?? seat) == playing.YourSeat;
-                var slot = control is null
+                var controlSeat = FreshControlSeat(past, id);
+                var yours = (controlSeat ?? seat) == playing.YourSeat;
+                var slot = controlSeat is null
                     ? DrawFeet(playing, Input, id, yours, index, creatures.Count)
-                    : ControlChangeFeet(playing, Input, id, control.Seat);
+                    : ControlChangeFeet(playing, Input, id, controlSeat.Value);
                 var feet = new Point(ScreenX + slot.X, ScreenY + slot.Y);
                 var tint = view.Tapped ? TappedTint : Color.White;
 

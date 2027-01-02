@@ -44,6 +44,10 @@ public static class TcgSounds
             TcgEventType.PlayerDamaged     => PLAYER_DAMAGED,
             TcgEventType.CreatureDestroyed => CREATURE_DESTROYED,
             TcgEventType.ControlChanged    => TRAP_REVEALED,
+            TcgEventType.DeathEffect       => SPELL_PLAYED,
+            TcgEventType.Recalled          => CARD_DRAWN,
+            TcgEventType.Revived           => SPELL_PLAYED,
+            TcgEventType.LifeLost          => PLAYER_DAMAGED,
             _                              => null
         };
 

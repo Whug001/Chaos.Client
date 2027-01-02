@@ -61,6 +61,9 @@ public sealed class TcgMatchInput(Func<string, TcgCatalogCardView?> lookup)
                 Picked.Clear();
             else
                 Picked.RemoveAll(id => !board.Players[(int)board.YourSeat].Mana.Exists(m => (m.Id == id) && !m.Tapped));
+
+            //a chosen attacker that died is forgotten, so the same id coming back can be picked again
+            ChosenAttackers.RemoveAll(id => !board.Players[(int)board.YourSeat].Battlefield.Exists(c => c.Id == id));
         }
 
         //a refused damage order was never applied: let that attacker be ordered again

@@ -20,6 +20,8 @@ public sealed class TcgCollectionStateTests
             0,
             0,
             0,
+            0,
+            0,
             1,
             1,
             TcgKeyword.None,
