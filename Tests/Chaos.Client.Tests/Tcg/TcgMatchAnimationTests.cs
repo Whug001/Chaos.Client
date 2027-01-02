@@ -294,6 +294,60 @@ public sealed class TcgMatchAnimationTests
     }
 
     [Test]
+    public void A_creature_that_entered_this_update_is_looked_up_on_the_playing_board_first()
+    {
+        var shown = TcgMatchFixtures.Board(theirs: [TcgMatchFixtures.Creature(9, "bear")]);
+        var playing = TcgMatchFixtures.Board(mine: [TcgMatchFixtures.Creature(9, "bear")]);
+        var entered = new TcgEventView(TcgEventType.CreatureEntered, TcgSeat.B, 9, 0, 0, "bear");
+        var revived = new TcgEventView(TcgEventType.CreatureEntered, TcgSeat.A, 9, 0, 0, "bear");
+        var destroyed = new TcgEventView(TcgEventType.CreatureDestroyed, TcgSeat.B, 0, 9, 0, "bear");
+        var attacked = new TcgEventView(TcgEventType.Attacked, TcgSeat.A, 9, -1, 0, "");
+
+        //the creature that just came back died on the shown board, possibly on the other side
+        TcgMatchWindow.CreatureBoards(entered, [], 9, shown, playing).Should().Equal(playing, shown);
+        TcgMatchWindow.CreatureBoards(attacked, [entered], 9, shown, playing).Should().Equal(playing, shown);
+        TcgMatchWindow.CreatureBoards(null, [destroyed, revived], 9, shown, playing).Should().Equal(playing, shown);
+
+        TcgMatchWindow.CreatureBoards(attacked, [], 9, shown, playing).Should().Equal(shown, playing);
+        TcgMatchWindow.CreatureBoards(attacked, [attacked], 9, shown, playing).Should().Equal(shown, playing);
+        TcgMatchWindow.CreatureBoards(entered, [], 8, shown, playing).Should().Equal(shown, playing);
+        TcgMatchWindow.CreatureBoards(null, [], 9, shown, playing).Should().Equal(shown, playing);
+    }
+
+    [Test]
+    public void Draw_fresh_takes_its_side_from_the_seat_after_the_last_enter()
+    {
+        var changedSides = new List<TcgEventView>
+        {
+            new(TcgEventType.ControlChanged, TcgSeat.A, 4, 9, 0, "bear"),
+            new(TcgEventType.CreatureDestroyed, TcgSeat.A, 0, 9, 0, "bear"),
+            new(TcgEventType.CreatureEntered, TcgSeat.B, 9, 0, 0, "bear")
+        };
+
+        //revived by its owner on the new board: the earlier control change must not move it
+        TcgMatchWindow.FreshSeat(changedSides, 9, TcgSeat.B, TcgSeat.A)
+                      .Should().Be((TcgSeat.B, false, false));
+
+        var changedAfterEnter = new List<TcgEventView>
+        {
+            new(TcgEventType.CreatureEntered, TcgSeat.B, 9, 0, 0, "bear"),
+            new(TcgEventType.ControlChanged, TcgSeat.A, 4, 9, 0, "bear")
+        };
+
+        TcgMatchWindow.FreshSeat(changedAfterEnter, 9, TcgSeat.B, TcgSeat.A)
+                      .Should().Be((TcgSeat.A, true, true));
+
+        TcgMatchWindow.FreshSeat([], 9, TcgSeat.A, TcgSeat.A).Should().Be((TcgSeat.A, true, false));
+        TcgMatchWindow.FreshSeat([], 9, TcgSeat.B, TcgSeat.A).Should().Be((TcgSeat.B, false, false));
+        TcgMatchWindow.FreshSeat([], 9, TcgSeat.B, TcgSeat.B).Should().Be((TcgSeat.B, true, false));
+
+        var otherCreature = new List<TcgEventView> { new(TcgEventType.ControlChanged, TcgSeat.A, 4, 8, 0, "bear") };
+
+        TcgMatchWindow.FreshSeat(otherCreature, 9, TcgSeat.B, TcgSeat.A)
+                      .Should().Be((TcgSeat.B, false, false));
+    }
+
+    [Test]
     public void The_new_events_draw_no_battlefield_creature_themselves()
     {
         foreach (var type in new[]

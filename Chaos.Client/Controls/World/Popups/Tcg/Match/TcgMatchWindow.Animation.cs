@@ -129,6 +129,30 @@ public sealed partial class TcgMatchWindow
         return seat;
     }
 
+    /// <summary>
+    ///     The boards in the order <c>TryFindCreature</c> searches them: the playing board first when the creature
+    /// entered in this update, because only the new board knows where a revived creature stands.
+    /// </summary>
+    internal static TcgDisplayArgs?[] CreatureBoards(TcgEventView? current, IEnumerable<TcgEventView> past, int id, TcgDisplayArgs? shown, TcgDisplayArgs? playing)
+        => EnteredNow(current, past, id) ? [playing, shown] : [shown, playing];
+
+    /// <summary>
+    ///     Where <c>DrawFresh</c> draws a fresh creature: the last control change after its last enter, or the seat it
+    /// was found on when there is none. <c>Yours</c> follows that seat, and the control-change feet are used only
+    /// when a control change after the enter moved it.
+    /// </summary>
+    internal static (TcgSeat Seat, bool Yours, bool FromControlChange) FreshSeat(
+        IEnumerable<TcgEventView> past,
+        int id,
+        TcgSeat foundSeat,
+        TcgSeat yourSeat)
+    {
+        var controlSeat = FreshControlSeat(past, id);
+        var seat = controlSeat ?? foundSeat;
+
+        return (seat, seat == yourSeat, controlSeat is not null);
+    }
+
     public static TcgBoardCreature.Pose AttackPose(float p) => p >= 0.7f ? TcgBoardCreature.Pose.Attack : TcgBoardCreature.Pose.Walk;
 
     /// <summary>Attack run: start to the midline, then to the target, holding there while striking.</summary>
@@ -580,12 +604,7 @@ public sealed partial class TcgMatchWindow
         if (id == 0)
             return false;
 
-        //a creature that entered in this update stands only on the playing board; a revived one died on the shown board
-        var boards = EnteredNow(Queue.Current, Queue.PastEvents, id)
-            ? new[] { Queue.PlayingBoard, Queue.ShownBoard }
-            : new[] { Queue.ShownBoard, Queue.PlayingBoard };
-
-        foreach (var board in boards)
+        foreach (var board in CreatureBoards(Queue.Current, Queue.PastEvents, id, Queue.ShownBoard, Queue.PlayingBoard))
         {
             if (board is null)
                 continue;

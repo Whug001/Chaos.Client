@@ -43,6 +43,38 @@ public sealed class TcgMatchRulesTests
     }
 
     [Test]
+    public void A_neutral_gem_pays_the_generic_part_of_a_light_card()
+    {
+        var sunbeam = Card("sunbeam", TcgCardType.Creature, generic: 1, light: 2);
+
+        //the neutral gem pays the 1 generic; it does not count as a Light symbol
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Light), Mana(2, TcgElement.Light), Mana(3, TcgElement.Neutral)], sunbeam, 0).Should().BeTrue();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Light), Mana(2, TcgElement.Neutral), Mana(3, TcgElement.Neutral)], sunbeam, 0).Should().BeFalse();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Neutral), Mana(2, TcgElement.Neutral), Mana(3, TcgElement.Neutral)], sunbeam, 0).Should().BeFalse();
+    }
+
+    [Test]
+    public void The_ward_tax_applies_to_a_dark_card()
+    {
+        var darkBolt = Card("darkbolt", TcgCardType.Instant, dark: 1, target: TcgTargetKind.EnemyCreature);
+        var board = Board(mana: [Mana(1, TcgElement.Dark), Mana(2, TcgElement.Fire), Mana(3, TcgElement.Water)], theirs: [Creature(9, "golem")]);
+
+        //1 Dark for the card and any 2 gems for the tax
+        TcgMatchRules.LegalTargets(board, darkBolt, Lookup).Should().Equal(9);
+        TcgMatchRules.CanPay(board.Players[0].Mana, darkBolt, TcgMatchRules.WARD_TAX).Should().BeTrue();
+
+        board.Players[0].Mana.RemoveAt(2);
+
+        TcgMatchRules.LegalTargets(board, darkBolt, Lookup).Should().BeEmpty();
+        TcgMatchRules.CanPay(board.Players[0].Mana, darkBolt, TcgMatchRules.WARD_TAX).Should().BeFalse();
+
+        //enough gems for the card and the tax, but none of them Dark
+        var noDark = Board(mana: [Mana(1, TcgElement.Fire), Mana(2, TcgElement.Water), Mana(3, TcgElement.Earth)], theirs: [Creature(9, "golem")]);
+
+        TcgMatchRules.LegalTargets(noDark, darkBolt, Lookup).Should().BeEmpty();
+    }
+
+    [Test]
     public void Tapped_mana_does_not_pay()
         => TcgMatchRules.CanPay([Mana(1, TcgElement.Fire, tapped: true), Mana(2, TcgElement.Fire)], Catalog["bear"], 0).Should().BeFalse();
 

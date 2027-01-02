@@ -36,6 +36,59 @@ public sealed class TcgMatchArtTests
     }
 
     [Test]
+    public void A_gem_file_with_10_frames_draws_a_square_for_light_and_dark()
+    {
+        //frames 10-13 do not exist yet in a 10-frame file; the old frames 0-9 all do
+        foreach (var element in new[] { TcgElement.Neutral, TcgElement.Fire, TcgElement.Water, TcgElement.Wind, TcgElement.Earth })
+        {
+            TcgMatchWindow.GemNeedsSquare(element, false, 10).Should().BeFalse(element.ToString());
+            TcgMatchWindow.GemNeedsSquare(element, true, 10).Should().BeFalse(element.ToString());
+        }
+
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Light, false, 10).Should().BeTrue();
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Light, true, 10).Should().BeTrue();
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Dark, false, 10).Should().BeTrue();
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Dark, true, 10).Should().BeTrue();
+    }
+
+    [Test]
+    public void A_gem_file_with_11_frames_has_only_lit_light()
+    {
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Light, false, 11).Should().BeFalse();
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Dark, false, 11).Should().BeTrue();
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Light, true, 11).Should().BeTrue();
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Dark, true, 11).Should().BeTrue();
+    }
+
+    [Test]
+    public void A_gem_file_with_12_frames_has_lit_light_and_lit_dark()
+    {
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Light, false, 12).Should().BeFalse();
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Dark, false, 12).Should().BeFalse();
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Light, true, 12).Should().BeTrue();
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Dark, true, 12).Should().BeTrue();
+    }
+
+    [Test]
+    public void A_gem_file_with_13_frames_has_dimmed_light_but_not_dimmed_dark()
+    {
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Light, false, 13).Should().BeFalse();
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Dark, false, 13).Should().BeFalse();
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Light, true, 13).Should().BeFalse();
+        TcgMatchWindow.GemNeedsSquare(TcgElement.Dark, true, 13).Should().BeTrue();
+    }
+
+    [Test]
+    public void A_gem_file_with_14_frames_has_every_gem()
+    {
+        foreach (var element in Enum.GetValues<TcgElement>())
+        {
+            TcgMatchWindow.GemNeedsSquare(element, false, 14).Should().BeFalse(element.ToString());
+            TcgMatchWindow.GemNeedsSquare(element, true, 14).Should().BeFalse(element.ToString());
+        }
+    }
+
+    [Test]
     public void Every_gem_frame_is_different()
     {
         var frames = Enum.GetValues<TcgElement>()

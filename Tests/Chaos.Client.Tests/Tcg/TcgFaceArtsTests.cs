@@ -104,6 +104,34 @@ public sealed class TcgFaceArtsTests
     }
 
     [Test]
+    public void An_eight_frame_file_has_the_light_frame_but_not_the_dark_one()
+    {
+        //frame 7 is the last frame of an 8-frame file; frame 8 is already past the end
+        TcgFaceArts.FrameIndex(Card(7, element: TcgElement.Light), 8).Should().Be(TcgFaceArts.LIGHT_FRAME);
+        TcgFaceArts.FrameIndex(Card(7, element: TcgElement.Dark), 8).Should().Be(TcgFaceArts.NEUTRAL_FRAME);
+        TcgFaceArts.FrameIndex(Card(7, element: TcgElement.Neutral), 8).Should().Be(TcgFaceArts.NEUTRAL_FRAME);
+    }
+
+    [Test]
+    public void Each_frame_file_falls_back_by_its_own_length()
+    {
+        //the normal, extended and full frame files need not have been updated together
+        var files = Files(
+            ("tcgart007.spf", 6),
+            (TcgFaceArts.FRAME_FILE, 9),
+            (TcgFaceArts.FRAME_X_FILE, 8),
+            (TcgFaceArts.FRAME_F_FILE, 7));
+
+        TcgFaceArts.FrameIndex(Card(7, element: TcgElement.Light), files(TcgFaceArts.FRAME_FILE)).Should().Be(TcgFaceArts.LIGHT_FRAME);
+        TcgFaceArts.FrameIndex(Card(7, element: TcgElement.Light), files(TcgFaceArts.FRAME_X_FILE)).Should().Be(TcgFaceArts.LIGHT_FRAME);
+        TcgFaceArts.FrameIndex(Card(7, element: TcgElement.Light), files(TcgFaceArts.FRAME_F_FILE)).Should().Be(TcgFaceArts.NEUTRAL_FRAME);
+
+        TcgFaceArts.FrameIndex(Card(7, element: TcgElement.Dark), files(TcgFaceArts.FRAME_FILE)).Should().Be(TcgFaceArts.DARK_FRAME);
+        TcgFaceArts.FrameIndex(Card(7, element: TcgElement.Dark), files(TcgFaceArts.FRAME_X_FILE)).Should().Be(TcgFaceArts.NEUTRAL_FRAME);
+        TcgFaceArts.FrameIndex(Card(7, element: TcgElement.Dark), files(TcgFaceArts.FRAME_F_FILE)).Should().Be(TcgFaceArts.NEUTRAL_FRAME);
+    }
+
+    [Test]
     public void A_light_or_dark_mythic_uses_the_mythic_frame()
     {
         TcgFaceArts.FrameIndex(Card(7, TcgRarity.Mythic, TcgElement.Light), 9).Should().Be(TcgFaceArts.MYTHIC_FRAME);

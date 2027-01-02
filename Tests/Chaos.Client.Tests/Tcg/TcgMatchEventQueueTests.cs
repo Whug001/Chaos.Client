@@ -206,6 +206,7 @@ public sealed class TcgMatchEventQueueTests
     [Arguments(TcgEventType.Recalled, 600)]
     [Arguments(TcgEventType.Revived, 400)]
     [Arguments(TcgEventType.LifeLost, 600)]
+    [Arguments(TcgEventType.LastingPumped, 300)]
     public void The_Light_and_Dark_events_play_for_their_full_time(TcgEventType type, int milliseconds)
     {
         TcgMatchEventQueue.DurationMs(type).Should().Be(milliseconds);
@@ -215,28 +216,6 @@ public sealed class TcgMatchEventQueueTests
 
         queue.Current.Should().NotBeNull();
         queue.Advance(milliseconds - 1);
-        queue.Current.Should().NotBeNull();
-        queue.Advance(1);
-        queue.Current.Should().BeNull();
-    }
-
-    [Test]
-    public void A_lasting_boost_plays_for_whatever_time_the_server_gives_it()
-    {
-        //the server duration is still moving (0 in this worktree, 300 in the plan): play it for exactly that long once it is set
-        var duration = TcgMatchEventQueue.DurationMs(TcgEventType.LastingPumped);
-        var queue = new TcgMatchEventQueue();
-        queue.Enqueue(Board(TcgEventType.LastingPumped));
-
-        if (duration == 0)
-        {
-            queue.Current.Should().BeNull();
-
-            return;
-        }
-
-        queue.Current.Should().NotBeNull();
-        queue.Advance(duration - 1);
         queue.Current.Should().NotBeNull();
         queue.Advance(1);
         queue.Current.Should().BeNull();
