@@ -54,6 +54,12 @@ public class RichUILabel : UILabel
         }
     } = [];
 
+    /// <summary>
+    ///     Text that ends the part of the label <see cref="Keywords" /> are looked for in: the line it is on and every line
+    ///     after it have none. Null searches the whole text. Set it before the text.
+    /// </summary>
+    public string? KeywordsEndAt { get; init; }
+
     public RichUILabel() => WordWrap = true;
 
     /// <summary>
@@ -154,11 +160,18 @@ public class RichUILabel : UILabel
         if (lines is null || (Keywords.Count == 0))
             return;
 
-        for (var line = 0; line < lines.Count; line++)
+        var searchedLines = lines.Count;
+
+        if (!string.IsNullOrEmpty(KeywordsEndAt))
+            for (var line = 0; line < searchedLines; line++)
+                if (lines[line].Contains(KeywordsEndAt, StringComparison.OrdinalIgnoreCase))
+                    searchedLines = line;
+
+        for (var line = 0; line < searchedLines; line++)
         {
             //a term the wrapper broke over this line and the next claims both halves before anything else is tried,
             //so the trailing half of "Beag Suain" cannot then match as "Suain" and be explained as the wrong term
-            if ((line + 1) < lines.Count)
+            if ((line + 1) < searchedLines)
                 AddSplitRuns(lines, line);
 
             AddRuns(line, lines[line]);

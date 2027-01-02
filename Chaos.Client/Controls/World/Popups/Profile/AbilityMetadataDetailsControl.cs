@@ -20,6 +20,11 @@ namespace Chaos.Client.Controls.World.Popups.Profile;
 /// </summary>
 public sealed class AbilityMetadataDetailsControl : PrefabPanel
 {
+    /// <summary>
+    ///     How the first line of an ability's requirements begins. The server writes them after the description.
+    /// </summary>
+    private const string REQUIREMENTS_START = "{=vGold Required:";
+
     private static readonly Color UnmetColor = LegendColors.Scarlet;
     private readonly UILabel? ConLabel;
     private readonly RichUILabel DescLabel;
@@ -85,6 +90,10 @@ public sealed class AbilityMetadataDetailsControl : PrefabPanel
             Height = descRect.Height,
             ForegroundColor = LegendColors.White,
             VerticalAlignment = VerticalAlignment.Top,
+
+            //what an ability costs and where it is learned follows its description. An item or a place there can have a
+            //glossary term in its name ("Veltain Guardian's Talon") without meaning it
+            KeywordsEndAt = REQUIREMENTS_START,
 
             //one colour for every glossary term, so the rule reads as "you can hover this" rather than as part of the
             //word it sits under -- the tags are each written in their own colour, and would each mark it differently
