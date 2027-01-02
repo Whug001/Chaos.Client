@@ -723,9 +723,6 @@ public sealed partial class TcgMatchWindow
         if (State.Ended is not null)
             return;
 
-        if (HandleDiscardDrag(e))
-            return;
-
         if (State.Spectating)
             return;
 

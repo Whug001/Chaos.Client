@@ -180,6 +180,7 @@ public sealed class TcgDiscardListViewTests
     {
         var board = Board(decider: TcgSeat.B);
         board.Players[0].Graveyard = ["bear"];
+        board.Players[0].Hand = [new TcgCardView(3, "owl")];
         using var window = Window(board);
         Clip(window);
         var say = InputDispatcher.HitTest(window, 480, 462);
@@ -192,9 +193,14 @@ public sealed class TcgDiscardListViewTests
         InputDispatcher.HitTest(window, 40, 108).Should().BeSameAs(view);
         window.OnMouseMove(new MouseMoveEvent { ScreenX = 40, ScreenY = 108 });
         window.BigCard.Card!.Key.Should().Be("bear");
-        var drag = new DragStartEvent { ScreenX = 40, ScreenY = 108, Button = MouseButton.Left };
-        window.OnDragStart(drag);
-        drag.Payload.Should().BeNull();
+        foreach (var point in new[] { new Point(40, 108), new Point(10, 400) })
+        {
+            var target = InputDispatcher.HitTest(window, point.X, point.Y)!;
+            target.Should().NotBeSameAs(window);
+            var drag = new DragStartEvent { ScreenX = point.X, ScreenY = point.Y, Button = MouseButton.Left, Source = target, Target = target };
+            target.OnDragStart(drag);
+            drag.Payload.Should().BeNull();
+        }
         var outside = InputDispatcher.HitTest(window, 480, 462);
         outside.Should().NotBeSameAs(say);
         var click = new ClickEvent { ScreenX = 480, ScreenY = 462, Button = MouseButton.Left };
@@ -205,6 +211,11 @@ public sealed class TcgDiscardListViewTests
         InputDispatcher.HitTest(window, 480, 462).Should().BeSameAs(say);
         InputDispatcher.HitTest(window, 480, 245).Should().BeSameAs(window);
         InputDispatcher.HitTest(window, 480, 370).Should().BeSameAs(window);
+        var hand = InputDispatcher.HitTest(window, 10, 400)!;
+        hand.Should().BeSameAs(window);
+        var handDrag = new DragStartEvent { ScreenX = 10, ScreenY = 400, Button = MouseButton.Left };
+        hand.OnDragStart(handDrag);
+        handDrag.Payload.Should().Be(3);
     }
 
     [Test]
@@ -280,6 +291,96 @@ public sealed class TcgDiscardListViewTests
     }
 
     [Test]
+    public void Closed_pile_preview_follows_the_shown_top_without_a_mouse_move()
+    {
+        foreach (var yours in new[] { true, false })
+        {
+            var seat = yours ? 0 : 1;
+            var board = Board(decider: TcgSeat.B);
+            board.Players[seat].Graveyard = ["bear"];
+            using var window = Window(board);
+            var pile = TcgMatchLayout.DiscardPile(yours);
+            window.OnMouseMove(new MouseMoveEvent { ScreenX = pile.X + 1, ScreenY = pile.Y + 1 });
+            window.BigCard.Card!.Key.Should().Be("bear");
+            var expected = "bear";
+            foreach (var (keys, top) in new (List<string>, string)[] { (["bear", "owl", "bolt"], "owl"), (["bear", "bolt"], "bear"), (["bolt"], "bolt") })
+            {
+                var next = Board(decider: TcgSeat.B);
+                next.Players[seat].Graveyard = keys;
+                window.State.Apply(next, DateTime.UtcNow, window.CardName);
+                window.Update(new GameTime());
+                window.BigCard.Card!.Key.Should().Be(expected);
+                window.Queue.Clear(next);
+                window.Update(new GameTime());
+                window.BigCard.Card!.Key.Should().Be(top);
+                expected = top;
+            }
+            window.Children.OfType<TcgDiscardListView>().Single().Visible.Should().BeFalse();
+        }
+    }
+
+    [Test]
+    public void Emptying_a_hovered_closed_pile_clears_the_card_and_hover()
+    {
+        foreach (var yours in new[] { true, false })
+        {
+            var seat = yours ? 0 : 1;
+            var board = Board(decider: TcgSeat.B);
+            board.Players[seat].Graveyard = ["bear"];
+            using var window = Window(board);
+            var pile = TcgMatchLayout.DiscardPile(yours);
+            window.OnMouseMove(new MouseMoveEvent { ScreenX = pile.X + 1, ScreenY = pile.Y + 1 });
+            window.BigCard.Card!.Key.Should().Be("bear");
+            window.Queue.Clear(Board(decider: TcgSeat.B));
+            window.Update(new GameTime());
+            window.BigCard.Card.Should().BeNull();
+            var next = Board(decider: TcgSeat.B);
+            next.Players[seat].Graveyard = ["owl"];
+            window.Queue.Clear(next);
+            window.Update(new GameTime());
+            window.BigCard.Card.Should().BeNull();
+        }
+    }
+
+    [Test]
+    public void Changing_a_closed_pile_preserves_hand_creature_and_stack_hover()
+    {
+        var feet = TcgMatchLayout.CreatureSlot(0, 1, true);
+        foreach (var point in new[] { new Point(10, 400), new Point(feet.X, feet.Y - 24), new Point(310, 80) })
+        {
+            var board = Board(decider: TcgSeat.B, mine: [Creature(2, "owl")]);
+            board.Players[0].Hand = [new TcgCardView(3, "owl")];
+            board.Stack = [new TcgStackView(4, "owl", TcgSeat.B, -2, false)];
+            board.Players[0].Graveyard = ["bear"];
+            using var window = Window(board);
+            window.OnMouseMove(new MouseMoveEvent { ScreenX = 410, ScreenY = 240 });
+            window.OnMouseMove(new MouseMoveEvent { ScreenX = point.X, ScreenY = point.Y });
+            window.BigCard.Card!.Key.Should().Be("owl");
+            var next = board with { Players = [board.Players[0] with { Graveyard = ["bolt"] }, board.Players[1]] };
+            window.Queue.Clear(next);
+            window.Update(new GameTime());
+            window.BigCard.Card!.Key.Should().Be("owl");
+        }
+    }
+
+    [Test]
+    public void Emptying_a_hovered_pile_restores_the_response_card()
+    {
+        var board = Board(decision: TcgDecision.Respond, mana: [Mana(1, TcgElement.Fire)]);
+        board.Players[0].Hand = [new TcgCardView(3, "negate")];
+        board.Stack = [new TcgStackView(4, "heal", TcgSeat.B, -2, false)];
+        board.Players[0].Graveyard = ["bear"];
+        using var window = Window(board);
+        window.OnMouseMove(new MouseMoveEvent { ScreenX = 410, ScreenY = 240 });
+        window.BigCard.Card!.Key.Should().Be("bear");
+        var next = board with { Players = [board.Players[0] with { Graveyard = [] }, board.Players[1]] };
+        window.State.Apply(next, DateTime.UtcNow, window.CardName);
+        window.Queue.Clear(next);
+        window.Update(new GameTime());
+        window.BigCard.Card!.Key.Should().Be("heal");
+    }
+
+    [Test]
     public void A_captured_dismiss_click_stays_consumed_if_a_prompt_closed_the_list_before_release()
     {
         var board = Board(decider: TcgSeat.B);
@@ -316,6 +417,26 @@ public sealed class TcgDiscardListViewTests
         view.Visible.Should().BeTrue();
         window.OnKeyDown(new KeyDownEvent { Keycode = Keycode.Escape });
         view.Visible.Should().BeFalse();
+    }
+
+    [Test]
+    public void Window_titles_identify_both_piles_for_players_and_watchers()
+    {
+        foreach (var (spectating, yourTitle) in new[] { (false, "Your discard pile"), (true, "Ana's discard pile") })
+        {
+            var board = Board() with { Spectating = spectating };
+            board.Players[0].Graveyard = ["bear"];
+            board.Players[1].Graveyard = ["owl"];
+            using var window = Window(board);
+            ClickPile(window);
+            var view = window.Children.OfType<TcgDiscardListView>().Single();
+            view.Visible.Should().BeTrue();
+            view.Title.Should().Be(yourTitle);
+            view.Close();
+            window.OnClick(new ClickEvent { Button = MouseButton.Left, ScreenX = 10, ScreenY = 82 });
+            view.Visible.Should().BeTrue();
+            view.Title.Should().Be("Bo's discard pile");
+        }
     }
 
     [Test]

@@ -32,12 +32,10 @@ public sealed class TcgDiscardPileTests
     }
 
     [Test]
-    public void Titles_and_counts_include_watchers_by_name()
+    public void Titles_and_counts_describe_the_pile()
     {
         TcgDiscardPile.Title("Ana", true).Should().Be("Your discard pile");
         TcgDiscardPile.Title("Bo", false).Should().Be("Bo's discard pile");
-        var watcher = Board() with { Spectating = true };
-        TcgDiscardPile.Title("Ana", !watcher.Spectating).Should().Be("Ana's discard pile");
         TcgDiscardPile.CountText(1).Should().Be("1 card");
         TcgDiscardPile.CountText(9).Should().Be("9 cards, newest first");
     }

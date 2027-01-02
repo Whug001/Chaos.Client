@@ -112,15 +112,6 @@ public sealed partial class TcgMatchWindow
         return true;
     }
 
-    private bool HandleDiscardDrag(DragStartEvent e)
-    {
-        if (!DiscardList.Visible)
-            return false;
-        e.Payload = null;
-        e.Handled = true;
-        return true;
-    }
-
     private bool HandleDiscardKey(KeyDownEvent e)
     {
         if (!DiscardList.Visible || (e.Keycode != Keycode.Escape) || SayBox.IsFocused)
@@ -155,9 +146,25 @@ public sealed partial class TcgMatchWindow
         var before = DiscardSeenBoard;
         var latest = State.Latest;
         DiscardSeenBoard = latest;
-        if (!DiscardList.Visible)
-            return;
         var shown = Queue.ShownBoard ?? latest;
+        if (!DiscardList.Visible)
+        {
+            if ((HoverDiscard is { } yours) && (shown is { Players.Count: >= 2 }))
+            {
+                var hoveredPile = shown.Players[(int)(yours ? shown.YourSeat : TcgMatchRules.Other(shown.YourSeat))].Graveyard;
+                if (!ReferenceEquals(DiscardShownPile, hoveredPile))
+                {
+                    DiscardShownPile = hoveredPile;
+                    HoverKey = TcgDiscardPile.TopCard(hoveredPile, Catalog.Get);
+                    HoverPrinting = TcgPrinting.Normal;
+                    if (HoverKey is null)
+                        ClearDiscardHover();
+                    else
+                        ShowBigCard(HoverKey, HoverPrinting);
+                }
+            }
+            return;
+        }
         if ((State.Ended is not null) || (latest is null) || (shown is null) || (shown.Players.Count < 2)
             || (shown.Players[(int)DiscardList.Seat].Graveyard.Count == 0)
             || TcgDiscardPile.AsksYouAnew(before, latest, Catalog.Get))
@@ -251,6 +258,7 @@ public sealed partial class TcgMatchWindow
         var seat = yours ? board.YourSeat : TcgMatchRules.Other(board.YourSeat);
         if (TcgDiscardPile.TopCard(board.Players[(int)seat].Graveyard, Catalog.Get) is not { } key)
             return;
+        DiscardShownPile = board.Players[(int)seat].Graveyard;
         HoverDiscard = yours;
         HoverKey = key;
         HoverPrinting = TcgPrinting.Normal;

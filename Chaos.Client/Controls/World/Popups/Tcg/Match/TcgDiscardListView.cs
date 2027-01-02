@@ -20,7 +20,7 @@ public sealed class TcgDiscardListView : UIElement
     private IReadOnlyList<string>? Pile;
     private List<string> Cards = [];
     private int Fallen = -1;
-    private string Title = string.Empty;
+    public string Title { get; private set; } = string.Empty;
     private string Count = string.Empty;
 
     public TcgDiscardListView(CreatureRenderer creatures, Func<string, TcgCatalogCardView?> lookup)
