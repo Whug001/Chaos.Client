@@ -163,6 +163,9 @@ public sealed class TcgMatchRulesTests
     private static readonly TcgCatalogCardView BloodCard = Card("blood", TcgCardType.Spell, fire: 1, lifeCost: 3);
     private static readonly TcgCatalogCardView RecallNowCard = Card("recallnow", TcgCardType.Instant, fire: 1, needsFallen: true);
     private static readonly TcgCatalogCardView BloodNowCard = Card("bloodnow", TcgCardType.Instant, fire: 1, lifeCost: 3);
+    private static readonly TcgCatalogCardView BloodCreatureCard = Card("bloodmaw", TcgCardType.Creature, fire: 1, lifeCost: 3);
+    private static readonly TcgCatalogCardView BloodTrapCard = Card("bloodtrap", TcgCardType.Trap, fire: 1, lifeCost: 3);
+    private static readonly TcgCatalogCardView GraveTrapCard = Card("gravetrap", TcgCardType.Trap, fire: 1, needsFallen: true);
 
     private static TcgCatalogCardView? PlayLookup(string key)
         => key switch
@@ -171,6 +174,9 @@ public sealed class TcgMatchRulesTests
             "blood"     => BloodCard,
             "recallnow" => RecallNowCard,
             "bloodnow"  => BloodNowCard,
+            "bloodmaw"  => BloodCreatureCard,
+            "bloodtrap" => BloodTrapCard,
+            "gravetrap" => GraveTrapCard,
             _           => Lookup(key)
         };
 
@@ -232,6 +238,51 @@ public sealed class TcgMatchRulesTests
         TcgMatchRules.Play(Responding(20, "bear"), new TcgCardView(6, "recallnow"), PlayLookup, false).CanPlay.Should().BeTrue();
         TcgMatchRules.Play(Responding(3), new TcgCardView(6, "bloodnow"), PlayLookup, false).CanPlay.Should().BeFalse();
         TcgMatchRules.Play(Responding(4), new TcgCardView(6, "bloodnow"), PlayLookup, false).CanPlay.Should().BeTrue();
+    }
+
+    [Test]
+    public void A_life_cost_creature_cannot_take_your_last_life_but_can_always_be_mana()
+    {
+        var atCost = TcgMatchRules.Play(BoardWithLife(3), new TcgCardView(5, "bloodmaw"), PlayLookup, false);
+
+        atCost.CanPlay.Should().BeFalse();
+        atCost.CanMana.Should().BeTrue();
+
+        var aboveCost = TcgMatchRules.Play(BoardWithLife(4), new TcgCardView(5, "bloodmaw"), PlayLookup, false);
+
+        aboveCost.CanPlay.Should().BeTrue();
+        aboveCost.CanMana.Should().BeTrue();
+    }
+
+    [Test]
+    public void Second_seat_cast_checks_read_your_own_life_and_graveyard()
+    {
+        TcgDisplayArgs SecondSeat(int yourLife, int otherLife, string[] yourGraveyard, string[] otherGraveyard)
+        {
+            var board = Board();
+
+            board.YourSeat = TcgSeat.B;
+            board.Decider = TcgSeat.B;
+            board.Players[1].Mana.Add(Mana(1, TcgElement.Fire));
+            board.Players[1].Life = yourLife;
+            board.Players[1].Graveyard.AddRange(yourGraveyard);
+            board.Players[0].Life = otherLife;
+            board.Players[0].Graveyard.AddRange(otherGraveyard);
+
+            return board;
+        }
+
+        TcgMatchRules.Play(SecondSeat(3, 20, [], []), new TcgCardView(5, "blood"), PlayLookup, false).CanPlay.Should().BeFalse();
+        TcgMatchRules.Play(SecondSeat(4, 1, [], []), new TcgCardView(5, "blood"), PlayLookup, false).CanPlay.Should().BeTrue();
+        TcgMatchRules.Play(SecondSeat(20, 20, [], ["bear"]), new TcgCardView(5, "recall"), PlayLookup, false).CanPlay.Should().BeFalse();
+        TcgMatchRules.Play(SecondSeat(20, 20, ["bear"], []), new TcgCardView(5, "recall"), PlayLookup, false).CanPlay.Should().BeTrue();
+    }
+
+    [Test]
+    public void A_trap_is_set_even_when_a_cast_of_it_would_be_refused()
+    {
+        TcgMatchRules.Play(BoardWithLife(3), new TcgCardView(5, "bloodtrap"), PlayLookup, false).CanPlay.Should().BeTrue();
+        TcgMatchRules.Play(BoardWithLife(20), new TcgCardView(5, "gravetrap"), PlayLookup, false).CanPlay.Should().BeTrue();
     }
 
     [Test]

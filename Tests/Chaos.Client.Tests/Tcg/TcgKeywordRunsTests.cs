@@ -118,6 +118,23 @@ public sealed class TcgKeywordRunsTests
         => TcgKeywordRuns.Find("On death: draw a card.").Should().Equal(new TcgKeywordRun(0, 8, "On death"));
 
     [Test]
+    public void Lookalike_words_are_not_keywords()
+    {
+        TcgKeywordRuns.Find("It recalled the fallen creature.").Should().BeEmpty();
+        TcgKeywordRuns.Find("It revived the fallen creature.").Should().BeEmpty();
+        TcgKeywordRuns.Find("Give a creature +1/+1 for goods.").Should().BeEmpty();
+        TcgKeywordRuns.Find("It triggers ondeath.").Should().BeEmpty();
+    }
+
+    [Test]
+    public void Recall_revive_and_for_good_at_sentence_start_are_keywords()
+    {
+        TcgKeywordRuns.Find("Recall your last fallen creature.").Should().Equal(new TcgKeywordRun(0, 6, "Recall"));
+        TcgKeywordRuns.Find("Revive your last fallen creature.").Should().Equal(new TcgKeywordRun(0, 6, "Revive"));
+        TcgKeywordRuns.Find("For good, give a creature +1/+1.").Should().Equal(new TcgKeywordRun(0, 8, "For good"));
+    }
+
+    [Test]
     public void No_lines_means_no_runs()
         => TcgKeywordRuns.FindInLines(Array.Empty<string>()).Should().BeEmpty();
 }
