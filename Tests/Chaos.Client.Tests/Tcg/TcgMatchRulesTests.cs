@@ -159,6 +159,81 @@ public sealed class TcgMatchRulesTests
         TcgMatchRules.AttackersNeedingOrder(board, new HashSet<int> { 1 }).Should().BeEmpty();
     }
 
+    private static readonly TcgCatalogCardView RecallCard = Card("recall", TcgCardType.Spell, fire: 1, needsFallen: true);
+    private static readonly TcgCatalogCardView BloodCard = Card("blood", TcgCardType.Spell, fire: 1, lifeCost: 3);
+    private static readonly TcgCatalogCardView RecallNowCard = Card("recallnow", TcgCardType.Instant, fire: 1, needsFallen: true);
+    private static readonly TcgCatalogCardView BloodNowCard = Card("bloodnow", TcgCardType.Instant, fire: 1, lifeCost: 3);
+
+    private static TcgCatalogCardView? PlayLookup(string key)
+        => key switch
+        {
+            "recall"    => RecallCard,
+            "blood"     => BloodCard,
+            "recallnow" => RecallNowCard,
+            "bloodnow"  => BloodNowCard,
+            _           => Lookup(key)
+        };
+
+    private static TcgDisplayArgs BoardWithLife(int life, params string[] graveyard)
+    {
+        var board = Board(mana: [Mana(1, TcgElement.Fire)]);
+
+        board.Players[0].Life = life;
+        board.Players[0].Graveyard.AddRange(graveyard);
+
+        return board;
+    }
+
+    [Test]
+    public void A_recall_card_needs_a_fallen_creature_but_can_always_be_mana()
+    {
+        TcgMatchRules.CanCast(BoardWithLife(20), RecallCard, PlayLookup).Should().BeFalse();
+        TcgMatchRules.CanCast(BoardWithLife(20, "bolt"), RecallCard, PlayLookup).Should().BeFalse();
+        TcgMatchRules.CanCast(BoardWithLife(20, "bolt", "bear"), RecallCard, PlayLookup).Should().BeTrue();
+
+        var empty = TcgMatchRules.Play(BoardWithLife(20), new TcgCardView(5, "recall"), PlayLookup, false);
+
+        empty.CanPlay.Should().BeFalse();
+        empty.CanMana.Should().BeTrue();
+
+        TcgMatchRules.Play(BoardWithLife(20, "bear"), new TcgCardView(5, "recall"), PlayLookup, false).CanPlay.Should().BeTrue();
+    }
+
+    [Test]
+    public void A_life_cost_card_cannot_take_your_last_life_but_can_always_be_mana()
+    {
+        TcgMatchRules.CanCast(BoardWithLife(2), BloodCard, PlayLookup).Should().BeFalse();
+        TcgMatchRules.CanCast(BoardWithLife(3), BloodCard, PlayLookup).Should().BeFalse();
+        TcgMatchRules.CanCast(BoardWithLife(4), BloodCard, PlayLookup).Should().BeTrue();
+
+        var atThree = TcgMatchRules.Play(BoardWithLife(3), new TcgCardView(5, "blood"), PlayLookup, false);
+
+        atThree.CanPlay.Should().BeFalse();
+        atThree.CanMana.Should().BeTrue();
+
+        TcgMatchRules.Play(BoardWithLife(4), new TcgCardView(5, "blood"), PlayLookup, false).CanPlay.Should().BeTrue();
+    }
+
+    [Test]
+    public void The_cast_checks_also_apply_while_responding()
+    {
+        TcgDisplayArgs Responding(int life, params string[] graveyard)
+        {
+            var board = Board(TcgDecision.Respond, mana: [Mana(1, TcgElement.Fire)]);
+
+            board.Players[0].Life = life;
+            board.Players[0].Graveyard.AddRange(graveyard);
+
+            return board;
+        }
+
+        TcgMatchRules.Play(Responding(20), new TcgCardView(6, "recallnow"), PlayLookup, false).CanPlay.Should().BeFalse();
+        TcgMatchRules.Play(Responding(20, "bolt"), new TcgCardView(6, "recallnow"), PlayLookup, false).CanPlay.Should().BeFalse();
+        TcgMatchRules.Play(Responding(20, "bear"), new TcgCardView(6, "recallnow"), PlayLookup, false).CanPlay.Should().BeTrue();
+        TcgMatchRules.Play(Responding(3), new TcgCardView(6, "bloodnow"), PlayLookup, false).CanPlay.Should().BeFalse();
+        TcgMatchRules.Play(Responding(4), new TcgCardView(6, "bloodnow"), PlayLookup, false).CanPlay.Should().BeTrue();
+    }
+
     [Test]
     public void Describes_a_cost_in_words()
     {

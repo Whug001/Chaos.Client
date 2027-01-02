@@ -180,15 +180,23 @@ public sealed partial class TcgMatchWindow
 
     private TcgDisplayArgs? PlayCacheBoard;
     private bool PlayCacheMana;
+    private int PlayCacheLife;
+    private string PlayCacheGraveyard = string.Empty;
     private readonly Dictionary<int, bool> PlayCache = new();
 
     /// <summary>Whether a hand card can be played or set as mana, cached per board so Draw does not re-run the rules for every card every frame.</summary>
     private bool Playable(TcgDisplayArgs latest, TcgCardView view)
     {
-        if (!ReferenceEquals(latest, PlayCacheBoard) || (State.ManaPlacedThisTurn != PlayCacheMana))
+        var you = latest.Players.Count > (int)latest.YourSeat ? latest.Players[(int)latest.YourSeat] : null;
+        var life = you?.Life ?? 0;
+        var graveyard = you is null ? string.Empty : string.Join(",", you.Graveyard);
+
+        if (!ReferenceEquals(latest, PlayCacheBoard) || (State.ManaPlacedThisTurn != PlayCacheMana) || (life != PlayCacheLife) || (graveyard != PlayCacheGraveyard))
         {
             PlayCacheBoard = latest;
             PlayCacheMana = State.ManaPlacedThisTurn;
+            PlayCacheLife = life;
+            PlayCacheGraveyard = graveyard;
             PlayCache.Clear();
 
             foreach (var card in latest.Players[(int)latest.YourSeat].Hand)

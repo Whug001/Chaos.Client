@@ -56,16 +56,28 @@ public static class TcgMatchRules
         var you = board.Players[(int)board.YourSeat];
 
         if (YouDecide(board, TcgDecision.Respond))
-            return new TcgPlayChoice((card.Type == TcgCardType.Instant) && Affordable(board, card, lookup), false);
+            return new TcgPlayChoice((card.Type == TcgCardType.Instant) && CanCast(board, card, lookup) && Affordable(board, card, lookup), false);
 
         if (!YouDecide(board, TcgDecision.Main))
             return new TcgPlayChoice(false, false);
 
+        //setting a trap is not a cast, so the server does not ask CanCast there either
         var canPlay = card.Type == TcgCardType.Trap
             ? (you.Traps.Count < MAX_TRAPS) && CanPay(you.Mana, card, 0)
-            : Affordable(board, card, lookup);
+            : CanCast(board, card, lookup) && Affordable(board, card, lookup);
 
         return new TcgPlayChoice(canPlay, !manaPlacedThisTurn);
+    }
+
+    /// <summary>False when the server would refuse the card whatever you pay: nothing to bring back, or it would take your last life.</summary>
+    internal static bool CanCast(TcgDisplayArgs board, TcgCatalogCardView card, Func<string, TcgCatalogCardView?> lookup)
+    {
+        var you = board.Players[(int)board.YourSeat];
+
+        if (card.NeedsFallen && !you.Graveyard.Any(key => lookup(key)?.Type == TcgCardType.Creature))
+            return false;
+
+        return (card.LifeCost == 0) || (you.Life > card.LifeCost);
     }
 
     public static List<int> LegalTargets(TcgDisplayArgs board, TcgCatalogCardView card, Func<string, TcgCatalogCardView?> lookup)

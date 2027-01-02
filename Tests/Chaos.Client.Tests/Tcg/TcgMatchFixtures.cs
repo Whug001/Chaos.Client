@@ -13,8 +13,10 @@ internal static class TcgMatchFixtures
         byte generic = 0,
         byte fire = 0,
         TcgTargetKind target = TcgTargetKind.None,
-        TcgKeyword keywords = TcgKeyword.None)
-        => new(key, key, TcgElement.Fire, TcgRarity.Common, type, generic, fire, 0, 0, 0, 0, 0, 2, 2, keywords, "", TcgArtKind.None, 0, target);
+        TcgKeyword keywords = TcgKeyword.None,
+        bool needsFallen = false,
+        int lifeCost = 0)
+        => new(key, key, TcgElement.Fire, TcgRarity.Common, type, generic, fire, 0, 0, 0, 0, 0, 2, 2, keywords, "", TcgArtKind.None, 0, target, NeedsFallen: needsFallen, LifeCost: lifeCost);
 
     internal static readonly Dictionary<string, TcgCatalogCardView> Catalog = new()
     {
