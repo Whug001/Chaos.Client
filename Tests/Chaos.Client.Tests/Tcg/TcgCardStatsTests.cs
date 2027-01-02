@@ -1,5 +1,6 @@
 using Chaos.Client.Controls.World.Popups.Tcg;
 using Chaos.Client.Rendering.Definitions;
+using Chaos.Client.ViewModel;
 using Chaos.DarkAges.Definitions;
 using Chaos.Networking.Entities.Server;
 using FluentAssertions;
@@ -9,7 +10,7 @@ namespace Chaos.Client.Tests;
 
 public sealed class TcgCardStatsTests
 {
-    private static TcgCatalogCardView Card()
+    private static TcgCatalogCardView Card(byte attack = 3, byte health = 12)
         => new(
             "imp",
             "Imp",
@@ -23,8 +24,8 @@ public sealed class TcgCardStatsTests
             0,
             0,
             0,
-            3,
-            12,
+            attack,
+            health,
             TcgKeyword.None,
             string.Empty,
             TcgArtKind.Creature,
@@ -32,53 +33,70 @@ public sealed class TcgCardStatsTests
             TcgTargetKind.None,
             7);
 
-    private static List<(string Text, Color Color, Point At)> Pieces(int scale, bool outlined)
+    private static List<(string Text, Color Color, Point At)> Pieces(
+        int scale,
+        TcgFaceArt art,
+        byte attack = 3,
+        byte health = 12)
     {
         var pieces = new List<(string Text, Color Color, Point At)>();
 
-        TcgCardFace.LayOutStats(Card(), scale, outlined, (text, color, at) => pieces.Add((text, color, at)));
+        TcgCardFace.LayOutStats(Card(attack, health), scale, art, (text, color, at) => pieces.Add((text, color, at)));
 
         return pieces;
     }
 
     [Test]
-    public void Not_outlined_at_1x_is_just_the_two_numbers_at_the_usual_places()
+    [Arguments(TcgFaceArt.Sprite, 1)]
+    [Arguments(TcgFaceArt.Sprite, 2)]
+    [Arguments(TcgFaceArt.Normal, 1)]
+    [Arguments(TcgFaceArt.Normal, 2)]
+    [Arguments(TcgFaceArt.Extended, 1)]
+    [Arguments(TcgFaceArt.Extended, 2)]
+    public void Non_full_faces_are_just_the_two_numbers_at_the_usual_places(TcgFaceArt art, int scale)
     {
-        Pieces(1, false)
+        var attack = new Point(scale == 1 ? 4 : 8, scale == 1 ? 70 : 150);
+        var health = new Point(scale == 1 ? 44 : 100, scale == 1 ? 70 : 150);
+
+        Pieces(scale, art)
             .Should()
             .Equal(
-                ("3", LegendColors.Orange, new Point(4, 70)),
-                ("12", LegendColors.Red, new Point(44, 70)));
+                ("3", LegendColors.Orange, attack),
+                ("12", LegendColors.Red, health));
     }
 
     [Test]
-    public void Not_outlined_at_2x_is_just_the_two_numbers_at_the_usual_places()
+    [Arguments(1)]
+    [Arguments(2)]
+    public void Full_faces_put_eight_black_pieces_around_each_number_first(int scale)
     {
-        Pieces(2, false)
-            .Should()
-            .Equal(
-                ("3", LegendColors.Orange, new Point(8, 150)),
-                ("12", LegendColors.Red, new Point(100, 150)));
-    }
-
-    [Test]
-    public void Outlined_at_1x_puts_eight_black_pieces_around_each_number_first()
-    {
-        var pieces = Pieces(1, true);
+        var pieces = Pieces(scale, TcgFaceArt.Full);
+        var attack = new Point(scale == 1 ? 4 : 8, scale == 1 ? 70 : 150);
+        var health = new Point(scale == 1 ? 44 : 100, scale == 1 ? 70 : 150);
 
         pieces.Should().HaveCount(18);
-        OutlinedAround(pieces, 0, "3", LegendColors.Orange, new Point(4, 70));
-        OutlinedAround(pieces, 9, "12", LegendColors.Red, new Point(44, 70));
+        OutlinedAround(pieces, 0, "3", LegendColors.Orange, attack);
+        OutlinedAround(pieces, 9, "12", LegendColors.Red, health);
     }
 
     [Test]
-    public void Outlined_at_2x_puts_eight_black_pieces_around_each_number_first()
+    [Arguments((byte)5, (byte)7, 1, 50)]
+    [Arguments((byte)5, (byte)7, 2, 106)]
+    [Arguments((byte)9, (byte)123, 1, 38)]
+    [Arguments((byte)9, (byte)123, 2, 94)]
+    public void Given_stats_are_drawn_as_given_and_health_keeps_its_right_edge(
+        byte attack,
+        byte health,
+        int scale,
+        int healthX)
     {
-        var pieces = Pieces(2, true);
+        var pieces = Pieces(scale, TcgFaceArt.Normal, attack, health);
+        var left = new Point(scale == 1 ? 4 : 8, scale == 1 ? 70 : 150);
 
-        pieces.Should().HaveCount(18);
-        OutlinedAround(pieces, 0, "3", LegendColors.Orange, new Point(8, 150));
-        OutlinedAround(pieces, 9, "12", LegendColors.Red, new Point(100, 150));
+        pieces.Should().Equal(
+            (attack.ToString(), LegendColors.Orange, left),
+            (health.ToString(), LegendColors.Red, new Point(healthX, left.Y)));
+        (pieces[1].At.X + (pieces[1].Text.Length * 6)).Should().Be(scale == 1 ? 56 : 112);
     }
 
     private static void OutlinedAround(

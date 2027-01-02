@@ -188,7 +188,7 @@ public sealed class TcgCardFace : UIElement
             DrawText2X(spriteBatch, card, bounds, tint, art == TcgFaceArt.Full);
 
         if (card.Type == TcgCardType.Creature)
-            DrawStats(spriteBatch, card, bounds, tint, art == TcgFaceArt.Full);
+            DrawStats(spriteBatch, card, bounds, tint, art);
 
         if (Foil && Owned)
             DrawTextureFitted(spriteBatch, FoilTexture(spriteBatch, clock), bounds, Color.White);
@@ -461,18 +461,19 @@ public sealed class TcgCardFace : UIElement
         DrawTextureFitted(spriteBatch, texture, dest, tint, flip ? SpriteEffects.FlipHorizontally : SpriteEffects.None);
     }
 
-    private void DrawStats(SpriteBatch spriteBatch, TcgCatalogCardView card, Rectangle bounds, Color tint, bool outlined)
+    private void DrawStats(SpriteBatch spriteBatch, TcgCatalogCardView card, Rectangle bounds, Color tint, TcgFaceArt art)
     {
         LayOutStats(
             card,
             Scale,
-            outlined,
+            art,
             (text, color, at) => DrawTextClipped(spriteBatch, new Vector2(bounds.X + at.X, bounds.Y + at.Y), text, MultiplyTint(color, tint), false));
     }
 
-    /// <summary>Walks the attack and health, calling back for each piece at its offset from the card's top left; outlined puts eight black pieces around each number first.</summary>
-    internal static void LayOutStats(TcgCatalogCardView card, int scale, bool outlined, Action<string, Color, Point> draw)
+    /// <summary>Walks the attack and health, calling back for each piece at its offset from the card's top left; full art puts eight black pieces around each number first.</summary>
+    internal static void LayOutStats(TcgCatalogCardView card, int scale, TcgFaceArt art, Action<string, Color, Point> draw)
     {
+        var outlined = art == TcgFaceArt.Full;
         var y = scale == 1 ? 70 : 150;
         var left = scale == 1 ? 4 : 8;
         var right = scale == 1 ? 56 : 112;
