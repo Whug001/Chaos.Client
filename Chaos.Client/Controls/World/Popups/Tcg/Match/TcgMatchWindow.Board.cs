@@ -194,13 +194,23 @@ public sealed partial class TcgMatchWindow
             DrawRectClipped(batch, marker, ShieldFallback);
     }
 
+    /// <summary>tcggem.spf frame for a mana card. Light and Dark were added at the end so older files keep working.</summary>
+    public static int GemFrame(TcgElement element, bool tapped)
+        => element switch
+        {
+            TcgElement.Light => tapped ? 12 : 10,
+            TcgElement.Dark  => tapped ? 13 : 11,
+            _                => (int)element + (tapped ? TcgMatchArt.DARK_GEM_OFFSET : 0)
+        };
+
     private void DrawGem(SpriteBatch batch, Rectangle row, int index, TcgManaView mana, bool picked = false)
     {
         var slot = TcgMatchLayout.Gem(row, index);
         var at = new Rectangle(ScreenX + slot.X, ScreenY + slot.Y - (picked ? 3 : 0), 16, 16);
-        var frame = (int)mana.Element + (mana.Tapped ? TcgMatchArt.DARK_GEM_OFFSET : 0);
+        var frame = GemFrame(mana.Element, mana.Tapped);
 
-        if (TcgMatchArt.ArtPresent() && (UiRenderer.Instance is { } ui))
+        //a gem file from before Light and Dark has no frames 10-13, so those draw the missing-file square instead
+        if (TcgMatchArt.ArtPresent() && (UiRenderer.Instance is { } ui) && (frame < ui.GetSpfFrameCount(TcgMatchArt.GEM)))
             DrawTextureFitted(batch, ui.GetSpfTexture(TcgMatchArt.GEM, frame), at, Color.White);
         else
             DrawRectClipped(batch, at, mana.Tapped ? DisabledBack : TcgCardFace.ElementColor(mana.Element));

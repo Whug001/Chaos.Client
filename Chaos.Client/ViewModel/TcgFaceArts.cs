@@ -29,6 +29,9 @@ public static class TcgFaceArts
     public const int HALF_OFFSET = 3;
 
     public const int MYTHIC_FRAME = 6;
+    public const int LIGHT_FRAME = 7;
+    public const int DARK_FRAME = 8;
+    public const int NEUTRAL_FRAME = 4;
     public const int PAINTING_EXTENDED = 1;
     public const int PAINTING_FRAMES = 6;
     public const int PAINTING_FULL = 2;
@@ -41,12 +44,22 @@ public static class TcgFaceArts
             TcgElement.Water => 1,
             TcgElement.Wind  => 2,
             TcgElement.Earth => 3,
-            _                => 4
+            TcgElement.Light => LIGHT_FRAME,
+            TcgElement.Dark  => DARK_FRAME,
+            _                => NEUTRAL_FRAME
         };
 
-    /// <summary>The frame for a card: the Mythic frame when the file has it, otherwise its element's.</summary>
+    /// <summary>The frame for a card: the Mythic frame when the file has it, otherwise its element's, otherwise the neutral one.</summary>
     public static int FrameIndex(TcgCatalogCardView card, int frameFileCount)
-        => (card.Rarity == TcgRarity.Mythic) && (frameFileCount > MYTHIC_FRAME) ? MYTHIC_FRAME : ElementFrame(card.Element);
+    {
+        if ((card.Rarity == TcgRarity.Mythic) && (frameFileCount > MYTHIC_FRAME))
+            return MYTHIC_FRAME;
+
+        var frame = ElementFrame(card.Element);
+
+        //game files from before Light and Dark end at the Mythic frame
+        return (frame > MYTHIC_FRAME) && (frame >= frameFileCount) ? NEUTRAL_FRAME : frame;
+    }
 
     /// <summary>The painting's file in setoa.dat, for example tcgart007.spf.</summary>
     public static string PaintingFile(ushort painting) => $"tcgart{painting:D3}.spf";

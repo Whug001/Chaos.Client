@@ -92,6 +92,8 @@ public static class TcgMatchText
             TcgRejectReason.AlreadyRedrew     => "You already redrew.",
             TcgRejectReason.InvalidOrder      => "That damage order is not valid.",
             TcgRejectReason.WrongMana         => "Those gems don't pay for that card.",
+            TcgRejectReason.NoFallenCreature  => "None of your creatures has fallen yet.",
+            TcgRejectReason.LastLife          => "That would take your last life.",
             _                                 => string.Empty
         };
 
