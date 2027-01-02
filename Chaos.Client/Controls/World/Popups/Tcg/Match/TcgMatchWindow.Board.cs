@@ -51,6 +51,7 @@ public sealed partial class TcgMatchWindow
         var them = board.Players[(int)TcgMatchRules.Other(board.YourSeat)];
 
         DrawOpponentStrip(batch, them);
+        DrawDiscards(batch, board);
 
         if ((latest is not null)
             && (latest.Players.Count >= 2)

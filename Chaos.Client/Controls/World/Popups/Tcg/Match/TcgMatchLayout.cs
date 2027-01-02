@@ -58,6 +58,17 @@ public static class TcgMatchLayout
     public static readonly Rectangle StopWatching = new(366, 336, 80, 16);
     public static readonly Rectangle WatchingLine = new(104, 336, 158, 14);
 
+    public static Rectangle DiscardPile(bool yours) => yours ? new Rectangle(402, 236, 60, 84) : new Rectangle(8, 80, 60, 84);
+
+    public static Rectangle DiscardReach(bool yours)
+    {
+        var pile = DiscardPile(yours);
+        return new Rectangle(pile.X - 3, pile.Y, 66, 99);
+    }
+
+    public static bool? DiscardAt(int x, int y)
+        => DiscardReach(true).Contains(x, y) ? true : DiscardReach(false).Contains(x, y) ? false : null;
+
     public static readonly Rectangle StackRow = new(300, 74, 166, 84);
 
     public static readonly Rectangle BigCard = new(495, 8, 120, 168);

@@ -234,4 +234,35 @@ public sealed class TcgMatchLayoutTests
         TcgMatchLayout.StackHitAt(300, 73, 3).Should().BeNull();
         TcgMatchLayout.StackHitAt(300, 80, 0).Should().BeNull();
     }
+    [Test]
+    public void Discards_use_the_card_and_plate_as_their_reach()
+    {
+        TcgMatchLayout.DiscardPile(true).Should().Be(new Rectangle(402, 236, 60, 84));
+        TcgMatchLayout.DiscardPile(false).Should().Be(new Rectangle(8, 80, 60, 84));
+        TcgMatchLayout.DiscardReach(true).Should().Be(new Rectangle(399, 236, 66, 99));
+        TcgMatchLayout.DiscardReach(false).Should().Be(new Rectangle(5, 80, 66, 99));
+        TcgMatchLayout.DiscardAt(402, 236).Should().Be(true);
+        TcgMatchLayout.DiscardAt(8, 80).Should().Be(false);
+        TcgMatchLayout.DiscardAt(38, 170).Should().Be(false);
+        TcgMatchLayout.DiscardAt(200, 200).Should().BeNull();
+    }
+
+    [Test]
+    public void Discards_clear_creatures_at_rest_and_at_the_midline_and_other_controls()
+    {
+        foreach (var pileSide in new[] { true, false })
+        {
+            var reach = TcgMatchLayout.DiscardReach(pileSide);
+            foreach (var widget in new[] { TcgMatchLayout.StackRow, TcgMatchLayout.Concede, TcgMatchLayout.StopWatching, TcgMatchLayout.WatchingLine, TcgMatchLayout.OpponentTraps, TcgMatchLayout.Hand, TcgMatchLayout.Buttons })
+                reach.Intersects(widget).Should().BeFalse();
+            for (var count = 1; count <= 10; count++)
+                foreach (var yours in new[] { true, false })
+                    for (var i = 0; i < count; i++)
+                    {
+                        var feet = TcgMatchLayout.CreatureSlot(i, count, yours);
+                        reach.Intersects(Box(feet)).Should().BeFalse();
+                        reach.Intersects(Box(TcgMatchLayout.MidlineFeet(feet, yours))).Should().BeFalse();
+                    }
+        }
+    }
 }
