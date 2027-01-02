@@ -216,6 +216,27 @@ public sealed class TcgMatchInputTests
     }
 
     [Test]
+    public void A_dead_attacker_is_forgotten_so_a_revived_one_can_be_picked_again()
+    {
+        var board = Board(mine: [Creature(1, "bear")]);
+        var input = Input();
+
+        input.StartAttack(board);
+        input.ToggleAttacker(board, 1);
+        input.Attackers.Should().Equal(1);
+
+        //it dies, and later comes back under the same id: the stale pick must not survive either update
+        input.Sync(Board(mine: []));
+        input.Attackers.Should().BeEmpty();
+
+        var revived = Board(mine: [Creature(1, "bear")]);
+        input.Sync(revived);
+        input.ToggleAttacker(revived, 1);
+
+        input.Attackers.Should().Equal(1);
+    }
+
+    [Test]
     public void Blocks_follow_drags_and_confirm_sends_them()
     {
         var board = Board(TcgDecision.Block, decider: TcgSeat.A, mine: [Creature(1, "bear"), Creature(2, "bear")], theirs: [Creature(8, "bear"), Creature(9, "drake")]);

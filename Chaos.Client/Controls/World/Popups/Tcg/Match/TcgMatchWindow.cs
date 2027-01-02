@@ -117,6 +117,7 @@ public sealed partial class TcgMatchWindow : UIPanel
         AddChild(ManaButton);
         AddChild(YesButton);
         AddChild(NoButton);
+        InitializeDiscards();
     }
 
     public TcgMatchState State { get; }
@@ -155,7 +156,10 @@ public sealed partial class TcgMatchWindow : UIPanel
         var isNew = !string.Equals(previousId, update.MatchId, StringComparison.Ordinal);
 
         if (isNew)
+        {
             ResetAutoPass();
+            ResetDiscardList();
+        }
 
         if ((previous is null)
             || !string.Equals(previous.MatchId, update.MatchId, StringComparison.Ordinal)
@@ -183,6 +187,7 @@ public sealed partial class TcgMatchWindow : UIPanel
         }
 
         Input.Sync(update);
+        SyncDiscardList();
 
         if (!Visible)
         {
@@ -205,6 +210,7 @@ public sealed partial class TcgMatchWindow : UIPanel
         if ((State.Latest is not null) && !string.Equals(State.Latest.MatchId, close.MatchId, StringComparison.Ordinal))
             return;
 
+        CloseDiscardList();
         State.End(close, CardName);
         Queue.Clear(State.Latest);
 
@@ -214,6 +220,7 @@ public sealed partial class TcgMatchWindow : UIPanel
 
     public void Hide()
     {
+        CloseDiscardList();
         if (!Visible)
             return;
 
@@ -223,6 +230,7 @@ public sealed partial class TcgMatchWindow : UIPanel
             InputDispatcher.Instance?.RemoveControl(this);
 
         Visible = false;
+        HoverDiscard = null;
         HoverHandId = 0;
         HoverCreatureId = 0;
         HoverKey = null;
@@ -248,12 +256,14 @@ public sealed partial class TcgMatchWindow : UIPanel
     public override void Update(GameTime gameTime)
     {
         Queue.Advance(gameTime.ElapsedGameTime.TotalMilliseconds);
+        SyncDiscardList();
         SyncAutoPass(gameTime.ElapsedGameTime.TotalMilliseconds);
         PlayQueuedSound();
         SyncDecisionTick();
         SyncTurnBanner(gameTime.ElapsedGameTime.TotalMilliseconds);
         SyncCardMenu();
         SyncResponseBigCard();
+        SyncDiscardPrinting();
 
         base.Update(gameTime);
     }
@@ -336,9 +346,13 @@ public sealed partial class TcgMatchWindow : UIPanel
 
     public override void OnMouseMove(MouseMoveEvent e)
     {
+        if (HandleDiscardMove(e))
+            return;
+
         var x = e.ScreenX - ScreenX;
         var y = e.ScreenY - ScreenY;
 
+        HoverDiscard = null;
         HoverHandId = 0;
         HoverCreatureId = 0;
         HoverKey = null;
@@ -349,10 +363,14 @@ public sealed partial class TcgMatchWindow : UIPanel
 
         var pick = BigCardPick(HoverKey, HoverPrinting, State.Latest, State.Spectating);
         ShowBigCard(pick?.Key, pick?.Printing ?? HoverPrinting);
+        SyncDiscardPrinting();
     }
 
     public override void OnKeyDown(KeyDownEvent e)
     {
+        if (HandleDiscardKey(e))
+            return;
+
         if (State.Spectating)
         {
             if (e.Keycode == Keycode.Escape)
@@ -434,6 +452,7 @@ public sealed partial class TcgMatchWindow : UIPanel
         if ((board.Stack.Count > 0) && (TcgMatchLayout.StackHitAt(x, y, board.Stack.Count) is { } display))
         {
             var item = board.Stack[board.Stack.Count - 1 - display];
+            HoverDiscard = null;
             HoverHandId = 0;
             HoverCreatureId = 0;
             HoverKey = item.Key;
@@ -443,7 +462,10 @@ public sealed partial class TcgMatchWindow : UIPanel
         }
 
         if (hit is not { } found)
+        {
+            HoverDiscardPile(board, x, y);
             return;
+        }
 
         HoverHandId = found.HandId;
         HoverCreatureId = found.CreatureId;

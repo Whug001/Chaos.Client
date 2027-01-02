@@ -202,6 +202,42 @@ public sealed class TcgMatchEventQueueTests
     }
 
     [Test]
+    [Arguments(TcgEventType.DeathEffect, 600)]
+    [Arguments(TcgEventType.Recalled, 600)]
+    [Arguments(TcgEventType.Revived, 400)]
+    [Arguments(TcgEventType.LifeLost, 600)]
+    [Arguments(TcgEventType.LastingPumped, 300)]
+    public void The_Light_and_Dark_events_play_for_their_full_time(TcgEventType type, int milliseconds)
+    {
+        TcgMatchEventQueue.DurationMs(type).Should().Be(milliseconds);
+
+        var queue = new TcgMatchEventQueue();
+        queue.Enqueue(Board(type));
+
+        queue.Current.Should().NotBeNull();
+        queue.Advance(milliseconds - 1);
+        queue.Current.Should().NotBeNull();
+        queue.Advance(1);
+        queue.Current.Should().BeNull();
+    }
+
+    [Test]
+    public void Overflow_keeps_death_effects_and_lost_life()
+    {
+        var queue = new TcgMatchEventQueue();
+        queue.Enqueue(Board(TcgEventType.Blocked, TcgEventType.LifeLost, TcgEventType.DeathEffect));
+
+        foreach (var _ in Enumerable.Range(0, 5))
+            queue.Enqueue(Board(TcgEventType.Attacked, TcgEventType.Attacked, TcgEventType.Attacked));
+
+        queue.Waiting.Should().BeLessThanOrEqualTo(TcgMatchEventQueue.MAX_WAITING);
+
+        var played = Drain(queue);
+        played.Should().Contain(TcgEventType.LifeLost);
+        played.Should().Contain(TcgEventType.DeathEffect);
+    }
+
+    [Test]
     public void Clear_shows_the_newest_board_at_once()
     {
         var queue = new TcgMatchEventQueue();

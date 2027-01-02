@@ -85,6 +85,11 @@ public sealed partial class TcgMatchWindow
 
                     break;
                 case TcgEventType.CreatureEntered:
+                    //a revived creature keeps the id the client just saw die
+                    destroyed.Remove(id);
+                    fresh.Add(id);
+
+                    break;
                 case TcgEventType.Attacked:
                     if (!destroyed.Contains(id))
                         fresh.Add(id);
@@ -92,6 +97,60 @@ public sealed partial class TcgMatchWindow
                     break;
             }
         }
+    }
+
+    private static int EventCreatureId(TcgEventView e) => e.SourceId != 0 ? e.SourceId : e.TargetId;
+
+    /// <summary>True when the creature entered play in this update, so only the new board knows where it stands.</summary>
+    internal static bool EnteredNow(TcgEventView? current, IEnumerable<TcgEventView> past, int id)
+    {
+        if (id <= 0)
+            return false;
+
+        if ((current is { Type: TcgEventType.CreatureEntered }) && (EventCreatureId(current) == id))
+            return true;
+
+        return past.Any(e => (e.Type == TcgEventType.CreatureEntered) && (EventCreatureId(e) == id));
+    }
+
+    /// <summary>The seat of the last control change after the creature's last enter this update, or null when the seat it was found on stands.</summary>
+    internal static TcgSeat? FreshControlSeat(IEnumerable<TcgEventView> past, int id)
+    {
+        TcgSeat? seat = null;
+
+        foreach (var e in past)
+        {
+            if ((e.Type == TcgEventType.CreatureEntered) && (EventCreatureId(e) == id))
+                seat = null;
+            else if ((e.Type == TcgEventType.ControlChanged) && (e.TargetId == id))
+                seat = e.Seat;
+        }
+
+        return seat;
+    }
+
+    /// <summary>
+    ///     The boards in the order <c>TryFindCreature</c> searches them: the playing board first when the creature
+    /// entered in this update, because only the new board knows where a revived creature stands.
+    /// </summary>
+    internal static TcgDisplayArgs?[] CreatureBoards(TcgEventView? current, IEnumerable<TcgEventView> past, int id, TcgDisplayArgs? shown, TcgDisplayArgs? playing)
+        => EnteredNow(current, past, id) ? [playing, shown] : [shown, playing];
+
+    /// <summary>
+    ///     Where <c>DrawFresh</c> draws a fresh creature: the last control change after its last enter, or the seat it
+    /// was found on when there is none. <c>Yours</c> follows that seat, and the control-change feet are used only
+    /// when a control change after the enter moved it.
+    /// </summary>
+    internal static (TcgSeat Seat, bool Yours, bool FromControlChange) FreshSeat(
+        IEnumerable<TcgEventView> past,
+        int id,
+        TcgSeat foundSeat,
+        TcgSeat yourSeat)
+    {
+        var controlSeat = FreshControlSeat(past, id);
+        var seat = controlSeat ?? foundSeat;
+
+        return (seat, seat == yourSeat, controlSeat is not null);
     }
 
     public static TcgBoardCreature.Pose AttackPose(float p) => p >= 0.7f ? TcgBoardCreature.Pose.Attack : TcgBoardCreature.Pose.Walk;
@@ -179,6 +238,7 @@ public sealed partial class TcgMatchWindow
                 break;
             case TcgEventType.Damaged:
             case TcgEventType.PlayerDamaged:
+            case TcgEventType.LifeLost:
                 DrawDamageNumber(batch, board, e, p, true);
 
                 break;
@@ -196,6 +256,22 @@ public sealed partial class TcgMatchWindow
                 break;
             case TcgEventType.ControlChanged:
                 DrawControlAnimation(batch, e, p, clockMs);
+
+                break;
+            case TcgEventType.DeathEffect:
+                DrawDeathEffectAnimation(batch, e, p, clockMs);
+
+                break;
+            case TcgEventType.Recalled:
+                DrawRecallAnimation(batch, board, e, p);
+
+                break;
+            case TcgEventType.Revived:
+                DrawReviveAnimation(batch, board, e, p);
+
+                break;
+            case TcgEventType.LastingPumped:
+                DrawLastingPumpedAnimation(batch, e, p);
 
                 break;
         }
@@ -220,7 +296,13 @@ public sealed partial class TcgMatchWindow
         var yours = e.Seat == board.YourSeat;
         var start = yours ? TcgMatchLayout.Hand.Center : TcgMatchLayout.OpponentStrip.Center;
         var from = new Point(start.X - (TcgCardFace.WIDTH / 2), start.Y - (TcgCardFace.HEIGHT / 2));
-        var at = LerpPoint(from, new Point(TcgMatchLayout.BigCard.X, TcgMatchLayout.BigCard.Y), p);
+
+        DrawCardMove(batch, card, from, new Point(TcgMatchLayout.BigCard.X, TcgMatchLayout.BigCard.Y), p);
+    }
+
+    private void DrawCardMove(SpriteBatch batch, TcgCatalogCardView card, Point from, Point to, float p)
+    {
+        var at = LerpPoint(from, to, p);
 
         AnimFace ??= new TcgCardFace(Creatures, 1);
         AnimFace.Card = card;
@@ -233,6 +315,47 @@ public sealed partial class TcgMatchWindow
         AnimFace.X = ScreenX + at.X;
         AnimFace.Y = ScreenY + at.Y;
         AnimFace.Draw(batch);
+    }
+
+    /// <summary>A recalled card travels from the big card back to its owner's hand (or strip, for the opponent).</summary>
+    private void DrawRecallAnimation(SpriteBatch batch, TcgDisplayArgs board, TcgEventView e, float p)
+    {
+        if (Catalog.Get(e.Key) is not { } card)
+            return;
+
+        var yours = e.Seat == board.YourSeat;
+        var start = yours ? TcgMatchLayout.Hand.Center : TcgMatchLayout.OpponentStrip.Center;
+        var to = new Point(start.X - (TcgCardFace.WIDTH / 2), start.Y - (TcgCardFace.HEIGHT / 2));
+
+        DrawCardMove(batch, card, new Point(TcgMatchLayout.BigCard.X, TcgMatchLayout.BigCard.Y), to, p);
+    }
+
+    /// <summary>The revived card stands at the big card; the enter event that follows draws the creature.</summary>
+    private void DrawReviveAnimation(SpriteBatch batch, TcgDisplayArgs board, TcgEventView e, float p)
+    {
+        if (Catalog.Get(e.Key) is not { } card)
+            return;
+
+        var at = new Point(TcgMatchLayout.BigCard.X, TcgMatchLayout.BigCard.Y);
+
+        DrawCardMove(batch, card, at, at, p);
+    }
+
+    /// <summary>The dead creature's ghost: where it died, half strength, fading as it rises.</summary>
+    private void DrawDeathEffectAnimation(SpriteBatch batch, TcgEventView e, float p, int clockMs)
+    {
+        if (!TryFindCreature(EventCreatureId(e), out var card, out var feet, out var facing))
+            return;
+
+        var risen = new Point(feet.X, feet.Y - (int)(24 * p));
+
+        Creature.Draw(batch, card, risen, facing, TcgBoardCreature.Pose.Idle, clockMs, Color.White * (0.5f * (1 - p)));
+    }
+
+    private void DrawLastingPumpedAnimation(SpriteBatch batch, TcgEventView e, float p)
+    {
+        if (TryFindCreature(e.TargetId, out _, out var feet, out _))
+            DrawPuff(batch, feet, p, Color.Gold);
     }
 
     private void DrawTrapAnimation(SpriteBatch batch, TcgDisplayArgs board, TcgEventView e, float p)
@@ -422,12 +545,12 @@ public sealed partial class TcgMatchWindow
         return TcgMatchLayout.CreatureSlot(count, count + 1, yours);
     }
 
-    private void DrawPuff(SpriteBatch batch, Point feet, float p)
+    private void DrawPuff(SpriteBatch batch, Point feet, float p, Color? tint = null)
     {
         if (TcgMatchArt.ArtPresent() && (UiRenderer.Instance is { } ui))
         {
             var frame = Math.Clamp((int)(p * TcgMatchArt.PUFF_FRAMES), 0, TcgMatchArt.PUFF_FRAMES - 1);
-            DrawTextureFitted(batch, ui.GetSpfTexture(TcgMatchArt.PUFF, frame), new Rectangle(feet.X - 16, feet.Y - 56, 32, 32), Color.White);
+            DrawTextureFitted(batch, ui.GetSpfTexture(TcgMatchArt.PUFF, frame), new Rectangle(feet.X - 16, feet.Y - 56, 32, 32), tint ?? Color.White);
         }
     }
 
@@ -481,7 +604,7 @@ public sealed partial class TcgMatchWindow
         if (id == 0)
             return false;
 
-        foreach (var board in new[] { Queue.ShownBoard, Queue.PlayingBoard })
+        foreach (var board in CreatureBoards(Queue.Current, Queue.PastEvents, id, Queue.ShownBoard, Queue.PlayingBoard))
         {
             if (board is null)
                 continue;

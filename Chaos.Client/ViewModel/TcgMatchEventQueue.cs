@@ -32,9 +32,9 @@ public sealed class TcgMatchEventQueue
     public static int DurationMs(TcgEventType type)
         => TcgEventTiming.DurationMs(type);
 
-    /// <summary>Deaths and the damage that caused them are never skipped to catch up; older entries without them go first.</summary>
+    /// <summary>Deaths, the damage that caused them, lost life and death effects are never skipped to catch up; older entries without them go first.</summary>
     private static bool IsProtectedEvent(TcgEventView e)
-        => e.Type is TcgEventType.CreatureDestroyed or TcgEventType.ControlChanged or TcgEventType.Damaged or TcgEventType.PlayerDamaged;
+        => e.Type is TcgEventType.CreatureDestroyed or TcgEventType.ControlChanged or TcgEventType.Damaged or TcgEventType.PlayerDamaged or TcgEventType.LifeLost or TcgEventType.DeathEffect;
 
     public void Enqueue(TcgDisplayArgs board)
     {

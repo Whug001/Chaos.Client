@@ -34,12 +34,14 @@ public sealed class TcgDeckBuilderControl : FramedDialogPanelBase
     private const int RIGHT_WIDTH = 300;
     private const int SAVE_TOP = 350;
     private const int TAB_LEFT = 236;
-    private const int TAB_STEP = 56;
     private const int TAB_TOP = 26;
-    private const int TAB_WIDTH = 52;
     private const int TITLE_TOP = 8;
 
-    private static readonly string[] TabNames = ["All", "Fire", "Water", "Wind", "Earth", "Neutral"];
+    internal static readonly string[] TabNames = ["All", "Fire", "Water", "Wind", "Earth", "Light", "Dark", "Neutral"];
+
+    /// <summary>Where a tab starts, as wide as its word like the binder's. The index after the last tab gives the end of the row.</summary>
+    internal static int TabLeft(int index)
+        => TAB_LEFT + TabNames.Take(index).Sum(name => TcgBinderControl.TabWidth(name) + TcgBinderControl.TAB_GAP);
 
     private readonly TcgChoicePanel Choice;
     private readonly UILabel CountLabel;
@@ -93,9 +95,9 @@ public sealed class TcgDeckBuilderControl : FramedDialogPanelBase
         {
             var tab = (TcgBinderTab)i;
 
-            TabButtons[i] = new CustomButton(TabNames[i], TAB_WIDTH)
+            TabButtons[i] = new CustomButton(TabNames[i], TcgBinderControl.TabWidth(TabNames[i]))
             {
-                X = TAB_LEFT + (i * TAB_STEP),
+                X = TabLeft(i),
                 Y = TAB_TOP
             };
 

@@ -545,6 +545,9 @@ public sealed partial class TcgMatchWindow
             return;
         }
 
+        if (HandleDiscardClick(e))
+            return;
+
         if (State.Spectating)
         {
             if (At(TcgMatchLayout.StopWatching).Contains(e.ScreenX, e.ScreenY))
@@ -674,6 +677,9 @@ public sealed partial class TcgMatchWindow
 
             return;
         }
+
+        if (HandleDiscardMouseDown(e))
+            return;
 
         if (State.Spectating)
         {

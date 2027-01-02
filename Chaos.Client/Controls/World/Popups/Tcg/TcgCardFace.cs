@@ -188,7 +188,7 @@ public sealed class TcgCardFace : UIElement
             DrawText2X(spriteBatch, card, bounds, tint, art == TcgFaceArt.Full);
 
         if (card.Type == TcgCardType.Creature)
-            DrawStats(spriteBatch, card, bounds, tint);
+            DrawStats(spriteBatch, card, bounds, tint, art);
 
         if (Foil && Owned)
             DrawTextureFitted(spriteBatch, FoilTexture(spriteBatch, clock), bounds, Color.White);
@@ -250,10 +250,10 @@ public sealed class TcgCardFace : UIElement
             TcgElement.Water => new Color(44, 96, 180),
             TcgElement.Wind  => new Color(104, 168, 104),
             TcgElement.Earth => new Color(140, 100, 56),
+            TcgElement.Light => new Color(214, 184, 96),
+            TcgElement.Dark  => new Color(112, 52, 112),
             _                => new Color(130, 130, 130)
         };
-
-    public static int FrameIndex(TcgElement element) => TcgFaceArts.ElementFrame(element);
 
     public override void OnClick(ClickEvent e)
     {
@@ -322,6 +322,8 @@ public sealed class TcgCardFace : UIElement
         x = LayOutElement(card.Water, TcgElement.Water, x, pip, text, pipAt);
         x = LayOutElement(card.Wind, TcgElement.Wind, x, pip, text, pipAt);
         x = LayOutElement(card.Earth, TcgElement.Earth, x, pip, text, pipAt);
+        x = LayOutElement(card.Light, TcgElement.Light, x, pip, text, pipAt);
+        x = LayOutElement(card.Dark, TcgElement.Dark, x, pip, text, pipAt);
 
         return x;
     }
@@ -459,15 +461,43 @@ public sealed class TcgCardFace : UIElement
         DrawTextureFitted(spriteBatch, texture, dest, tint, flip ? SpriteEffects.FlipHorizontally : SpriteEffects.None);
     }
 
-    private void DrawStats(SpriteBatch spriteBatch, TcgCatalogCardView card, Rectangle bounds, Color tint)
+    private void DrawStats(SpriteBatch spriteBatch, TcgCatalogCardView card, Rectangle bounds, Color tint, TcgFaceArt art)
     {
-        var y = Scale == 1 ? bounds.Y + 70 : bounds.Y + 150;
-        var left = Scale == 1 ? bounds.X + 4 : bounds.X + 8;
-        var right = Scale == 1 ? bounds.X + 56 : bounds.X + 112;
+        LayOutStats(
+            card,
+            Scale,
+            art,
+            (text, color, at) => DrawTextClipped(spriteBatch, new Vector2(bounds.X + at.X, bounds.Y + at.Y), text, MultiplyTint(color, tint), false));
+    }
+
+    /// <summary>Walks the attack and health, calling back for each piece at its offset from the card's top left; full art puts eight black pieces around each number first.</summary>
+    internal static void LayOutStats(TcgCatalogCardView card, int scale, TcgFaceArt art, Action<string, Color, Point> draw)
+    {
+        var outlined = art == TcgFaceArt.Full;
+        var y = scale == 1 ? 70 : 150;
+        var left = scale == 1 ? 4 : 8;
+        var right = scale == 1 ? 56 : 112;
         var health = card.Health.ToString();
 
-        DrawTextClipped(spriteBatch, new Vector2(left, y), card.Attack.ToString(), MultiplyTint(LegendColors.Orange, tint), false);
-        DrawTextClipped(spriteBatch, new Vector2(right - TextRenderer.MeasureWidth(health), y), health, MultiplyTint(LegendColors.Red, tint), false);
+        LayOutStat(card.Attack.ToString(), LegendColors.Orange, new Point(left, y), outlined, draw);
+        LayOutStat(health, LegendColors.Red, new Point(right - TextRenderer.MeasureWidth(health), y), outlined, draw);
+    }
+
+    private static void LayOutStat(string text, Color color, Point at, bool outlined, Action<string, Color, Point> draw)
+    {
+        if (outlined)
+        {
+            for (var dy = -1; dy <= 1; dy++)
+            for (var dx = -1; dx <= 1; dx++)
+            {
+                if ((dx == 0) && (dy == 0))
+                    continue;
+
+                draw(text, Color.Black, new Point(at.X + dx, at.Y + dy));
+            }
+        }
+
+        draw(text, color, at);
     }
 
     private string? RulesCacheKey;

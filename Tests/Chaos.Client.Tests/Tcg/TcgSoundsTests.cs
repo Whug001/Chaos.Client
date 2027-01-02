@@ -24,6 +24,10 @@ public sealed class TcgSoundsTests
     [Arguments(TcgEventType.PlayerDamaged, 195)]
     [Arguments(TcgEventType.CreatureDestroyed, 196)]
     [Arguments(TcgEventType.ControlChanged, 191)]
+    [Arguments(TcgEventType.DeathEffect, 189)]
+    [Arguments(TcgEventType.Recalled, 187)]
+    [Arguments(TcgEventType.Revived, 189)]
+    [Arguments(TcgEventType.LifeLost, 195)]
     public void Queued_events_map_to_their_sound(TcgEventType type, int sound)
     {
         TcgSounds.ForQueuedEvent(Event(type)).Should().Be(sound);
@@ -60,7 +64,8 @@ public sealed class TcgSoundsTests
         {
             TcgEventType.CreatureEntered, TcgEventType.CardCast, TcgEventType.TrapRevealed, TcgEventType.Attacked,
             TcgEventType.Blocked, TcgEventType.Damaged, TcgEventType.PlayerDamaged, TcgEventType.CreatureDestroyed,
-            TcgEventType.ControlChanged
+            TcgEventType.ControlChanged, TcgEventType.DeathEffect, TcgEventType.Recalled,
+            TcgEventType.Revived, TcgEventType.LifeLost
         };
 
         foreach (var type in Enum.GetValues<TcgEventType>().Except(mapped))

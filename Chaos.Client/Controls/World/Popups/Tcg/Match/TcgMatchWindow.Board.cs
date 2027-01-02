@@ -51,6 +51,7 @@ public sealed partial class TcgMatchWindow
         var them = board.Players[(int)TcgMatchRules.Other(board.YourSeat)];
 
         DrawOpponentStrip(batch, them);
+        DrawDiscards(batch, board);
 
         if ((latest is not null)
             && (latest.Players.Count >= 2)
@@ -194,13 +195,27 @@ public sealed partial class TcgMatchWindow
             DrawRectClipped(batch, marker, ShieldFallback);
     }
 
+    /// <summary>tcggem.spf frame for a mana card. Light and Dark were added at the end so older files keep working.</summary>
+    public static int GemFrame(TcgElement element, bool tapped)
+        => element switch
+        {
+            TcgElement.Light => tapped ? 12 : 10,
+            TcgElement.Dark  => tapped ? 13 : 11,
+            _                => (int)element + (tapped ? TcgMatchArt.DARK_GEM_OFFSET : 0)
+        };
+
+    /// <summary>True when the gem file has no frame for this gem, so it draws the coloured square instead.</summary>
+    public static bool GemNeedsSquare(TcgElement element, bool tapped, int frameFileCount)
+        => GemFrame(element, tapped) >= frameFileCount;
+
     private void DrawGem(SpriteBatch batch, Rectangle row, int index, TcgManaView mana, bool picked = false)
     {
         var slot = TcgMatchLayout.Gem(row, index);
         var at = new Rectangle(ScreenX + slot.X, ScreenY + slot.Y - (picked ? 3 : 0), 16, 16);
-        var frame = (int)mana.Element + (mana.Tapped ? TcgMatchArt.DARK_GEM_OFFSET : 0);
+        var frame = GemFrame(mana.Element, mana.Tapped);
 
-        if (TcgMatchArt.ArtPresent() && (UiRenderer.Instance is { } ui))
+        //a gem file from before Light and Dark has no frames 10-13, so those draw the missing-file square instead
+        if (TcgMatchArt.ArtPresent() && (UiRenderer.Instance is { } ui) && !GemNeedsSquare(mana.Element, mana.Tapped, ui.GetSpfFrameCount(TcgMatchArt.GEM)))
             DrawTextureFitted(batch, ui.GetSpfTexture(TcgMatchArt.GEM, frame), at, Color.White);
         else
             DrawRectClipped(batch, at, mana.Tapped ? DisabledBack : TcgCardFace.ElementColor(mana.Element));
@@ -315,11 +330,11 @@ public sealed partial class TcgMatchWindow
                     continue;
 
                 var view = creatures[index];
-                var control = past.LastOrDefault(e => (e.Type == TcgEventType.ControlChanged) && (e.TargetId == id));
-                var yours = (control?.Seat ?? seat) == playing.YourSeat;
-                var slot = control is null
-                    ? DrawFeet(playing, Input, id, yours, index, creatures.Count)
-                    : ControlChangeFeet(playing, Input, id, control.Seat);
+                var fresh = FreshSeat(past, id, seat, playing.YourSeat);
+                var yours = fresh.Yours;
+                var slot = fresh.FromControlChange
+                    ? ControlChangeFeet(playing, Input, id, fresh.Seat)
+                    : DrawFeet(playing, Input, id, yours, index, creatures.Count);
                 var feet = new Point(ScreenX + slot.X, ScreenY + slot.Y);
                 var tint = view.Tapped ? TappedTint : Color.White;
 

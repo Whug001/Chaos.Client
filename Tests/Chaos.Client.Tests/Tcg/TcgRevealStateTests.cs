@@ -11,7 +11,7 @@ public sealed class TcgRevealStateTests
         => new()
         {
             Kind = TcgCollectionDisplayKind.PackOpened,
-            Cards = [..cards.Select(card => card.Key).Distinct().Select(key => new TcgCatalogCardView(key, key, TcgElement.Fire, TcgRarity.Common, TcgCardType.Creature, 1, 0, 0, 0, 0, 1, 1, TcgKeyword.None, string.Empty, TcgArtKind.None, 0, TcgTargetKind.None))],
+            Cards = [..cards.Select(card => card.Key).Distinct().Select(key => new TcgCatalogCardView(key, key, TcgElement.Fire, TcgRarity.Common, TcgCardType.Creature, 1, 0, 0, 0, 0, 0, 0, 1, 1, TcgKeyword.None, string.Empty, TcgArtKind.None, 0, TcgTargetKind.None))],
             Pack = [..cards]
         };
 
@@ -180,5 +180,52 @@ public sealed class TcgRevealStateTests
         state.View(0)!.Key.Should().Be("bolt0");
         state.Update(TcgRevealState.ArrivalMs(7) + TcgRevealState.FLIP_MS);
         state.IsFaceUp(3).Should().BeFalse();
+    }
+
+    [Test]
+    public void The_title_is_the_pack_name()
+    {
+        var state = Started(Eight() with { PackName = "Light and Dark Pack" });
+
+        state.Title.Should().Be("Light and Dark Pack");
+    }
+
+    [Test]
+    public void An_empty_pack_name_falls_back_to_card_pack()
+    {
+        var state = Started(Eight() with { PackName = string.Empty });
+
+        state.Title.Should().Be("Card Pack");
+    }
+
+    [Test]
+    public void A_blank_pack_name_falls_back_to_card_pack()
+    {
+        var state = Started(Eight() with { PackName = "   " });
+
+        state.Title.Should().Be("Card Pack");
+    }
+
+    [Test]
+    public void The_title_is_card_pack_before_and_after_a_reveal()
+    {
+        var state = new TcgRevealState();
+
+        state.Title.Should().Be("Card Pack");
+
+        state.Start(Eight() with { PackName = "Light and Dark Pack" });
+        state.Clear();
+
+        state.Title.Should().Be("Card Pack");
+    }
+
+    [Test]
+    public void A_second_pack_replaces_the_first_packs_title()
+    {
+        var state = Started(Eight() with { PackName = "Light and Dark Pack" });
+
+        state.Start(Eight("bolt") with { PackName = "Seasonal Card Pack" });
+
+        state.Title.Should().Be("Seasonal Card Pack");
     }
 }

@@ -22,6 +22,59 @@ public sealed class TcgMatchRulesTests
     }
 
     [Test]
+    public void Light_symbols_need_light_gems_and_the_generic_part_takes_any()
+    {
+        var sunbeam = Card("sunbeam", TcgCardType.Creature, generic: 1, light: 2);
+
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Fire), Mana(2, TcgElement.Fire), Mana(3, TcgElement.Fire)], sunbeam, 0).Should().BeFalse();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Light), Mana(2, TcgElement.Light)], sunbeam, 0).Should().BeFalse();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Light), Mana(2, TcgElement.Light), Mana(3, TcgElement.Fire)], sunbeam, 0).Should().BeTrue();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Light), Mana(2, TcgElement.Fire), Mana(3, TcgElement.Water)], sunbeam, 0).Should().BeFalse();
+    }
+
+    [Test]
+    public void A_dark_and_fire_card_needs_one_gem_of_each()
+    {
+        var eclipse = Card("eclipse", TcgCardType.Creature, fire: 1, dark: 1);
+
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Fire), Mana(2, TcgElement.Dark)], eclipse, 0).Should().BeTrue();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Fire), Mana(2, TcgElement.Fire)], eclipse, 0).Should().BeFalse();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Dark), Mana(2, TcgElement.Dark)], eclipse, 0).Should().BeFalse();
+    }
+
+    [Test]
+    public void A_neutral_gem_pays_the_generic_part_of_a_light_card()
+    {
+        var sunbeam = Card("sunbeam", TcgCardType.Creature, generic: 1, light: 2);
+
+        //the neutral gem pays the 1 generic; it does not count as a Light symbol
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Light), Mana(2, TcgElement.Light), Mana(3, TcgElement.Neutral)], sunbeam, 0).Should().BeTrue();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Light), Mana(2, TcgElement.Neutral), Mana(3, TcgElement.Neutral)], sunbeam, 0).Should().BeFalse();
+        TcgMatchRules.CanPay([Mana(1, TcgElement.Neutral), Mana(2, TcgElement.Neutral), Mana(3, TcgElement.Neutral)], sunbeam, 0).Should().BeFalse();
+    }
+
+    [Test]
+    public void The_ward_tax_applies_to_a_dark_card()
+    {
+        var darkBolt = Card("darkbolt", TcgCardType.Instant, dark: 1, target: TcgTargetKind.EnemyCreature);
+        var board = Board(mana: [Mana(1, TcgElement.Dark), Mana(2, TcgElement.Fire), Mana(3, TcgElement.Water)], theirs: [Creature(9, "golem")]);
+
+        //1 Dark for the card and any 2 gems for the tax
+        TcgMatchRules.LegalTargets(board, darkBolt, Lookup).Should().Equal(9);
+        TcgMatchRules.CanPay(board.Players[0].Mana, darkBolt, TcgMatchRules.WARD_TAX).Should().BeTrue();
+
+        board.Players[0].Mana.RemoveAt(2);
+
+        TcgMatchRules.LegalTargets(board, darkBolt, Lookup).Should().BeEmpty();
+        TcgMatchRules.CanPay(board.Players[0].Mana, darkBolt, TcgMatchRules.WARD_TAX).Should().BeFalse();
+
+        //enough gems for the card and the tax, but none of them Dark
+        var noDark = Board(mana: [Mana(1, TcgElement.Fire), Mana(2, TcgElement.Water), Mana(3, TcgElement.Earth)], theirs: [Creature(9, "golem")]);
+
+        TcgMatchRules.LegalTargets(noDark, darkBolt, Lookup).Should().BeEmpty();
+    }
+
+    [Test]
     public void Tapped_mana_does_not_pay()
         => TcgMatchRules.CanPay([Mana(1, TcgElement.Fire, tapped: true), Mana(2, TcgElement.Fire)], Catalog["bear"], 0).Should().BeFalse();
 
@@ -159,6 +212,132 @@ public sealed class TcgMatchRulesTests
         TcgMatchRules.AttackersNeedingOrder(board, new HashSet<int> { 1 }).Should().BeEmpty();
     }
 
+    private static readonly TcgCatalogCardView RecallCard = Card("recall", TcgCardType.Spell, fire: 1, needsFallen: true);
+    private static readonly TcgCatalogCardView BloodCard = Card("blood", TcgCardType.Spell, fire: 1, lifeCost: 3);
+    private static readonly TcgCatalogCardView RecallNowCard = Card("recallnow", TcgCardType.Instant, fire: 1, needsFallen: true);
+    private static readonly TcgCatalogCardView BloodNowCard = Card("bloodnow", TcgCardType.Instant, fire: 1, lifeCost: 3);
+    private static readonly TcgCatalogCardView BloodCreatureCard = Card("bloodmaw", TcgCardType.Creature, fire: 1, lifeCost: 3);
+    private static readonly TcgCatalogCardView BloodTrapCard = Card("bloodtrap", TcgCardType.Trap, fire: 1, lifeCost: 3);
+    private static readonly TcgCatalogCardView GraveTrapCard = Card("gravetrap", TcgCardType.Trap, fire: 1, needsFallen: true);
+
+    private static TcgCatalogCardView? PlayLookup(string key)
+        => key switch
+        {
+            "recall"    => RecallCard,
+            "blood"     => BloodCard,
+            "recallnow" => RecallNowCard,
+            "bloodnow"  => BloodNowCard,
+            "bloodmaw"  => BloodCreatureCard,
+            "bloodtrap" => BloodTrapCard,
+            "gravetrap" => GraveTrapCard,
+            _           => Lookup(key)
+        };
+
+    private static TcgDisplayArgs BoardWithLife(int life, params string[] graveyard)
+    {
+        var board = Board(mana: [Mana(1, TcgElement.Fire)]);
+
+        board.Players[0].Life = life;
+        board.Players[0].Graveyard.AddRange(graveyard);
+
+        return board;
+    }
+
+    [Test]
+    public void A_recall_card_needs_a_fallen_creature_but_can_always_be_mana()
+    {
+        TcgMatchRules.CanCast(BoardWithLife(20), RecallCard, PlayLookup).Should().BeFalse();
+        TcgMatchRules.CanCast(BoardWithLife(20, "bolt"), RecallCard, PlayLookup).Should().BeFalse();
+        TcgMatchRules.CanCast(BoardWithLife(20, "bolt", "bear"), RecallCard, PlayLookup).Should().BeTrue();
+
+        var empty = TcgMatchRules.Play(BoardWithLife(20), new TcgCardView(5, "recall"), PlayLookup, false);
+
+        empty.CanPlay.Should().BeFalse();
+        empty.CanMana.Should().BeTrue();
+
+        TcgMatchRules.Play(BoardWithLife(20, "bear"), new TcgCardView(5, "recall"), PlayLookup, false).CanPlay.Should().BeTrue();
+    }
+
+    [Test]
+    public void A_life_cost_card_cannot_take_your_last_life_but_can_always_be_mana()
+    {
+        TcgMatchRules.CanCast(BoardWithLife(2), BloodCard, PlayLookup).Should().BeFalse();
+        TcgMatchRules.CanCast(BoardWithLife(3), BloodCard, PlayLookup).Should().BeFalse();
+        TcgMatchRules.CanCast(BoardWithLife(4), BloodCard, PlayLookup).Should().BeTrue();
+
+        var atThree = TcgMatchRules.Play(BoardWithLife(3), new TcgCardView(5, "blood"), PlayLookup, false);
+
+        atThree.CanPlay.Should().BeFalse();
+        atThree.CanMana.Should().BeTrue();
+
+        TcgMatchRules.Play(BoardWithLife(4), new TcgCardView(5, "blood"), PlayLookup, false).CanPlay.Should().BeTrue();
+    }
+
+    [Test]
+    public void The_cast_checks_also_apply_while_responding()
+    {
+        TcgDisplayArgs Responding(int life, params string[] graveyard)
+        {
+            var board = Board(TcgDecision.Respond, mana: [Mana(1, TcgElement.Fire)]);
+
+            board.Players[0].Life = life;
+            board.Players[0].Graveyard.AddRange(graveyard);
+
+            return board;
+        }
+
+        TcgMatchRules.Play(Responding(20), new TcgCardView(6, "recallnow"), PlayLookup, false).CanPlay.Should().BeFalse();
+        TcgMatchRules.Play(Responding(20, "bolt"), new TcgCardView(6, "recallnow"), PlayLookup, false).CanPlay.Should().BeFalse();
+        TcgMatchRules.Play(Responding(20, "bear"), new TcgCardView(6, "recallnow"), PlayLookup, false).CanPlay.Should().BeTrue();
+        TcgMatchRules.Play(Responding(3), new TcgCardView(6, "bloodnow"), PlayLookup, false).CanPlay.Should().BeFalse();
+        TcgMatchRules.Play(Responding(4), new TcgCardView(6, "bloodnow"), PlayLookup, false).CanPlay.Should().BeTrue();
+    }
+
+    [Test]
+    public void A_life_cost_creature_cannot_take_your_last_life_but_can_always_be_mana()
+    {
+        var atCost = TcgMatchRules.Play(BoardWithLife(3), new TcgCardView(5, "bloodmaw"), PlayLookup, false);
+
+        atCost.CanPlay.Should().BeFalse();
+        atCost.CanMana.Should().BeTrue();
+
+        var aboveCost = TcgMatchRules.Play(BoardWithLife(4), new TcgCardView(5, "bloodmaw"), PlayLookup, false);
+
+        aboveCost.CanPlay.Should().BeTrue();
+        aboveCost.CanMana.Should().BeTrue();
+    }
+
+    [Test]
+    public void Second_seat_cast_checks_read_your_own_life_and_graveyard()
+    {
+        TcgDisplayArgs SecondSeat(int yourLife, int otherLife, string[] yourGraveyard, string[] otherGraveyard)
+        {
+            var board = Board();
+
+            board.YourSeat = TcgSeat.B;
+            board.Decider = TcgSeat.B;
+            board.Players[1].Mana.Add(Mana(1, TcgElement.Fire));
+            board.Players[1].Life = yourLife;
+            board.Players[1].Graveyard.AddRange(yourGraveyard);
+            board.Players[0].Life = otherLife;
+            board.Players[0].Graveyard.AddRange(otherGraveyard);
+
+            return board;
+        }
+
+        TcgMatchRules.Play(SecondSeat(3, 20, [], []), new TcgCardView(5, "blood"), PlayLookup, false).CanPlay.Should().BeFalse();
+        TcgMatchRules.Play(SecondSeat(4, 1, [], []), new TcgCardView(5, "blood"), PlayLookup, false).CanPlay.Should().BeTrue();
+        TcgMatchRules.Play(SecondSeat(20, 20, [], ["bear"]), new TcgCardView(5, "recall"), PlayLookup, false).CanPlay.Should().BeFalse();
+        TcgMatchRules.Play(SecondSeat(20, 20, ["bear"], []), new TcgCardView(5, "recall"), PlayLookup, false).CanPlay.Should().BeTrue();
+    }
+
+    [Test]
+    public void A_trap_is_set_even_when_a_cast_of_it_would_be_refused()
+    {
+        TcgMatchRules.Play(BoardWithLife(3), new TcgCardView(5, "bloodtrap"), PlayLookup, false).CanPlay.Should().BeTrue();
+        TcgMatchRules.Play(BoardWithLife(20), new TcgCardView(5, "gravetrap"), PlayLookup, false).CanPlay.Should().BeTrue();
+    }
+
     [Test]
     public void Describes_a_cost_in_words()
     {
@@ -166,5 +345,7 @@ public sealed class TcgMatchRulesTests
         TcgMatchRules.CostText(Card("pyro", TcgCardType.Instant, fire: 1)).Should().Be("1 Fire");
         TcgMatchRules.CostText(Catalog["bear"], 2).Should().Be("1 Fire + 3 any");
         TcgMatchRules.CostText(Card("free", TcgCardType.Creature)).Should().Be("nothing");
+        TcgMatchRules.CostText(Card("sunbeam", TcgCardType.Creature, generic: 1, light: 2)).Should().Be("2 Light + 1 any");
+        TcgMatchRules.CostText(Card("eclipse", TcgCardType.Creature, fire: 1, dark: 1)).Should().Be("1 Fire + 1 Dark");
     }
 }

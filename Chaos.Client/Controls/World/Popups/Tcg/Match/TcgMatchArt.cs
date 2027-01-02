@@ -21,6 +21,9 @@ public static class TcgMatchArt
     public const string SHIELD = "tcgshield.spf";
     public const int PUFF_FRAMES = 5;
     public const int DARK_GEM_OFFSET = 5;
+
+    /// <summary>Frames 0-9 are the old five elements, lit and dimmed. Light and Dark gems (10-13) fall back to a square without them.</summary>
+    public const int GEM_FRAMES = 10;
     public const int HOURGLASS_FRAMES = 8;
 
     public static string PlaymatFile(int frame) => $"tcgmat{frame:D3}.spf";
@@ -34,7 +37,7 @@ public static class TcgMatchArt
         => UiRenderer.Instance is { } ui
            && (ui.GetSpfFrameCount(TABLE) >= 1)
            && (ui.GetSpfFrameCount(SEAL) >= 1)
-           && (ui.GetSpfFrameCount(GEM) >= 10)
+           && (ui.GetSpfFrameCount(GEM) >= GEM_FRAMES)
            && (ui.GetSpfFrameCount(TRAP) >= 1)
            && (ui.GetSpfFrameCount(HOURGLASS) >= HOURGLASS_FRAMES)
            && (ui.GetSpfFrameCount(BANNER) >= 3)
