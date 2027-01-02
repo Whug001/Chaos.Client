@@ -78,6 +78,63 @@ public sealed class TcgKeywordRunsTests
     }
 
     [Test]
+    public void For_good_in_a_sentence_is_a_keyword()
+        => TcgKeywordRuns.Find("Give a creature +1/+1 for good.").Should().Equal(new TcgKeywordRun(22, 8, "For good"));
+
+    [Test]
+    public void For_good_split_over_two_lines_reports_one_run_per_line()
+    {
+        var runs = TcgKeywordRuns.FindInLines(["Give a creature +1/+1 for", "good."]);
+
+        runs[0].Should().Equal(new TcgKeywordRun(22, 3, "For good"));
+        runs[1].Should().Equal(new TcgKeywordRun(0, 4, "For good"));
+    }
+
+    [Test]
+    public void Recall_in_a_sentence_is_a_keyword()
+        => TcgKeywordRuns.Find("On enter: recall your last fallen creature.").Should().Equal(new TcgKeywordRun(10, 6, "Recall"));
+
+    [Test]
+    public void Revive_in_a_sentence_is_a_keyword()
+        => TcgKeywordRuns.Find("On enter: revive your last fallen creature.").Should().Equal(new TcgKeywordRun(10, 6, "Revive"));
+
+    [Test]
+    public void Buried_lowercase_words_are_not_keywords()
+    {
+        TcgKeywordRuns.Find("Move toward the guard.").Should().BeEmpty();
+        TcgKeywordRuns.Find("It recalls the ward.").Should().BeEmpty();
+    }
+
+    [Test]
+    public void Old_card_texts_keep_the_same_runs()
+    {
+        TcgKeywordRuns.Find("First Strike, Lifelink.").Should().Equal(new TcgKeywordRun(0, 12, "First Strike"), new TcgKeywordRun(14, 8, "Lifelink"));
+        TcgKeywordRuns.Find("Guard. On enter: gain 2 life.").Should().Equal(new TcgKeywordRun(0, 5, "Guard"));
+        TcgKeywordRuns.Find("Deal 3 damage to a creature.").Should().BeEmpty();
+    }
+
+    [Test]
+    public void On_death_at_the_start_of_a_sentence_is_a_keyword()
+        => TcgKeywordRuns.Find("On death: draw a card.").Should().Equal(new TcgKeywordRun(0, 8, "On death"));
+
+    [Test]
+    public void Lookalike_words_are_not_keywords()
+    {
+        TcgKeywordRuns.Find("It recalled the fallen creature.").Should().BeEmpty();
+        TcgKeywordRuns.Find("It revived the fallen creature.").Should().BeEmpty();
+        TcgKeywordRuns.Find("Give a creature +1/+1 for goods.").Should().BeEmpty();
+        TcgKeywordRuns.Find("It triggers ondeath.").Should().BeEmpty();
+    }
+
+    [Test]
+    public void Recall_revive_and_for_good_at_sentence_start_are_keywords()
+    {
+        TcgKeywordRuns.Find("Recall your last fallen creature.").Should().Equal(new TcgKeywordRun(0, 6, "Recall"));
+        TcgKeywordRuns.Find("Revive your last fallen creature.").Should().Equal(new TcgKeywordRun(0, 6, "Revive"));
+        TcgKeywordRuns.Find("For good, give a creature +1/+1.").Should().Equal(new TcgKeywordRun(0, 8, "For good"));
+    }
+
+    [Test]
     public void No_lines_means_no_runs()
         => TcgKeywordRuns.FindInLines(Array.Empty<string>()).Should().BeEmpty();
 }

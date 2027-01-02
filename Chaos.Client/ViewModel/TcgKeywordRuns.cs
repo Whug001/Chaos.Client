@@ -12,21 +12,26 @@ public readonly record struct TcgKeywordRun(int Index, int Length, string Name);
 /// </summary>
 public static class TcgKeywordRuns
 {
+    //card text uses these inside a sentence too: "On enter: recall your last fallen creature."
+    private static readonly string[] InSentence = ["Recall", "Revive", "For good"];
+
     //longest first, so a name that is part of a longer one can never claim the longer one's text
-    private static readonly string[] Names = TcgKeywordText.HoverableNames
-                                                           .OrderByDescending(name => name.Length)
-                                                           .ToArray();
+    private static readonly (string Text, string Name)[] Names = TcgKeywordText.HoverableNames
+                                                                              .Select(name => (Text: name, Name: name))
+                                                                              .Concat(InSentence.Select(name => (Text: char.ToLowerInvariant(name[0]) + name[1..], Name: name)))
+                                                                              .OrderByDescending(pair => pair.Text.Length)
+                                                                              .ToArray();
 
     public static List<TcgKeywordRun> Find(string line)
     {
         var runs = new List<TcgKeywordRun>();
 
-        foreach (var name in Names)
-            for (var index = line.IndexOf(name, StringComparison.Ordinal);
+        foreach (var (text, name) in Names)
+            for (var index = line.IndexOf(text, StringComparison.Ordinal);
                  index >= 0;
-                 index = line.IndexOf(name, index + 1, StringComparison.Ordinal))
-                if (IsWholeWord(line, index, name.Length) && !runs.Any(run => Overlaps(run.Index, run.Length, index, name.Length)))
-                    runs.Add(new TcgKeywordRun(index, name.Length, name));
+                 index = line.IndexOf(text, index + 1, StringComparison.Ordinal))
+                if (IsWholeWord(line, index, text.Length) && !runs.Any(run => Overlaps(run.Index, run.Length, index, text.Length)))
+                    runs.Add(new TcgKeywordRun(index, text.Length, name));
 
         runs.Sort((a, b) => a.Index.CompareTo(b.Index));
 
@@ -57,15 +62,15 @@ public static class TcgKeywordRuns
 
         var claimed = new List<(int Index, int Length)>();
 
-        foreach (var name in Names)
-            for (var index = IndexOfName(joined, name, 0); index >= 0; index = IndexOfName(joined, name, index + 1))
+        foreach (var (text, name) in Names)
+            for (var index = IndexOfName(joined, text, 0); index >= 0; index = IndexOfName(joined, text, index + 1))
             {
-                if (!IsWholeWord(joined, index, name.Length) || claimed.Any(span => Overlaps(span.Index, span.Length, index, name.Length)))
+                if (!IsWholeWord(joined, index, text.Length) || claimed.Any(span => Overlaps(span.Index, span.Length, index, text.Length)))
                     continue;
 
-                claimed.Add((index, name.Length));
+                claimed.Add((index, text.Length));
 
-                var end = index + name.Length;
+                var end = index + text.Length;
 
                 for (var line = 0; line < lines.Count; line++)
                 {
