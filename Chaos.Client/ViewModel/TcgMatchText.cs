@@ -67,6 +67,11 @@ public static class TcgMatchText
                 ? $"{card} is enthralled by {(creatureName?.Invoke(e.SourceId) is { Length: > 0 } taker ? taker : who)}."
                 : $"{card} breaks free.",
             TcgEventType.CardDiscarded     => $"{who} discarded {card}.",
+            TcgEventType.DeathEffect       => $"On death: {card}.",
+            TcgEventType.Recalled          => $"{who} recalled {card}.",
+            TcgEventType.Revived           => $"{who} revived {card}.",
+            TcgEventType.LifeLost          => mine ? $"You lose {e.Amount} life." : $"{who} loses {e.Amount} life.",
+            TcgEventType.LastingPumped     => $"{(creatureName?.Invoke(e.TargetId) is { Length: > 0 } boosted ? boosted : "A creature")} grew stronger for good.",
             TcgEventType.MatchEnded        => "The match is over.",
             _                              => null
         };
@@ -92,6 +97,8 @@ public static class TcgMatchText
             TcgRejectReason.AlreadyRedrew     => "You already redrew.",
             TcgRejectReason.InvalidOrder      => "That damage order is not valid.",
             TcgRejectReason.WrongMana         => "Those gems don't pay for that card.",
+            TcgRejectReason.NoFallenCreature  => "None of your creatures has fallen yet.",
+            TcgRejectReason.LastLife          => "That would take your last life.",
             _                                 => string.Empty
         };
 
